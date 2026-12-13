@@ -4244,11 +4244,11 @@
     _q.setFromRotationMatrix(_m);
     camera.quaternion.slerpQuaternions(tr.fromQuat, _q, Math.min(1, e * 1.15));
     ensureRumbleSession('travel');
-    setRumbleLevel(0.02 + 0.10 * Math.sin(Math.PI * k),
-                   44 + 12 * Math.sin(Math.PI * k), 140 + 90 * Math.sin(Math.PI * k));
+    setRumbleLevel(0.07 + 0.41 * Math.sin(Math.PI * k),
+                   50 + 16 * Math.sin(Math.PI * k), 220 + 220 * Math.sin(Math.PI * k));
     if (k >= 1) {
       stopRumble(0.3);
-      playThump(false, 0.55); /* golpe grave suave al llegar */
+      playThump(false, 0.7); /* golpe grave al llegar */
       state.travel = null;
       state.orbiting = true;
       placeInOrbit(body, endRadius);
@@ -4461,8 +4461,8 @@
     /* el rumble háptico ya va en el patrón del toque inicial; el
        sonoro sigue aquí la intensidad: crece al acelerar y baja al llegar */
     ensureRumbleSession('warp');
-    setRumbleLevel(0.04 + 0.30 * w.intensity,
-                   40 + 22 * w.intensity, 110 + 190 * w.intensity);
+    setRumbleLevel(0.14 + 1.01 * w.intensity,
+                   48 + 28 * w.intensity, 180 + 430 * w.intensity);
     /* líneas de luz */
     warpGroup.position.copy(camera.position);
     warpGroup.quaternion.copy(camera.quaternion);
@@ -4666,7 +4666,7 @@
     warpDist.textContent = fmtZoomDist(state.zoom.startLy);
     warpHud.classList.add('show');
     whoosh();
-    startRumble('zoom'); /* whoosh grave muy suave */
+    startRumble('zoom'); /* whoosh grave del alejamiento/acercamiento */
     /* patrón completo del zoom en este toque: zumbido suave + pulso final */
     startHapticJourney(state.zoom.dur, 'zoom', [50, 50, 90]);
   }
@@ -4699,7 +4699,7 @@
     warpDist.textContent = fmtZoomDist(100000);
     warpHud.classList.add('show');
     whoosh();
-    startRumble('zoom'); /* whoosh grave muy suave */
+    startRumble('zoom'); /* whoosh grave del alejamiento/acercamiento */
     /* patrón completo del zoom en este toque: zumbido suave + pulso final */
     startHapticJourney(state.zoom.dur, 'zoom', [50, 50, 90]);
   }
@@ -4715,10 +4715,10 @@
     var sc = Math.pow(0.004, e);
     applySolarScale(sc, e);
     /* el zumbido háptico del zoom ya va en el patrón del toque inicial;
-       el sonoro es un whoosh grave apenas perceptible */
+       el sonoro es un whoosh grave que crece a mitad del zoom */
     ensureRumbleSession('zoom');
     var zoomEnv = Math.sin(Math.PI * k);
-    setRumbleLevel(0.015 + 0.085 * zoomEnv, 42 + 10 * zoomEnv, 130 + 70 * zoomEnv);
+    setRumbleLevel(0.06 + 0.36 * zoomEnv, 48 + 14 * zoomEnv, 200 + 190 * zoomEnv);
     if (z.dir === 'out') {
       _zoomV2.copy(z.endPos);
     } else {
@@ -4756,7 +4756,7 @@
     var z = state.zoom;
     state.zoom = null;
     stopRumble(0.4);
-    if (!skipArrival) playThump(false, 0.5);
+    if (!skipArrival) playThump(false, 0.65);
     skipArrival = false;
     warpHud.classList.remove('show');
     zoomGalaxy.group.visible = false;
@@ -5220,13 +5220,13 @@
          el estruendo sonoro decae aquí con la expansión */
       if (!bb.scrubbing) ensureRumbleSession('bigbang');
       var bbLevel = bb.p < 0.06 ? 0
-        : 0.40 * Math.exp(-(bb.p - 0.06) / 0.10) +
-          0.05 * Math.exp(-(bb.p - 0.06) / 0.35);
-      setRumbleLevel(bbLevel, 58 - 16 * Math.min(1, bb.p / 0.3),
-                     320 - 190 * Math.min(1, bb.p / 0.3));
+        : 1.20 * Math.exp(-(bb.p - 0.06) / 0.10) +
+          0.15 * Math.exp(-(bb.p - 0.06) / 0.35);
+      setRumbleLevel(bbLevel, 62 - 18 * Math.min(1, bb.p / 0.3),
+                     440 - 240 * Math.min(1, bb.p / 0.3));
       if (bb.p >= 0.90 && !bb.hoyPlayed) {
         bb.hoyPlayed = true;
-        playThump(false, 0.45); /* pulso suave al llegar a «Hoy» */
+        playThump(false, 0.6); /* pulso al llegar a «Hoy» */
       }
       if (bb.p >= 1) { bb.playing = false; stopRumble(0.8); }
     }
@@ -5567,8 +5567,19 @@
     if (!AC) return null;
     var ctx = new AC();
     var master = ctx.createGain(); master.gain.value = 0;
+    /* Limitador: las cinemáticas van muy altas; el umbral en -8 dB deja
+       pasar el rumble casi entero y recorta solo los picos para que
+       suene potente sin saturar ni distorsionar en el altavoz del
+       teléfono. El ambiente, muy por debajo del umbral, no se afecta. */
+    var limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -8;
+    limiter.knee.value = 12;
+    limiter.ratio.value = 12;
+    limiter.attack.value = 0.003;
+    limiter.release.value = 0.28;
+    master.connect(limiter); limiter.connect(ctx.destination);
     var filter = ctx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 420;
-    filter.connect(master); master.connect(ctx.destination);
+    filter.connect(master);
     [55, 82.41, 110.3].forEach(function (f, i) {
       var o = ctx.createOscillator();
       o.type = i === 2 ? 'triangle' : 'sine';
@@ -5610,15 +5621,17 @@
     gain.connect(a.master);
     var filter = ctx.createBiquadFilter();
     filter.type = 'lowpass'; filter.frequency.value = 130; filter.Q.value = 0.6;
-    var noiseGain = ctx.createGain(); noiseGain.gain.value = 0.85;
+    var noiseGain = ctx.createGain(); noiseGain.gain.value = 1.15;
     var noise = ctx.createBufferSource();
     noise.buffer = a.noiseBuf; noise.loop = true;
     noise.connect(filter); filter.connect(noiseGain); noiseGain.connect(gain);
     var osc = ctx.createOscillator(); osc.type = 'sine'; osc.frequency.value = 44;
-    var oscGain = ctx.createGain(); oscGain.gain.value = 0.55;
+    var oscGain = ctx.createGain(); oscGain.gain.value = 0.65;
     osc.connect(oscGain); oscGain.connect(gain);
     var harm = ctx.createOscillator(); harm.type = 'sine'; harm.frequency.value = 88;
-    var harmGain = ctx.createGain(); harmGain.gain.value = 0.16;
+    /* armónico reforzado: el fundamental (40-76 Hz) apenas sale por el
+       altavoz del teléfono; este armónico es el que se oye de verdad */
+    var harmGain = ctx.createGain(); harmGain.gain.value = 0.48;
     harm.connect(harmGain); harmGain.connect(gain);
     /* respiración lenta del filtro: el rumble «rueda», no es un zumbido fijo */
     var lfo = ctx.createOscillator(); lfo.frequency.value = 0.8;
@@ -5664,7 +5677,7 @@
     if (!audio || !soundOn || audio.ctx.state !== 'running') return;
     var ctx = audio.ctx, t = ctx.currentTime;
     var dur = deep ? 1.05 : 0.7;
-    var peak = (deep ? 0.62 : 0.48) * (volScale == null ? 1 : volScale);
+    var peak = (deep ? 1.25 : 1.05) * (volScale == null ? 1 : volScale);
     var o = ctx.createOscillator(), g = ctx.createGain();
     o.type = 'sine';
     o.frequency.setValueAtTime(deep ? 78 : 92, t);
@@ -5674,12 +5687,23 @@
     g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     o.connect(g); g.connect(audio.master);
     o.start(t); o.stop(t + dur + 0.05);
+    /* armónico una octava arriba: el golpe se oye también en el
+       altavoz del teléfono, que casi no reproduce el fundamental */
+    var oh = ctx.createOscillator(), gh = ctx.createGain();
+    oh.type = 'sine';
+    oh.frequency.setValueAtTime(deep ? 156 : 184, t);
+    oh.frequency.exponentialRampToValueAtTime(deep ? 58 : 74, t + dur);
+    gh.gain.setValueAtTime(0, t);
+    gh.gain.linearRampToValueAtTime(peak * 0.40, t + 0.035);
+    gh.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    oh.connect(gh); gh.connect(audio.master);
+    oh.start(t); oh.stop(t + dur + 0.05);
     var noise = ctx.createBufferSource();
     noise.buffer = audio.noiseBuf; noise.loop = true;
     var nf = ctx.createBiquadFilter();
-    nf.type = 'lowpass'; nf.frequency.value = deep ? 150 : 220;
+    nf.type = 'lowpass'; nf.frequency.value = deep ? 240 : 340;
     var ng = ctx.createGain();
-    ng.gain.setValueAtTime(peak * 0.5, t);
+    ng.gain.setValueAtTime(peak * 0.75, t);
     ng.gain.exponentialRampToValueAtTime(0.001, t + dur * 0.7);
     noise.connect(nf); nf.connect(ng); ng.connect(audio.master);
     noise.start(t); noise.stop(t + dur);
@@ -5724,14 +5748,17 @@
     if (document.hidden) stopRumble(0.1);
   });
   function whoosh() {
-    if (!audio || !soundOn) return;
-    var ctx = audio.ctx, t = ctx.currentTime;
+    /* ensureAudio (no solo «si ya existe»): en el primer viaje el
+       contexto aún no está creado y el whoosh se perdía en silencio */
+    var a = ensureAudio();
+    if (!a) return;
+    var ctx = a.ctx, t = ctx.currentTime;
     var o = ctx.createOscillator(), g = ctx.createGain();
     o.type = 'sine';
     o.frequency.setValueAtTime(180, t);
     o.frequency.exponentialRampToValueAtTime(720, t + 1.4);
     g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(0.05, t + 0.5);
+    g.gain.linearRampToValueAtTime(0.26, t + 0.5);
     g.gain.linearRampToValueAtTime(0, t + 1.8);
     o.connect(g); g.connect(audio.master);
     o.start(t); o.stop(t + 1.9);
@@ -5921,7 +5948,7 @@
         ensureRumbleSession('manual');
         if (rumble && rumble.style === 'manual') {
           var mi = manualIntensity();
-          setRumbleLevel(0.015 + 0.16 * mi, 40 + 20 * mi, 110 + 170 * mi);
+          setRumbleLevel(0.02 + 0.23 * mi, 40 + 20 * mi, 110 + 170 * mi);
         }
       } else if (rumble && rumble.style === 'manual') {
         stopRumble(0.45);
