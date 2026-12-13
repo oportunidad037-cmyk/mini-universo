@@ -58,8 +58,8 @@
   #elementRows .elementRow { display: none; padding-top: 7px; }
   #elementRows .elementRow.active { display: flex; animation: chipRowIn .28s ease both; }
   @keyframes chipRowIn {
-    from { opacity: 0; transform: translateY(-4px); }
-    to { opacity: 1; transform: translateY(0); }
+    from { transform: translateY(-4px); }
+    to { transform: translateY(0); }
   }
   @media (prefers-reduced-motion: reduce) {
     #elementRows .elementRow.active { animation: none; }
@@ -246,8 +246,10 @@
   }
 
   /* ---------- HUD inferior ---------- */
+  /* z-index 7: el panel de ajustes debe quedar sobre el botón de volver,
+     el indicador de pulso y los paneles de datos (z-index 6) al abrirse */
   #bottombar {
-    position: fixed; left: 0; right: 0; z-index: 5;
+    position: fixed; left: 0; right: 0; z-index: 7;
     bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
     display: flex; align-items: flex-end; gap: 12px;
     padding: 0 14px 14px; pointer-events: none;
@@ -255,24 +257,83 @@
   #status {
     font-size: 12px; line-height: 1.5; color: #93aec9;
     text-shadow: 0 1px 6px rgba(0,0,0,.95);
-    font-variant-numeric: tabular-nums; min-width: 0;
+    font-variant-numeric: tabular-nums; min-width: 0; flex: 1 1 auto;
   }
   #status b { color: #e8f2fd; font-weight: 600; }
   #help { color: #6d87a3; }
-  #soundBtn, #vibrateBtn, #vibrateTestBtn {
-    pointer-events: auto; margin-top: 6px;
-    appearance: none; border: 1px solid rgba(150,190,230,.25);
-    background: rgba(8,14,26,.5); color: #b9cfe6; border-radius: 999px;
-    padding: 6px 12px; min-height: 32px; font: inherit; font-size: 12px; cursor: pointer;
+  /* Ajustes: un solo engranaje abajo a la izquierda; sonido, efectos y
+     prueba de vibración viven en el panel que se despliega encima */
+  #settingsWrap { position: relative; flex: none; pointer-events: auto; }
+  #gearBtn {
+    appearance: none; cursor: pointer; font: inherit; color: #d7e7f7;
+    width: 52px; height: 52px; border-radius: 50%; padding: 0;
+    border: 1px solid rgba(160,200,240,.42);
+    background: radial-gradient(circle at 35% 30%, rgba(70,115,170,.55), rgba(10,18,34,.74) 70%);
     backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    display: flex; align-items: center; justify-content: center;
+    transition: transform .12s, background .2s, border-color .2s;
   }
-  #vibrateBtn, #vibrateTestBtn { margin-left: 6px; }
+  #gearBtn:hover { background: radial-gradient(circle at 35% 30%, rgba(95,145,205,.62), rgba(13,24,44,.78) 70%); }
+  #gearBtn:active { transform: scale(.93); }
+  #gearBtn:focus-visible, #settingsPanel button:focus-visible {
+    outline: 2px solid rgba(170,215,255,.9); outline-offset: 2px;
+  }
+  .gearIcon {
+    width: 27px; height: 27px; display: block;
+    transition: transform .38s cubic-bezier(.34,1.4,.5,1);
+  }
+  #settingsWrap.open #gearBtn {
+    border-color: rgba(190,222,255,.85); color: #fff;
+    background: radial-gradient(circle at 35% 30%, rgba(110,165,225,.72), rgba(16,30,54,.82) 70%);
+    box-shadow: 0 0 16px rgba(110,165,255,.4);
+  }
+  #settingsWrap.open .gearIcon { transform: rotate(50deg); }
+  #settingsPanel {
+    position: absolute; left: 0; bottom: calc(100% + 10px);
+    width: 212px; padding: 8px;
+    display: flex; flex-direction: column; gap: 6px;
+    background: rgba(5,11,24,.84); border: 1px solid rgba(150,195,255,.38);
+    border-radius: 16px;
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 14px 44px rgba(0,0,10,.65), 0 0 24px rgba(90,150,255,.18);
+    opacity: 0; visibility: hidden; pointer-events: none;
+    transform: translateY(8px) scale(.96); transform-origin: 26px 100%;
+    transition: opacity .22s ease, transform .22s ease, visibility 0s linear .22s;
+  }
+  #settingsWrap.open #settingsPanel {
+    opacity: 1; visibility: visible; pointer-events: auto;
+    transform: translateY(0) scale(1);
+    transition: opacity .22s ease, transform .22s ease, visibility 0s;
+  }
+  #soundBtn, #vibrateBtn, #vibrateTestBtn {
+    appearance: none; width: 100%; text-align: left;
+    border: 1px solid rgba(150,190,230,.25);
+    background: rgba(20,34,56,.55); color: #d7e7f7; border-radius: 11px;
+    padding: 10px 13px; min-height: 44px; font: inherit; font-size: 13.5px;
+    font-weight: 550; cursor: pointer;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    transition: background .18s, border-color .18s, transform .12s;
+  }
+  #soundBtn:hover, #vibrateBtn:hover, #vibrateTestBtn:hover {
+    background: rgba(38,62,98,.65); border-color: rgba(170,215,255,.5);
+  }
+  #soundBtn:active, #vibrateBtn:active, #vibrateTestBtn:active { transform: scale(.98); }
+  #soundBtn[aria-pressed="true"]::after, #vibrateBtn[aria-pressed="true"]::after {
+    content: "●"; color: #7ee2a8; font-size: 9px; flex: none;
+    text-shadow: 0 0 7px rgba(110,230,160,.9);
+  }
+  #soundBtn[aria-pressed="false"]::after, #vibrateBtn[aria-pressed="false"]::after {
+    content: "○"; color: #7e97b3; font-size: 11px; flex: none;
+  }
   #vibrateTestMsg {
-    display: none; margin-top: 6px; max-width: 320px;
+    display: none; padding: 2px 5px 3px;
     font-size: 11.5px; line-height: 1.35; color: #ffd98c;
-    text-shadow: 0 1px 6px rgba(0,0,0,.95);
   }
   #vibrateTestMsg.show { display: block; }
+  @media (prefers-reduced-motion: reduce) {
+    #settingsPanel, #settingsWrap.open #settingsPanel, .gearIcon { transition: none; }
+    #settingsWrap.open .gearIcon { transform: none; }
+  }
   #throttle { margin-left: auto; text-align: center; pointer-events: auto; flex: none; }
   #speedReadout {
     font-size: 13px; font-weight: 650; letter-spacing: .04em; color: #fff;
@@ -294,7 +355,7 @@
   .thrBtn:active { transform: scale(.92); background: radial-gradient(circle at 35% 30%, rgba(110,165,225,.7), rgba(16,30,54,.8) 70%); }
   #stopBtn { width: 48px; height: 48px; font-size: 11px; letter-spacing: .08em; font-weight: 700; }
   #centerBtn {
-    pointer-events: auto; appearance: none; cursor: pointer; font: inherit;
+    pointer-events: auto; appearance: none; cursor: pointer; font: inherit; flex: none;
     border: 1px solid rgba(150,190,230,.35); background: rgba(8,14,26,.55);
     color: #d7e7f7; border-radius: 999px; padding: 8px 14px; min-height: 36px;
     font-size: 13px; font-weight: 550; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
@@ -394,7 +455,7 @@
   /* Indicador del pulso: parpadea cada vez que el haz nos apunta */
   #pulseIndicator {
     position: fixed; left: 14px; z-index: 6; display: none;
-    bottom: calc(92px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    bottom: calc(84px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
     transform-origin: left center;
     background: rgba(4,18,34,.55); border: 1px solid rgba(125,243,255,.35);
     color: #d9f7ff; border-radius: 999px; padding: 6px 14px;
@@ -427,8 +488,12 @@
     #info { max-width: 78vw; }
     #destDesc { display: none; }
     #help { display: none; }
-    .thrBtn { width: 62px; height: 62px; }
-    #stopBtn { width: 50px; height: 50px; }
+    #bottombar { gap: 10px; }
+    #status { font-size: 11px; line-height: 1.45; }
+    #gearBtn { width: 50px; height: 50px; }
+    #settingsPanel { width: min(212px, calc(100vw - 28px)); }
+    .thrBtn { width: 58px; height: 58px; }
+    #stopBtn { width: 48px; height: 48px; }
     .deepPanel { max-height: 44vh; padding: 13px 16px 12px; }
     .panel-orion { max-height: 40vh; }
     .deepPanel h2 { font-size: 20px; }
@@ -596,13 +661,34 @@
 <button class="actionBtn" id="returnBtn" type="button">Volver al sistema solar</button>
 
 <footer id="bottombar">
+  <div id="settingsWrap">
+    <div id="settingsPanel" role="group" aria-label="Ajustes" aria-hidden="true">
+      <button id="soundBtn" type="button" aria-pressed="true">Sonido: sí</button>
+      <button id="vibrateBtn" type="button" aria-pressed="true">Efectos: sí</button>
+      <button id="vibrateTestBtn" type="button">Probar vibración</button>
+      <div id="vibrateTestMsg" aria-live="polite"></div>
+    </div>
+    <button id="gearBtn" type="button" aria-label="Ajustes" aria-haspopup="true"
+            aria-expanded="false" aria-controls="settingsPanel">
+      <svg class="gearIcon" viewBox="0 0 24 24" aria-hidden="true">
+        <g fill="currentColor">
+          <rect x="10.7" y="2.1" width="2.6" height="4.6" rx="0.8"/>
+          <rect x="10.7" y="2.1" width="2.6" height="4.6" rx="0.8" transform="rotate(45 12 12)"/>
+          <rect x="10.7" y="2.1" width="2.6" height="4.6" rx="0.8" transform="rotate(90 12 12)"/>
+          <rect x="10.7" y="2.1" width="2.6" height="4.6" rx="0.8" transform="rotate(135 12 12)"/>
+          <rect x="10.7" y="2.1" width="2.6" height="4.6" rx="0.8" transform="rotate(180 12 12)"/>
+          <rect x="10.7" y="2.1" width="2.6" height="4.6" rx="0.8" transform="rotate(225 12 12)"/>
+          <rect x="10.7" y="2.1" width="2.6" height="4.6" rx="0.8" transform="rotate(270 12 12)"/>
+          <rect x="10.7" y="2.1" width="2.6" height="4.6" rx="0.8" transform="rotate(315 12 12)"/>
+        </g>
+        <circle cx="12" cy="12" r="6.2" fill="none" stroke="currentColor" stroke-width="2.5"/>
+        <circle cx="12" cy="12" r="2.3" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      </svg>
+    </button>
+  </div>
   <div id="status">
     <div id="distLine"></div>
     <div id="help">Arrastra para mirar · pellizca o usa la rueda para acercarte · teclas + / − y espacio</div>
-    <button id="soundBtn" type="button" aria-pressed="true">Sonido: sí</button>
-    <button id="vibrateBtn" type="button" aria-pressed="true">Efectos: sí</button>
-    <button id="vibrateTestBtn" type="button">Probar vibración</button>
-    <div id="vibrateTestMsg" aria-live="polite"></div>
   </div>
   <button id="centerBtn" type="button">Centrar en el destino</button>
   <div id="throttle">
@@ -676,6 +762,34 @@
     vibrateTestMsg.textContent =
       'Si no vibró, tu teléfono o la app están bloqueando la vibración';
     vibrateTestMsg.classList.add('show');
+  });
+  /* Panel de ajustes tras el engranaje: tocar el engranaje lo abre o lo
+     cierra; tocar fuera del panel (o Escape) también lo cierra. Las tres
+     opciones conservan sus manejadores de arriba y el de sonido. */
+  var settingsWrap = document.getElementById('settingsWrap');
+  var gearBtn = document.getElementById('gearBtn');
+  var settingsPanel = document.getElementById('settingsPanel');
+  function setSettingsOpen(open) {
+    settingsWrap.classList.toggle('open', open);
+    gearBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    settingsPanel.setAttribute('aria-hidden', open ? 'false' : 'true');
+  }
+  gearBtn.addEventListener('click', function () {
+    setSettingsOpen(!settingsWrap.classList.contains('open'));
+  });
+  document.addEventListener('click', function (e) {
+    if (settingsWrap.classList.contains('open') &&
+        !settingsWrap.contains(e.target)) {
+      setSettingsOpen(false);
+    }
+  });
+  document.addEventListener('keydown', function (e) {
+    if ((e.key === 'Escape' || e.key === 'Esc') &&
+        settingsWrap.classList.contains('open')) {
+      e.stopPropagation(); /* que no salte el viaje ni salga del Big Bang */
+      setSettingsOpen(false);
+      gearBtn.focus();
+    }
   });
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) vibrateStop();
@@ -5285,15 +5399,48 @@
   }
 
   var raycaster = new THREE.Raycaster();
+  /* Un objeto solo es tocable si él y todos sus padres se están
+     renderizando. Ojo: el raycast de Three.js ignora `visible` y la
+     opacidad, así que hay que filtrarlo a mano. */
+  function isRendered(obj) {
+    for (var o = obj; o; o = o.parent) {
+      if (!o.visible) return false;
+    }
+    return true;
+  }
+  /* ¿Pertenece el cuerpo a la escena activa? Los destinos lejanos viven
+     en la misma escena 3D, a miles de unidades, con planos de resplandor
+     enormes (el arco de Sagitario A*, los discos de las galaxias…) que
+     desde el sistema solar son invisibles — su material está desvanecido
+     o su grupo apagado — pero el raycast los seguía interceptando: tocar
+     entre las estrellas en esa dirección «aterrizaba» en el plano
+     invisible y viajaba a Sagitario A*. Por eso un destino lejano solo
+     es tocable cuando es el destino actual y estamos en su escena (a
+     menos de 2.500 unidades, donde ya se ve); desde cualquier otra
+     escena solo se llega a él por el menú de categorías. Y al revés:
+     los cuerpos del sistema solar solo son tocables cuando este se ve
+     (en una escena lejana está desvanecido) y la cámara está en casa o
+     en órbita de uno de ellos. Tocar el vacío o las estrellas del fondo
+     no viaja a ninguna parte. */
+  function isTapActive(b) {
+    if (b.special) {
+      return b === state.target &&
+        camera.position.distanceTo(b.pos) < 2500;
+    }
+    return solarFade >= 0.5 &&
+      (camera.position.length() < 3600 ||
+        (state.orbiting && state.target && !state.target.special));
+  }
   function tapSelect(x, y) {
     if (state.warp || state.zoom || state.bigbang) return;
     var ndc = new THREE.Vector2((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
     raycaster.setFromCamera(ndc, camera);
     var meshes = [];
     bodies.forEach(function (b) {
-      if (!b.special && solarFade < 0.5) return; /* invisible: intocable */
-      if (b.hitMeshes) meshes = meshes.concat(b.hitMeshes);
-      else meshes.push(b.mesh);
+      if (!isTapActive(b)) return; /* escena inactiva: intocable */
+      (b.hitMeshes || [b.mesh]).forEach(function (m) {
+        if (isRendered(m)) meshes.push(m);
+      });
     });
     var hits = raycaster.intersectObjects(meshes, false);
     if (hits.length) travelTo(hits[0].object.userData.body);
