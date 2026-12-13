@@ -748,16 +748,16 @@
   vibrateBtn.addEventListener('click', function () {
     vibrateOn = !vibrateOn;
     vibrateBtn.textContent = 'Efectos: ' + (vibrateOn ? 'sí' : 'no');
-    if (vibrateOn) shakeImpulse = 0.7; /* muestra de la sacudida */
+    if (vibrateOn) shakeImpulse = 1.0; /* muestra de la sacudida */
     vibrateBtn.setAttribute('aria-pressed', vibrateOn ? 'true' : 'false');
-    if (vibrateOn) vibratePattern(70); else vibrateStop();
+    if (vibrateOn) vibratePattern(140); else vibrateStop();
   });
   /* Prueba directa: una llamada a vibrate dentro del toque, sin pasar
      por el interruptor, para comprobar si el teléfono/app permite
      vibrar en absoluto. */
   vibrateTestBtn.addEventListener('click', function () {
     try {
-      if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+      if (navigator.vibrate) navigator.vibrate([350, 80, 350]);
     } catch (e) { /* sin soporte: el mensaje de abajo lo explica */ }
     vibrateTestMsg.textContent =
       'Si no vibró, tu teléfono o la app están bloqueando la vibración';
@@ -810,9 +810,9 @@
     });
     var arrTotal = arr.reduce(function (s, ms) { return s + ms; }, 0);
     var budget = total - arrTotal; /* rumble hasta que empieza la llegada */
-    var conf = style === 'warp' ? { on: 70, onGain: 180, pause: 380, pauseDrop: 180, first: 130 }
-      : style === 'zoom' ? { on: 40, onGain: 110, pause: 460, pauseDrop: 160, first: 70 }
-      : { on: 45, onGain: 90, pause: 400, pauseDrop: 150, first: 80 };
+    var conf = style === 'warp' ? { on: 110, onGain: 300, pause: 240, pauseDrop: 140, first: 220 }
+      : style === 'zoom' ? { on: 70, onGain: 190, pause: 300, pauseDrop: 150, first: 120 }
+      : { on: 75, onGain: 160, pause: 260, pauseDrop: 130, first: 140 };
     var pattern = [];
     var elapsed = 0;
     while (elapsed < budget) {
@@ -844,8 +844,8 @@
   }
   function hapticArrivalPattern(body) {
     return (body && body.type && body.type.indexOf('Agujero negro') === 0)
-      ? [170, 70, 240]  /* pulso profundo al llegar a un agujero negro */
-      : [80, 55, 130];  /* golpe de llegada */
+      ? [260, 60, 380]  /* pulso profundo al llegar a un agujero negro */
+      : [130, 50, 210];  /* golpe de llegada */
   }
 
   /* ================= Renderer / escena ================= */
@@ -4225,7 +4225,7 @@
     whoosh();
     startRumble('travel'); /* rumble grave durante el viaje */
     /* patrón completo en este mismo toque: rumble + golpe al llegar */
-    startHapticJourney(dur, 'travel', [45, 45, 80]);
+    startHapticJourney(dur, 'travel', [80, 45, 140]);
   }
 
   var _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion();
@@ -4668,7 +4668,7 @@
     whoosh();
     startRumble('zoom'); /* whoosh grave del alejamiento/acercamiento */
     /* patrón completo del zoom en este toque: zumbido suave + pulso final */
-    startHapticJourney(state.zoom.dur, 'zoom', [50, 50, 90]);
+    startHapticJourney(state.zoom.dur, 'zoom', [90, 50, 160]);
   }
   function startZoomIn(destBody) {
     if (state.zoom || state.warp || state.bigbang) return;
@@ -4701,7 +4701,7 @@
     whoosh();
     startRumble('zoom'); /* whoosh grave del alejamiento/acercamiento */
     /* patrón completo del zoom en este toque: zumbido suave + pulso final */
-    startHapticJourney(state.zoom.dur, 'zoom', [50, 50, 90]);
+    startHapticJourney(state.zoom.dur, 'zoom', [90, 50, 160]);
   }
   function updateZoom(dt) {
     var z = state.zoom;
@@ -5202,12 +5202,12 @@
     }
     if (fromP < 0.06) {
       addSeq((0.06 - fromP) * BB_DUR * 1000,
-        [340, 60, 250, 80, 175, 100, 115, 130, 70]); /* destello que decae */
+        [520, 50, 400, 60, 300, 80, 200, 100, 130]); /* destello que decae */
     }
     if (fromP < 0.90) {
-      addSeq((0.90 - fromP) * BB_DUR * 1000, [50, 55, 90]); /* pulso en «Hoy» */
+      addSeq((0.90 - fromP) * BB_DUR * 1000, [90, 50, 150]); /* pulso en «Hoy» */
     } else {
-      addSeq(0, [45, 50, 75]);
+      addSeq(0, [80, 45, 130]);
     }
     vibratePattern(pattern);
   }
@@ -5491,7 +5491,7 @@
     if (state.travel || state.warp || state.zoom || state.bigbang) return;
     var before = state.speedLevel;
     state.speedLevel = THREE.MathUtils.clamp(state.speedLevel + delta, -3, 8);
-    if (state.speedLevel !== before) vibratePattern(12);
+    if (state.speedLevel !== before) vibratePattern(25);
     if (state.speedLevel !== 0 && state.orbiting) {
       state.orbiting = false;
       state.freeLook = false;
@@ -6048,7 +6048,7 @@
         }
         /* blip cortito cuando el haz nos apunta, con su ritmo real */
         if (state.orbiting && state.target === pulsarBody) {
-          vibratePattern(12);
+          vibratePattern(25);
           playBlip();
         }
       }
@@ -6175,25 +6175,25 @@
          prefers-reduced-motion la apagan. */
       shakeImpulse *= Math.exp(-dt * 5);
       if (vibrateOn && !reducedMotion) {
-        var shakeAmp = shakeImpulse * 0.004;
+        var shakeAmp = shakeImpulse * 0.007;
         if (state.warp) {
           var wk = state.warp.k;
           var warpEnv = smoothWindow(wk, 0.02, 0.20) *
                         (1 - smoothWindow(wk, 0.50, 0.92)) * 0.85 +
                         Math.sin(Math.PI * wk) * 0.15;
-          shakeAmp += warpEnv * 0.0032;
+          shakeAmp += warpEnv * 0.0060;
         } else if (state.zoom) {
-          shakeAmp += Math.sin(Math.PI * state.zoom.k) * 0.0007;
+          shakeAmp += Math.sin(Math.PI * state.zoom.k) * 0.0014;
         } else if (state.travel) {
           shakeAmp += Math.sin(Math.PI *
-            Math.min(1, state.travel.t / state.travel.dur)) * 0.0012;
+            Math.min(1, state.travel.t / state.travel.dur)) * 0.0024;
         } else if (!state.orbiting && !state.travel &&
                    Math.abs(state.speed) > 1) {
-          shakeAmp += manualIntensity() * 0.0016;
+          shakeAmp += manualIntensity() * 0.0030;
         } else if (state.bigbang && state.bigbang.playing) {
           var bp = state.bigbang.p;
-          shakeAmp += Math.exp(-Math.pow((bp - 0.075) / 0.035, 2)) * 0.0055;
-          if (bp > 0.075) shakeAmp += 0.0016 * Math.exp(-(bp - 0.075) / 0.12);
+          shakeAmp += Math.exp(-Math.pow((bp - 0.075) / 0.035, 2)) * 0.0095;
+          if (bp > 0.075) shakeAmp += 0.0030 * Math.exp(-(bp - 0.075) / 0.12);
         }
         if (shakeAmp > 0.00005) {
           var snx = (Math.sin(elapsed * 12.9) +
@@ -6203,7 +6203,7 @@
           var snz = Math.sin(elapsed * 9.7 + 4.2);
           camera.rotateX(snx * shakeAmp);
           camera.rotateY(sny * shakeAmp);
-          camera.rotateZ(snz * shakeAmp * 0.45);
+          camera.rotateZ(snz * shakeAmp * 0.55);
         }
       }
 
