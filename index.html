@@ -4393,6 +4393,9 @@
   var issBody = (function () {
     var earth = bodies[3];
     var group = new THREE.Group();
+    /* pequeña junto a la Tierra (diámetro 30): de ala a ala abarca
+       unas 7 unidades, no casi todo el planeta como antes */
+    group.scale.setScalar(0.3);
     scene.add(group);
     var white = craftMat(0xdfe6ee, { spec: 0.4 });
     var grey = craftMat(0x93a2b0, { spec: 0.35 });
@@ -4446,7 +4449,8 @@
           color: b[3], transparent: true, opacity: 1 }), 0.16, b[0], b[1], b[2]);
         beacons.push(m);
       });
-    var hit = craftHit(group, 6.5, 0, -0.8, 0);
+    /* esfera de toque generosa: compensa la escala reducida del grupo */
+    var hit = craftHit(group, 15, 0, -0.8, 0);
 
     /* su órbita alrededor de la Tierra */
     var pts = [];
@@ -4464,9 +4468,9 @@
     var body = {
       name: 'Estación Espacial Internacional', chipLabel: 'ISS',
       type: 'Estación espacial · órbita terrestre',
-      radius: 7, orbit: 0, angle: 0, incl: 0, group: group, mesh: hit, hitMeshes: [hit],
+      radius: 2.5, orbit: 0, angle: 0, incl: 0, group: group, mesh: hit, hitMeshes: [hit],
       dot: '#9fd0ff', chipClass: 'chip-iss', chipIcon: '🛰', chipIconClass: '',
-      arrivalRadius: mobileArrival ? 48 : 37, minOrbit: 15, viewLift: 0.22,
+      arrivalRadius: mobileArrival ? 26 : 20, minOrbit: 7, viewLift: 0.22,
       camOrbitSpeed: 0.012,
       desc: 'Una casa en órbita del tamaño de un campo de fútbol, con astronautas viviendo dentro sin parar desde el año 2000.',
       data: 'A 400 km de altura · 27.600 km/h · una vuelta a la Tierra cada 93 minutos',
@@ -4474,7 +4478,7 @@
         'Vuela a solo <b>400 km</b> de altura y a <b>27.600 km/h</b>: da una vuelta completa a la Tierra cada <b>93 minutos</b>.',
         'Su tripulación ve <b>16 amaneceres y 16 atardeceres</b> cada día.',
         'Se construyó por piezas desde <b>1998</b> entre Estados Unidos, Rusia, Europa, Japón y Canadá, y está habitada sin interrupción desde <b>2000</b>.',
-        'Mide <b>109 metros</b>, como un campo de fútbol. Aquí se ve gigante a propósito: a escala real sería un punto invisible junto a la Tierra.',
+        'Mide <b>109 metros</b>, como un campo de fútbol. Junto a la Tierra es diminuta: aquí se dibuja más grande que en la realidad solo para poder apreciarla, porque a escala real sería un punto invisible.',
         'En noches despejadas se ve a simple vista desde São Paulo, cruzando el cielo como una estrella brillante que no parpadea.'
       ],
       pos: earth.pos.clone().add(new THREE.Vector3(23, 0, 0)),
