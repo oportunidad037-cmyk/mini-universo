@@ -4894,9 +4894,11 @@
   var issBody = (function () {
     var earth = bodies[3];
     var group = new THREE.Group();
-    /* pequeña junto a la Tierra (diámetro 30): de ala a ala abarca
-       unas 7 unidades, no casi todo el planeta como antes */
-    group.scale.setScalar(0.3);
+    /* diminuta junto a la Tierra (diámetro 30): de ala a ala abarca
+       unas 1,6 unidades, apenas un 5 % del diámetro del planeta,
+       como un satélite de verdad visto desde lejos. Al viajar a ella
+       la cámara se acerca mucho más (arrivalRadius) para apreciarla */
+    group.scale.setScalar(0.07);
     scene.add(group);
     var white = craftMat(0xdfe6ee, { spec: 0.4, mode: 2 });
     var grey = craftMat(0x93a2b0, { spec: 0.35, mode: 2 });
@@ -4950,8 +4952,9 @@
           color: b[3], transparent: true, opacity: 1 }), 0.16, b[0], b[1], b[2]);
         beacons.push(m);
       });
-    /* esfera de toque generosa: compensa la escala reducida del grupo */
-    var hit = craftHit(group, 15, 0, -0.8, 0);
+    /* esfera de toque generosa: compensa la escala diminuta del grupo
+       (60 × 0,07 ≈ 4,2 unidades en el mundo) para poder tocarla */
+    var hit = craftHit(group, 60, 0, -0.8, 0);
 
     /* su órbita alrededor de la Tierra */
     var pts = [];
@@ -4969,9 +4972,11 @@
     var body = {
       name: 'Estación Espacial Internacional', chipLabel: 'ISS',
       type: 'Estación espacial · órbita terrestre',
-      radius: 2.5, orbit: 0, angle: 0, incl: 0, group: group, mesh: hit, hitMeshes: [hit],
+      radius: 0.85, orbit: 0, angle: 0, incl: 0, group: group, mesh: hit, hitMeshes: [hit],
       dot: '#9fd0ff', chipClass: 'chip-iss', chipIcon: '🛰', chipIconClass: '',
-      arrivalRadius: mobileArrival ? 26 : 20, minOrbit: 7, viewLift: 0.22,
+      /* cámara muy cerca al llegar: la estación diminuta se ve grande
+         en pantalla, con la Tierra enorme de fondo */
+      arrivalRadius: mobileArrival ? 6.2 : 4.8, minOrbit: 1.9, viewLift: 0.22,
       camOrbitSpeed: 0.012,
       desc: 'Una casa en órbita del tamaño de un campo de fútbol, con astronautas viviendo dentro sin parar desde el año 2000.',
       data: 'A 400 km de altura · 27.600 km/h · una vuelta a la Tierra cada 93 minutos',
