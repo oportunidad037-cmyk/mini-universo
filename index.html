@@ -189,6 +189,24 @@
   .chip-andromeda.active, .chip-pilares.active, .chip-proxima.active,
   .chip-cangrejo.active, .chip-betelgeuse.active, .chip-vialactea.active,
   .chip-borde.active { border-color: #fff; color: #fff; filter: brightness(1.35); }
+  /* Exoplanetas famosos: cada uno con el color de su mundo */
+  .chip-trappist { background: linear-gradient(120deg, rgba(96,30,14,.8), rgba(10,64,60,.68)); border-color: rgba(255,154,92,.78); color: #fff0e2; font-weight: 700; box-shadow: 0 0 14px rgba(255,120,60,.36); }
+  .chip-k218 { background: linear-gradient(120deg, rgba(6,52,96,.8), rgba(10,96,110,.66)); border-color: rgba(95,200,232,.78); color: #eaf8ff; font-weight: 700; box-shadow: 0 0 14px rgba(80,190,230,.38); }
+  .chip-kepler186 { background: linear-gradient(120deg, rgba(84,52,16,.8), rgba(24,64,52,.66)); border-color: rgba(232,176,92,.78); color: #fff4df; font-weight: 700; box-shadow: 0 0 14px rgba(230,170,90,.34); }
+  .chip-hd189733 { background: linear-gradient(120deg, rgba(16,52,140,.82), rgba(70,130,210,.62)); border-color: rgba(140,200,255,.8); color: #eef6ff; font-weight: 700; box-shadow: 0 0 14px rgba(110,180,255,.4); }
+  .chip-pegasi { background: linear-gradient(120deg, rgba(110,52,12,.84), rgba(60,26,6,.88)); border-color: rgba(255,190,120,.8); color: #fff1de; font-weight: 700; box-shadow: 0 0 14px rgba(255,160,80,.4); }
+  .chip-kepler16 { background: linear-gradient(120deg, rgba(96,44,14,.8), rgba(52,40,84,.7)); border-color: rgba(255,190,140,.78); color: #fff2e4; font-weight: 700; box-shadow: 0 0 14px rgba(255,170,110,.36); }
+  .chip-trappist.active, .chip-k218.active, .chip-kepler186.active,
+  .chip-hd189733.active, .chip-pegasi.active, .chip-kepler16.active {
+    border-color: #fff; color: #fff; filter: brightness(1.35);
+  }
+  /* Naves: ISS acero y azul solar, Webb oro, Voyager ámbar del Disco de Oro */
+  .chip-iss { background: linear-gradient(120deg, rgba(30,52,84,.82), rgba(16,34,66,.72)); border-color: rgba(159,208,255,.8); color: #eef6ff; font-weight: 700; box-shadow: 0 0 14px rgba(110,180,255,.38); }
+  .chip-webb { background: linear-gradient(120deg, rgba(110,74,10,.85), rgba(52,36,6,.9)); border-color: rgba(255,205,110,.82); color: #fff4dc; font-weight: 700; box-shadow: 0 0 14px rgba(255,190,80,.4); }
+  .chip-voyager { background: linear-gradient(120deg, rgba(84,52,16,.85), rgba(24,18,10,.92)); border-color: rgba(255,201,138,.8); color: #fff1de; font-weight: 700; box-shadow: 0 0 14px rgba(255,180,100,.36); }
+  .chip-iss.active, .chip-webb.active, .chip-voyager.active {
+    border-color: #fff; color: #fff; filter: brightness(1.35);
+  }
   /* Big Bang: el destino especial, blanco incandescente y fuego */
   .chip-bigbang {
     background: linear-gradient(120deg, rgba(255,244,214,.92), rgba(255,138,42,.85) 55%, rgba(150,32,8,.88));
@@ -359,7 +377,7 @@
     border: 1px solid rgba(150,190,230,.35); background: rgba(8,14,26,.55);
     color: #d7e7f7; border-radius: 999px; padding: 8px 14px; min-height: 36px;
     font-size: 13px; font-weight: 550; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-    display: none;
+    display: none; white-space: nowrap;
   }
 
   #toast {
@@ -474,6 +492,14 @@
     background: rgba(5,12,28,.38); border: 1px solid rgba(169,204,255,.22);
     border-radius: 999px; padding: 3px 10px; will-change: transform, opacity;
   }
+  /* Letras de los siete planetas de TRAPPIST-1 */
+  .exoLabel {
+    position: absolute; left: 0; top: 0; display: none; white-space: nowrap;
+    font-size: 11px; font-weight: 700; letter-spacing: .06em;
+    color: #ffe9d2; text-shadow: 0 1px 8px rgba(0,0,10,.95), 0 0 12px rgba(255,150,80,.5);
+    background: rgba(20,10,6,.42); border: 1px solid rgba(255,190,140,.28);
+    border-radius: 999px; padding: 1px 7px; will-change: transform, opacity;
+  }
   #err {
     position: fixed; inset: auto 12px 12px 12px; z-index: 50; display: none;
     background: rgba(60,8,8,.92); color: #ffd9d9; border-radius: 10px;
@@ -488,12 +514,42 @@
     #info { max-width: 78vw; }
     #destDesc { display: none; }
     #help { display: none; }
-    #bottombar { gap: 10px; }
-    #status { font-size: 11px; line-height: 1.45; }
+    /* HUD inferior en dos filas: el estado ocupa todo el ancho arriba y
+       engranaje + acelerador van abajo. En una sola fila no cabían los
+       cuatro en el teléfono: al aparecer «Centrar en el destino», el
+       texto de estado quedaba aplastado en una columna de una letra por
+       línea y el botón «+» se salía de la pantalla. El botón de centrar
+       flota encima del HUD, a la derecha, sin robarle ancho a nadie. */
+    #bottombar { flex-wrap: wrap; gap: 8px 10px; }
+    #status {
+      order: -1; flex: 1 1 100%;
+      font-size: 11.5px; line-height: 1.45;
+    }
+    #centerBtn {
+      position: absolute; right: 14px; bottom: calc(100% + 10px);
+      white-space: nowrap; background: rgba(10,20,38,.78);
+      box-shadow: 0 6px 20px rgba(0,0,10,.5);
+    }
+    #settingsWrap { z-index: 2; }
     #gearBtn { width: 50px; height: 50px; }
     #settingsPanel { width: min(212px, calc(100vw - 28px)); }
-    .thrBtn { width: 58px; height: 58px; }
-    #stopBtn { width: 48px; height: 48px; }
+    #throttle { display: flex; align-items: center; gap: 8px; }
+    #speedReadout { margin-bottom: 0; text-align: right; font-size: 12px; }
+    #speedReadout small { letter-spacing: .12em; }
+    .thrRow { gap: 7px; }
+    .thrBtn { width: 50px; height: 50px; }
+    #stopBtn { width: 42px; height: 42px; }
+    /* El HUD inferior crece una fila: pulso, volver, paneles y aviso
+       suben para no tapar el estado ni el botón de centrar */
+    #pulseIndicator {
+      bottom: calc(122px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    }
+    #returnBtn, .deepPanel {
+      bottom: calc(164px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    }
+    #toast {
+      bottom: calc(214px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    }
     .deepPanel { max-height: 44vh; padding: 13px 16px 12px; }
     .panel-orion { max-height: 40vh; }
     .deepPanel h2 { font-size: 20px; }
@@ -861,7 +917,7 @@
 
   var scene = new THREE.Scene();
   scene.background = new THREE.Color(0x010208);
-  var camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 30000);
+  var camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.5, 90000);
   camera.rotation.order = 'YXZ';
 
   /* ================= Utilidades ================= */
@@ -925,6 +981,7 @@
     'uniform vec3 uDeep; uniform vec3 uShallow; uniform vec3 uCoast;',
     'uniform vec3 uLow; uniform vec3 uHigh; uniform vec3 uRock; uniform vec3 uSnow;',
     'uniform vec3 uAtmo; uniform vec3 uHeartDir; uniform float uFade;',
+    'uniform vec3 uLightDir;',
     NOISE_GLSL,
     'vec3 hash33(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973));',
     '  p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }',
@@ -940,7 +997,8 @@
     '  vec3 p = normalize(vObj);',
     '  vec3 N = normalize(vNormalW);',
     '  vec3 V = normalize(cameraPosition - vWorldPos);',
-    '  vec3 L = normalize(-vWorldPos);', /* el sol está en el origen */
+    /* el sol está en el origen; los exoplanetas traen su propia luz */
+    '  vec3 L = dot(uLightDir, uLightDir) > 0.5 ? normalize(uLightDir) : normalize(-vWorldPos);',
     '  float ndl = dot(N, L);',
     '  float diffuse = max(ndl, 0.0);',
     '  float day = smoothstep(-0.07, 0.20, ndl);',
@@ -1111,6 +1169,7 @@
     'precision highp float;',
     'varying vec3 vObj; varying vec3 vWorldPos; varying vec3 vNormalW;',
     'uniform float uSeed; uniform float uTime; uniform float uAlpha;',
+    'uniform vec3 uLightDir;',
     NOISE_GLSL,
     'void main(){',
     '  vec3 p = normalize(vObj);',
@@ -1118,7 +1177,7 @@
     '  n = n * 0.75 + fbm(p * 8.0 + uSeed * 2.0) * 0.35;',
     '  float a = smoothstep(0.56, 0.78, n) * uAlpha;',
     '  vec3 N = normalize(vNormalW);',
-    '  vec3 L = normalize(-vWorldPos);',
+    '  vec3 L = dot(uLightDir, uLightDir) > 0.5 ? normalize(uLightDir) : normalize(-vWorldPos);',
     '  float day = smoothstep(-0.18, 0.45, dot(N, L));',
     '  float light = 0.012 + day * (0.06 + 1.12 * max(dot(N, L), 0.0));',
     '  vec3 col = vec3(1.0, 0.99, 0.97) * light;',
@@ -1133,11 +1192,11 @@
   var ATMO_FRAG = [
     'precision highp float;',
     'varying vec3 vObj; varying vec3 vWorldPos; varying vec3 vNormalW;',
-    'uniform vec3 uColor; uniform float uStrength;',
+    'uniform vec3 uColor; uniform float uStrength; uniform vec3 uLightDir;',
     'void main(){',
     '  vec3 N = normalize(vNormalW);',
     '  vec3 V = normalize(cameraPosition - vWorldPos);',
-    '  vec3 L = normalize(-vWorldPos);',
+    '  vec3 L = dot(uLightDir, uLightDir) > 0.5 ? normalize(uLightDir) : normalize(-vWorldPos);',
     /* halo recortado al limbo: no tiñe ni transparenta el disco sólido */
     '  float rim = pow(1.0 - abs(dot(N, V)), 6.5);',
     '  float shell = pow(1.0 - abs(dot(N, V)), 16.0);',
@@ -1256,6 +1315,7 @@
         uLow: col(cfg.low), uHigh: col(cfg.high), uRock: col(cfg.rock),
         uSnow: col(cfg.snow), uAtmo: col(cfg.atmo),
         uHeartDir: { value: new THREE.Vector3(0, 0, 1) },
+        uLightDir: { value: cfg.lightDir ? cfg.lightDir.clone() : new THREE.Vector3() },
         uFade: { value: 1 }
       }
     });
@@ -1285,7 +1345,7 @@
         v.x += (rand() - 0.5) * 0.06; v.y += (rand() - 0.5) * 0.06; v.z += (rand() - 0.5) * 0.06;
         v.normalize();
       }
-      var R = 6500;
+      var R = 26000;
       pos[i * 3] = v.x * R; pos[i * 3 + 1] = v.y * R; pos[i * 3 + 2] = v.z * R;
       var c = palette[Math.floor(rand() * palette.length)];
       var bright = (opts.band ? (0.25 + rand() * 0.55) : (0.45 + Math.pow(rand(), 2.2) * 1.5)) * (opts.gain || 1);
@@ -1342,9 +1402,9 @@
       });
       var s = new THREE.Sprite(mat);
       var theta = rand() * Math.PI * 2, phi = Math.acos(rand() * 1.6 - 0.8);
-      var R = 6000;
+      var R = 24000;
       s.position.set(R * Math.sin(phi) * Math.cos(theta), R * Math.cos(phi) * 0.7, R * Math.sin(phi) * Math.sin(theta));
-      var scale = 3400 + rand() * 2600;
+      var scale = 13600 + rand() * 10400;
       s.scale.set(scale, scale * (0.55 + rand() * 0.4), 1);
       s.material.rotation = rand() * Math.PI;
       s.renderOrder = -10;
@@ -1378,33 +1438,33 @@
 
   /* ================= Planetas ================= */
   var PLANETS = [
-    { name: 'Mercurio', type: 'Planeta rocoso · 1.º desde el Sol', mode: 1, radius: 8, orbit: 340, angle: 2.85, incl: 0.03,
+    { name: 'Mercurio', type: 'Planeta rocoso · 1.º desde el Sol', mode: 1, radius: 8, orbit: 1020, angle: 2.85, incl: 0.03,
       tilt: 0.001, spin: 0.010, seed: 31.7, sea: 0.5, freq: 2.6, ice: 2, clouds: 0, atmo: 0x000000, atmoStrength: 0,
       deep: 0x4a4540, shallow: 0x9a938a, coast: 0xb0a89c, low: 0x6e675e, high: 0xc4bcb0, rock: 0x3a352f, snow: 0xd8d2c8,
       dot: '#b0a89c', desc: 'El más pequeño y el más cercano al Sol: un mundo gris cubierto de cráteres, sin atmósfera que lo proteja.',
       data: '167 °C de media · gravedad 0,38 g · sin lunas · 88 días por vuelta' },
-    { name: 'Venus', type: 'Planeta rocoso · 2.º desde el Sol', mode: 4, radius: 14, orbit: 514, angle: 1.75, incl: 0.012,
+    { name: 'Venus', type: 'Planeta rocoso · 2.º desde el Sol', mode: 4, radius: 14, orbit: 1542, angle: 1.75, incl: 0.012,
       tilt: 0.05, spin: -0.006, seed: 17.9, sea: 0.5, freq: 2.0, ice: 2, clouds: 0, atmo: 0xffd98a, atmoStrength: 1.15, atmoScale: 1.055,
       deep: 0xb87f2e, shallow: 0xe8c47a, coast: 0xf4e0aa, low: 0xd9a84e, high: 0xf8ecc8, rock: 0xa8742e, snow: 0xfbf0d0,
       dot: '#e8c47a', desc: 'Un horno envuelto en nubes amarillas. Gira al revés que los demás y es el planeta más caliente del sistema.',
       data: '464 °C · gravedad 0,9 g · sin lunas · 225 días por vuelta' },
-    { name: 'Tierra', type: 'Planeta rocoso · 3.º desde el Sol', mode: 0, radius: 15, orbit: 706, angle: 0.65, incl: 0.0,
+    { name: 'Tierra', type: 'Planeta rocoso · 3.º desde el Sol', mode: 0, radius: 15, orbit: 2118, angle: 0.65, incl: 0.0,
       tilt: 0.41, spin: 0.030, rotY: 1.90, seed: 7.3, sea: 0.545, freq: 2.1, ice: 0.86, clouds: 0.8, atmo: 0x4da6ff, atmoStrength: 0.95, atmoScale: 1.04,
       deep: 0x03204e, shallow: 0x0a5a9c, coast: 0xc9ad72, low: 0x2c7a3e, high: 0x7d9a4e, rock: 0x6b5a44, snow: 0xf4f8fc,
       dot: '#4da6ff', desc: 'Océanos azules, continentes verdes y una atmósfera transparente que lo envuelve todo. Nuestro hogar.',
       data: '15 °C de media · gravedad 1,0 g · 1 luna · 365 días por vuelta' },
-    { name: 'Marte', type: 'Planeta rocoso · 4.º desde el Sol', mode: 2, radius: 11, orbit: 916, angle: 5.90, incl: 0.02,
+    { name: 'Marte', type: 'Planeta rocoso · 4.º desde el Sol', mode: 2, radius: 11, orbit: 2748, angle: 5.90, incl: 0.02,
       tilt: 0.44, spin: 0.029, seed: 23.4, sea: 0.5, freq: 2.4, ice: 2, clouds: 0, atmo: 0xe89a72, atmoStrength: 0.34, atmoScale: 1.05,
       deep: 0x4a1e0e, shallow: 0xb5532a, coast: 0xd98a56, low: 0x8a3a1e, high: 0xe0a878, rock: 0x5e2a16, snow: 0xfff4e8,
       dot: '#e0703d', desc: 'El planeta rojo: desiertos de óxido, casquetes de hielo en los polos y el volcán más grande del sistema solar.',
       data: '−63 °C de media · gravedad 0,38 g · 2 lunas · 687 días por vuelta' },
-    { name: 'Júpiter', type: 'Gigante gaseoso · 5.º desde el Sol', mode: 3, radius: 38, orbit: 1285, angle: 4.85, incl: 0.008,
+    { name: 'Júpiter', type: 'Gigante gaseoso · 5.º desde el Sol', mode: 3, radius: 38, orbit: 3855, angle: 4.85, incl: 0.008,
       tilt: 0.05, spin: 0.070, rotY: -1.79, seed: 44.1, sea: 0.5, freq: 13.0, ice: 2, clouds: 0, spot: 1, band: 1,
       atmo: 0xd8b98a, atmoStrength: 0.38, atmoScale: 1.045,
       deep: 0x8a5a34, shallow: 0xe8d3ac, coast: 0xc2451e, low: 0xf2e4c4, high: 0xa87444, rock: 0x6e4a2c, snow: 0xf8ecd4,
       dot: '#e0b878', desc: 'El gigante: bandas de tormentas eternas y la Gran Mancha Roja, una tormenta más grande que la Tierra.',
       data: '−110 °C · gravedad 2,5 g · 95 lunas conocidas · 12 años por vuelta' },
-    { name: 'Saturno', type: 'Gigante gaseoso · 6.º desde el Sol', mode: 3, radius: 32, orbit: 1705, angle: 3.95, incl: -0.015,
+    { name: 'Saturno', type: 'Gigante gaseoso · 6.º desde el Sol', mode: 3, radius: 32, orbit: 5115, angle: 3.95, incl: -0.015,
       tilt: 0.47, spin: 0.062, seed: 73.6, sea: 0.5, freq: 10.0, ice: 2, clouds: 0, spot: 0, band: 0.45,
       atmo: 0xe8d3a0, atmoStrength: 0.34, atmoScale: 1.045,
       ring: true, ringInner: 1.35, ringOuterFactor: 2.45, ringAlpha: 0.95,
@@ -1412,7 +1472,7 @@
       deep: 0xa8875a, shallow: 0xeeddB4, coast: 0xc8a86a, low: 0xf6ead0, high: 0xb89a6c, rock: 0x8a6f48, snow: 0xfaf2dc,
       dot: '#e8d3a0', desc: 'El señor de los anillos: miles de millones de fragmentos de hielo en órbita, tan finos que se ven las estrellas a través.',
       data: '−140 °C · gravedad 1,07 g · cientos de lunas conocidas · 29 años por vuelta' },
-    { name: 'Urano', type: 'Gigante de hielo · 7.º desde el Sol', mode: 5, radius: 22, orbit: 2095, angle: 2.35, incl: 0.01,
+    { name: 'Urano', type: 'Gigante de hielo · 7.º desde el Sol', mode: 5, radius: 22, orbit: 6285, angle: 2.35, incl: 0.01,
       tilt: 1.71, spin: -0.045, seed: 58.2, sea: 0.5, freq: 2.0, ice: 2, clouds: 0, spot: 0, band: 0.35,
       atmo: 0x9fe0e8, atmoStrength: 0.72, atmoScale: 1.05,
       ring: true, ringInner: 1.65, ringOuterFactor: 2.05, ringAlpha: 0.38, ringBands: 16,
@@ -1420,7 +1480,7 @@
       deep: 0x5fa8bc, shallow: 0xbfe6ea, coast: 0xe4f6f8, low: 0x8fcbd6, high: 0xd2eef2, rock: 0x4a8a9c, snow: 0xffffff,
       dot: '#9fe0e8', desc: 'Un gigante de hielo celeste que gira tumbado de lado, con su anillo fino casi vertical.',
       data: '−195 °C · gravedad 0,89 g · 28 lunas conocidas · 84 años por vuelta' },
-    { name: 'Neptuno', type: 'Gigante de hielo · 8.º desde el Sol', mode: 5, radius: 21, orbit: 2455, angle: 5.35, incl: -0.02,
+    { name: 'Neptuno', type: 'Gigante de hielo · 8.º desde el Sol', mode: 5, radius: 21, orbit: 7365, angle: 5.35, incl: -0.02,
       tilt: 0.49, spin: 0.048, rotY: 3.99, seed: 91.4, sea: 0.5, freq: 2.0, ice: 2, clouds: 0, spot: 1, band: 0.85,
       atmo: 0x4d8cff, atmoStrength: 0.85, atmoScale: 1.05,
       deep: 0x123a8a, shallow: 0x2a62c8, coast: 0xdceaff, low: 0x1d4ea8, high: 0x6ea8e8, rock: 0x0e2c66, snow: 0xffffff,
@@ -1509,7 +1569,7 @@
       angle: cfg.angle, incl: cfg.incl, group: group, mesh: mesh, cloud: cloudMesh,
       spin: cfg.spin, dot: cfg.dot, desc: cfg.desc, data: cfg.data,
       ringOuter: cfg.ringOuter || 0,
-      orbitSpeed: 340 / Math.pow(cfg.orbit, 1.5),
+      orbitSpeed: 760 / Math.pow(cfg.orbit, 1.5),
       pos: new THREE.Vector3()
     };
     mesh.userData.body = body;
@@ -1521,7 +1581,7 @@
      A miles de unidades del sistema solar: desde casa es solo un punto
      azul brillante; el arco y las galaxias aparecen al acercarse. */
   var EARENDEL_R = 24;
-  var earendelPos = new THREE.Vector3(-0.45, 0.28, -1).normalize().multiplyScalar(6200);
+  var earendelPos = new THREE.Vector3(-0.45, 0.28, -1).normalize().multiplyScalar(18600);
   var earendelGroup = new THREE.Group();
   earendelGroup.position.copy(earendelPos);
   scene.add(earendelGroup);
@@ -1652,7 +1712,7 @@
      interior turquesa, borde rojizo, filamentos radiales) + partículas
      con profundidad + la enana blanca brillando en el centro exacto. */
   var HELIX_R = 110;
-  var helixPos = new THREE.Vector3(0.82, -0.16, -0.55).normalize().multiplyScalar(5000);
+  var helixPos = new THREE.Vector3(0.82, -0.16, -0.55).normalize().multiplyScalar(15000);
   var helixGroup = new THREE.Group();
   helixGroup.position.copy(helixPos);
   /* el disco mira hacia el punto de llegada, como en las fotos */
@@ -2196,7 +2256,7 @@
 
   var sgrBody = makeBlackHole({
     name: 'Sagitario A*', type: 'Agujero negro · centro de la Vía Láctea',
-    pos: new THREE.Vector3(-0.18, -0.38, -1).normalize().multiplyScalar(5600),
+    pos: new THREE.Vector3(-0.18, -0.38, -1).normalize().multiplyScalar(16800),
     radius: 26, tilt: 0.14, disk: true, diskInner: 1.35, diskOuter: 3.8,
     diskBright: 1.0, doppler: 0.75, arcOpacity: 0.9,
     photon: 2.6, photonColor: 0xffc98a,
@@ -2212,7 +2272,7 @@
   });
   var m87Body = makeBlackHole({
     name: 'M87*', type: 'Agujero negro · galaxia M87',
-    pos: new THREE.Vector3(-0.88, -0.22, 0.42).normalize().multiplyScalar(6000),
+    pos: new THREE.Vector3(-0.88, -0.22, 0.42).normalize().multiplyScalar(18000),
     radius: 36, tilt: -0.10, disk: true, diskInner: 1.3, diskOuter: 3.2,
     diskBright: 1.3, doppler: 1, arcOpacity: 1.05, jet: true,
     photon: 3.2, photonColor: 0xffb36e,
@@ -2228,7 +2288,7 @@
   });
   var gaiaBody = makeBlackHole({
     name: 'Gaia BH1', type: 'Agujero negro · el más cercano',
-    pos: new THREE.Vector3(0.38, 0.62, 0.72).normalize().multiplyScalar(4800),
+    pos: new THREE.Vector3(0.38, 0.62, 0.72).normalize().multiplyScalar(14400),
     radius: 12, tilt: 0, disk: false, companion: true,
     photon: 0.32, photonColor: 0xa9c8ff,
     stars: 500, flatStars: 1, seed: 1560,
@@ -2246,7 +2306,7 @@
      diagonal, como se ven desde la Tierra. Debajo cuelga el
      resplandor rosado de la Nebulosa de Orión. El plano del grupo
      mira hacia el punto de llegada para que la fila se lea igual. */
-  var orionPos = new THREE.Vector3(0.18, 0.72, -0.68).normalize().multiplyScalar(5400);
+  var orionPos = new THREE.Vector3(0.18, 0.72, -0.68).normalize().multiplyScalar(16200);
   var orionGroup = new THREE.Group();
   orionGroup.position.copy(orionPos);
   (function orientOrion() {
@@ -2435,7 +2495,7 @@
      elige para que un haz apunte a la cámara una vez por vuelta:
      destello + anillo de ondas de radio + indicador «● pulso». */
   var PULSAR_R = 12, PULSAR_PERIOD = 1.337, PULSAR_BEAM_LEN = 330;
-  var pulsarPos = new THREE.Vector3(-0.72, 0.38, 0.58).normalize().multiplyScalar(5200);
+  var pulsarPos = new THREE.Vector3(-0.72, 0.38, 0.58).normalize().multiplyScalar(15600);
   var pulsarGroup = new THREE.Group();
   pulsarGroup.position.copy(pulsarPos);
   scene.add(pulsarGroup);
@@ -2639,7 +2699,7 @@
      (la «cinta» del sombrero). El plano principal dibuja la galaxia
      con shader —la franja oscurece el bulbo que tiene detrás— y las
      partículas del disco y del bulbo le dan profundidad al orbitar. */
-  var sombreroPos = new THREE.Vector3(0.92, -0.52, 0.38).normalize().multiplyScalar(5900);
+  var sombreroPos = new THREE.Vector3(0.92, -0.52, 0.38).normalize().multiplyScalar(17700);
   var sombreroGroup = new THREE.Group();
   sombreroGroup.position.copy(sombreroPos);
   (function orientSombrero() {
@@ -3049,7 +3109,7 @@
 
   /* 1 · Andrómeda */
   var andromedaBody = (function () {
-    var d = deepGroupAt(new THREE.Vector3(-0.95, 0.55, -0.25), 5800, true);
+    var d = deepGroupAt(new THREE.Vector3(-0.95, 0.55, -0.25), 17400, true);
     var g = buildGalaxy({ group: d.group, size: 880, squash: 0.58, seed: 2.5,
       core: 0xffe0b0, arm: 0x8fb8ff, dust: 0x2a1c10, stars: 2800 });
     /* dos galaxias satélite pequeñas */
@@ -3082,7 +3142,7 @@
 
   /* 6 · La Vía Láctea desde fuera, con marcador «Estás aquí» */
   var viaLacteaBody = (function () {
-    var d = deepGroupAt(new THREE.Vector3(0.15, -0.25, 0.96), 5600, true);
+    var d = deepGroupAt(new THREE.Vector3(0.15, -0.25, 0.96), 16800, true);
     var g = buildGalaxy({ group: d.group, size: 860, squash: 0.84, seed: 5.1, bar: 1,
       core: 0xffdfae, arm: 0x93bfff, dust: 0x241a10, stars: 3200 });
     var markerPos = new THREE.Vector3(196, -152, 26);
@@ -3176,7 +3236,7 @@
 
   /* 2 · Pilares de la Creación */
   var pilaresBody = (function () {
-    var d = deepGroupAt(new THREE.Vector3(0.25, -0.75, -0.62), 5200, true);
+    var d = deepGroupAt(new THREE.Vector3(0.25, -0.75, -0.62), 15600, true);
     var fades = [];
     glowSprite(d.group, fades, 980, 760, 0x8a3a20, 0.32, -60, 20, -190, 0);
     glowSprite(d.group, fades, 820, 640, 0x1e4e7a, 0.27, 150, -70, -170, 0);
@@ -3287,7 +3347,7 @@
 
   /* 3 · Próxima Centauri b */
   var proximaBody = (function () {
-    var d = deepGroupAt(new THREE.Vector3(-1, -0.1, 0.15), 5200, false);
+    var d = deepGroupAt(new THREE.Vector3(-1, -0.1, 0.15), 15600, false);
     var fades = [];
     var A = new THREE.Vector3(0.55, 0.34, 1).normalize();
     var side = new THREE.Vector3(0, 1, 0).cross(A).normalize();
@@ -3356,9 +3416,348 @@
     });
   })();
 
+  /* ---------- Exoplanetas famosos ----------
+     Cada uno con su estrella anfitriona en el cielo y la luz viniendo
+     de ese lado (uLightDir), para que el terminador coincida con la
+     estrella que se ve. A = dirección desde la que llega la cámara. */
+  var EXO_A = new THREE.Vector3(0.55, 0.34, 1).normalize();
+  var EXO_SIDE = new THREE.Vector3(0, 1, 0).cross(EXO_A).normalize(); /* derecha en pantalla */
+  var EXO_UP = EXO_A.clone().cross(EXO_SIDE).normalize();
+  function exoSky(back, s, u) {
+    return EXO_A.clone().multiplyScalar(-back)
+      .addScaledVector(EXO_SIDE, s).addScaledVector(EXO_UP, u);
+  }
+  function exoLight(s, u) {
+    return EXO_A.clone().multiplyScalar(0.52)
+      .addScaledVector(EXO_SIDE, s).addScaledVector(EXO_UP, u).normalize();
+  }
+  function exoCfg(mode, seed, colors, extra) {
+    var cfg = { mode: mode, seed: seed, sea: 0.5, freq: 2.2, ice: 0.9,
+      deep: colors[0], shallow: colors[1], coast: colors[2], low: colors[3],
+      high: colors[4], rock: colors[5], snow: colors[6], atmo: colors[7] };
+    if (extra) Object.keys(extra).forEach(function (k) { cfg[k] = extra[k]; });
+    return cfg;
+  }
+  function exoStar(group, fades, st) {
+    var p = exoSky(st.back, st.s, st.u);
+    var mat = new THREE.MeshBasicMaterial({ color: st.color, transparent: true, opacity: 0 });
+    var mesh = new THREE.Mesh(new THREE.SphereGeometry(st.r, 32, 24), mat);
+    mesh.position.copy(p);
+    group.add(mesh);
+    fadeReg(fades, mat, 0.97);
+    glowSprite(group, fades, st.r * 9, st.r * 9, st.color, 0.55, p.x, p.y, p.z, 4);
+    glowSprite(group, fades, st.r * 21, st.r * 21, st.color, 0.16, p.x, p.y, p.z, 3);
+  }
+  function makeExoplanet(cfg) {
+    var d = deepGroupAt(cfg.dir, cfg.dist || 16200, false);
+    var fades = [];
+    var R = cfg.radius;
+    var lightDir = exoLight(cfg.lightS == null ? 0.78 : cfg.lightS,
+                            cfg.lightU == null ? 0.34 : cfg.lightU);
+    cfg.planet.lightDir = lightDir;
+    var mesh = new THREE.Mesh(sphereGeo(R, 64), planetMaterial(cfg.planet));
+    mesh.rotation.y = cfg.rotY || 1.2;
+    if (cfg.tilt) mesh.rotation.z = cfg.tilt;
+    d.group.add(mesh);
+    var clouds = null;
+    if (cfg.clouds > 0) {
+      clouds = new THREE.Mesh(sphereGeo(R * 1.018, 48), new THREE.ShaderMaterial({
+        vertexShader: PLANET_VERT, fragmentShader: CLOUD_FRAG,
+        transparent: true, depthWrite: true, depthTest: true,
+        uniforms: { uSeed: { value: cfg.planet.seed * 1.7 }, uTime: timeUniform(),
+          uAlpha: { value: cfg.clouds }, uLightDir: { value: lightDir } }
+      }));
+      clouds.renderOrder = 2;
+      d.group.add(clouds);
+    }
+    var atmo = new THREE.Mesh(sphereGeo(R * 1.045, 48), new THREE.ShaderMaterial({
+      vertexShader: PLANET_VERT, fragmentShader: ATMO_FRAG,
+      transparent: true, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending,
+      uniforms: { uColor: col(cfg.planet.atmo), uStrength: { value: cfg.atmoStrength || 0.8 },
+        uLightDir: { value: lightDir } }
+    }));
+    atmo.renderOrder = 3;
+    d.group.add(atmo);
+    if (cfg.heatGlow) glowSprite(d.group, fades, R * 3.4, R * 3.4, cfg.heatGlow, 0.20, 0, 0, -R * 0.4, 1);
+    (cfg.stars || []).forEach(function (st) { exoStar(d.group, fades, st); });
+    var rain = null;
+    if (cfg.rain) { /* lluvia de vidrio azotada por el viento */
+      var rand = mulberry(cfg.planet.seed * 1000);
+      var pos = [], colors = [], sizes = [], alphas = [];
+      for (var i = 0; i < 900; i++) {
+        var v = new THREE.Vector3(rand() * 2 - 1, rand() * 2 - 1, rand() * 2 - 1);
+        if (v.lengthSq() > 1 || v.lengthSq() < 0.02) { i--; continue; }
+        v.normalize().multiplyScalar(R * (1.10 + rand() * 0.38));
+        pos.push(v.x, v.y, v.z);
+        var b = 0.55 + rand() * 0.8;
+        colors.push(b * 0.82, b * 0.92, b);
+        sizes.push(1.0 + rand() * 1.8);
+        alphas.push(0.3 + rand() * 0.55);
+      }
+      rain = pointsCloud(d.group, fades, pos, colors, sizes, alphas, 0.85, 4);
+    }
+    var rainAxis = new THREE.Vector3(0.62, 1, 0.2).normalize();
+    return makeDeepBody({
+      name: cfg.name, chipLabel: cfg.chipLabel, type: cfg.type,
+      radius: R, group: d.group, mesh: mesh, fades: fades, pos: d.pos,
+      chipClass: cfg.chipClass, chipIcon: cfg.chipIcon, accent: cfg.accent,
+      lyMillions: cfg.lyMillions, warpDur: cfg.warpDur, backDur: cfg.backDur,
+      panelId: cfg.panelId, arrivalRadius: cfg.arrivalRadius,
+      minOrbit: R * 2.1, viewLift: 0.30, camOrbitSpeed: 0.007,
+      warpTitle: cfg.warpTitle, warpNote: cfg.warpNote,
+      distanceLabel: cfg.distanceLabel, desc: cfg.desc, data: cfg.data,
+      panelTitle: cfg.name, panelSub: cfg.panelSub, panelItems: cfg.panelItems,
+      update: function (dt) {
+        var spin = (cfg.spin || 0.02) * (reducedMotion ? 0.4 : 1);
+        mesh.rotation.y += dt * spin;
+        if (clouds) clouds.rotation.y += dt * spin * 1.35;
+        if (rain) rain.rotateOnAxis(rainAxis, dt * 0.55 * (reducedMotion ? 0.35 : 1));
+      }
+    });
+  }
+
+  /* TRAPPIST-1: siete planetas del tamaño de la Tierra en una fila */
+  var trappistBody = (function () {
+    var d = deepGroupAt(new THREE.Vector3(-0.6, -0.74, -0.3), 16800, false);
+    var fades = [];
+    /* la estrella: una enana ultrafría apenas mayor que Júpiter */
+    var starMat = new THREE.ShaderMaterial({
+      vertexShader: PLANET_VERT, fragmentShader: SUN_FRAG,
+      transparent: false, depthWrite: true, depthTest: true,
+      uniforms: { uTime: timeUniform(), uFade: { value: 0 } }
+    });
+    var star = new THREE.Mesh(new THREE.SphereGeometry(25, 48, 36), starMat);
+    d.group.add(star);
+    fadeReg(fades, starMat, 1, 'uniform');
+    glowSprite(d.group, fades, 230, 230, 0xff5a33, 0.55, 0, 0, 0, 4);
+    glowSprite(d.group, fades, 480, 480, 0xc83a1e, 0.17, 0, 0, 0, 3);
+    var tilt = new THREE.Group();
+    tilt.rotation.x = 0.55;
+    tilt.rotation.z = 0.16;
+    d.group.add(tilt);
+    /* franja verde: la zona habitable, donde e, f y g dan vueltas */
+    var hzMat = new THREE.MeshBasicMaterial({ color: 0x3ddc84, transparent: true,
+      opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+    var hz = new THREE.Mesh(new THREE.RingGeometry(132, 240, 96), hzMat);
+    hz.rotation.x = -Math.PI / 2;
+    hz.renderOrder = 1;
+    tilt.add(hz);
+    fadeReg(fades, hzMat, 0.075);
+    var defs = [
+      { letter: 'b', orbit: 68, r: 8.5, period: 1.51, angle: 0.7,
+        cfg: exoCfg(2, 11.1, [0x3a1408, 0x9c4a26, 0xc47a4a, 0x6e2c14, 0xd89a6a, 0x2a0e06, 0xf0d8c0, 0xe87a4a]) },
+      { letter: 'c', orbit: 92, r: 9, period: 2.42, angle: 2.6,
+        cfg: exoCfg(2, 12.7, [0x4a1e0c, 0xb85c2e, 0xd89a5e, 0x7e3a1a, 0xe8b07a, 0x38160a, 0xf4e2cc, 0xf09a5c]) },
+      { letter: 'd', orbit: 118, r: 7, period: 4.05, angle: 4.4,
+        cfg: exoCfg(8, 13.9, [0x06304e, 0x12809c, 0xc9ad72, 0x3e8a6e, 0x8aa85e, 0x6b5a44, 0xf4f8fc, 0x5fd8c8]) },
+      { letter: 'e', orbit: 148, r: 8.5, period: 6.10, angle: 1.5,
+        cfg: exoCfg(8, 15.3, [0x04284e, 0x0e6e9c, 0xc9ad72, 0x2e7a44, 0x7d9a4e, 0x6b5a44, 0xf4f8fc, 0x4da6ff]) },
+      { letter: 'f', orbit: 182, r: 9.5, period: 9.21, angle: 5.5,
+        cfg: exoCfg(8, 16.8, [0x052a5e, 0x0e7ab0, 0xb8c8b0, 0x2e8a7a, 0x6ea88a, 0x5e6a5a, 0xffffff, 0x57c8e8], { ice: 0.80 }) },
+      { letter: 'g', orbit: 220, r: 10, period: 12.35, angle: 3.4,
+        cfg: exoCfg(8, 18.2, [0x06304e, 0x147a8c, 0xc9b882, 0x3e7a52, 0x8aa86e, 0x6b5a44, 0xf4f8fc, 0x6ad8b8]) },
+      { letter: 'h', orbit: 262, r: 8, period: 18.77, angle: 0.1,
+        cfg: exoCfg(5, 19.6, [0x5e7a94, 0xbdd4e4, 0xe4f0f8, 0x8aa8bc, 0xd2e4f0, 0x4a6478, 0xffffff, 0xa9ccff], { band: 0.4 }) }
+    ];
+    var planets = defs.map(function (def) {
+      var pts = [];
+      for (var i = 0; i <= 96; i++) {
+        var a = (i / 96) * Math.PI * 2;
+        pts.push(new THREE.Vector3(Math.cos(a) * def.orbit, 0, Math.sin(a) * def.orbit));
+      }
+      var lineMat = new THREE.LineBasicMaterial({ color: 0x9db8d4, transparent: true,
+        opacity: 0, depthWrite: false });
+      var line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineMat);
+      line.renderOrder = 1;
+      tilt.add(line);
+      fadeReg(fades, lineMat, 0.26);
+      var mat = planetMaterial(def.cfg);
+      var mesh = new THREE.Mesh(sphereGeo(def.r, 40), mat);
+      tilt.add(mesh);
+      var label = document.createElement('div');
+      label.className = 'exoLabel';
+      label.textContent = def.letter;
+      document.getElementById('orionLabels').appendChild(label);
+      return { def: def, mesh: mesh, mat: mat, label: label, angle: def.angle };
+    });
+    var _pw = new THREE.Vector3();
+    function place(p) {
+      p.mesh.position.set(Math.cos(p.angle) * p.def.orbit, 0, Math.sin(p.angle) * p.def.orbit);
+      p.mesh.getWorldPosition(_pw);
+      p.mat.uniforms.uLightDir.value.copy(d.pos).sub(_pw).normalize();
+    }
+    planets.forEach(place);
+    return makeDeepBody({
+      name: 'TRAPPIST-1', chipLabel: 'TRAPPIST-1',
+      type: 'Exoplanetas · siete mundos como la Tierra',
+      radius: 272, group: d.group, mesh: star,
+      hitMeshes: [star].concat(planets.map(function (p) { return p.mesh; })),
+      fades: fades, pos: d.pos,
+      chipClass: 'chip-trappist', chipIcon: '🔴', accent: '#ff9a5c',
+      lyMillions: 0.0000395, warpDur: 6.5, backDur: 5, panelId: 'trappistPanel',
+      arrivalRadius: mobileArrival ? 1080 : 660, minOrbit: 330, viewLift: 0.22,
+      camOrbitSpeed: 0.004,
+      warpTitle: 'Viajando a TRAPPIST-1',
+      warpNote: 'Siete planetas como la Tierra, a 39,5 años luz',
+      distanceLabel: '39,5 años luz',
+      desc: 'Una estrella enana roja con siete planetas del tamaño de la Tierra en fila. La franja verde es la zona habitable.',
+      data: '39,5 años luz · 7 planetas rocosos · anunciado en 2017',
+      panelTitle: 'TRAPPIST-1', panelSub: 'Siete mundos en fila',
+      panelItems: [
+        'A <b>39,5 años luz</b>, una estrella enana apenas mayor que Júpiter tiene <b>siete planetas</b> del tamaño de la Tierra.',
+        'Tres de ellos, <b>e, f y g</b>, orbitan en la zona donde podría haber <b>agua líquida</b>: es la franja verde.',
+        'Todo el sistema cabría dentro de la órbita de <b>Mercurio</b>: sus años duran entre <b>1,5 y 18,8 días</b>.',
+        'Desde un planeta, los demás se verían en el cielo <b>más grandes que la Luna</b>.'
+      ],
+      update: function (dt, fade) {
+        var speedMul = reducedMotion ? 0.35 : 1;
+        planets.forEach(function (p) {
+          p.angle += dt * (0.85 / p.def.period) * speedMul;
+          p.mesh.rotation.y += dt * 0.05 * speedMul;
+          place(p);
+          if (fade < 0.05) { p.label.style.display = 'none'; return; }
+          p.mesh.getWorldPosition(_pw);
+          _pw.project(camera);
+          if (_pw.z > 1 || _pw.z < -1 || Math.abs(_pw.x) > 1.02 || Math.abs(_pw.y) > 1.02) {
+            p.label.style.display = 'none'; return;
+          }
+          var lx = (_pw.x * 0.5 + 0.5) * window.innerWidth;
+          var ly = (-_pw.y * 0.5 + 0.5) * window.innerHeight + 14;
+          p.label.style.display = 'block';
+          p.label.style.opacity = (fade * 0.95).toFixed(3);
+          p.label.style.transform = 'translate(-50%, 0) translate(' +
+            lx.toFixed(1) + 'px,' + ly.toFixed(1) + 'px)';
+        });
+      }
+    });
+  })();
+
+  /* K2-18 b: un posible mundo océano */
+  var k218Body = makeExoplanet({
+    name: 'K2-18 b', chipLabel: 'K2-18 b', type: 'Exoplaneta · posible mundo océano',
+    dir: new THREE.Vector3(0.94, 0.27, 0.19), dist: 15900, radius: 27,
+    planet: exoCfg(8, 21.4, [0x062a5e, 0x0e7a9c, 0x9cc8b8, 0x1e7a8c, 0x3e9ab0, 0x2a5a6e, 0xeaf6fc, 0x57c8e8], { ice: 0.93 }),
+    clouds: 0.85, atmoStrength: 0.95, spin: 0.016,
+    stars: [{ back: 540, s: 245, u: 150, r: 12, color: 0xff7a4d }],
+    chipClass: 'chip-k218', chipIcon: '🌊', accent: '#5fc8e8',
+    lyMillions: 0.000124, warpDur: 7, backDur: 5, panelId: 'k218Panel',
+    arrivalRadius: 175,
+    warpTitle: 'Viajando a K2-18 b',
+    warpNote: 'Un posible océano bajo una atmósfera de hidrógeno, a 124 años luz',
+    distanceLabel: '124 años luz',
+    desc: 'Un mundo mayor que la Tierra cubierto quizá por un océano global, bajo una atmósfera rica en hidrógeno.',
+    data: '124 años luz · 2,6 veces la Tierra · año de 33 días',
+    panelSub: 'El posible mundo océano',
+    panelItems: [
+      'A <b>124 años luz</b>, en la constelación de Leo, orbita una enana roja en su zona habitable.',
+      'Mide <b>2,6 veces</b> la Tierra: podría ser un mundo océano con atmósfera de hidrógeno, un «<b>hicéano</b>».',
+      'En <b>2023</b> el telescopio Webb detectó <b>metano y CO₂</b> en su atmósfera.',
+      'También apareció una señal tentativa de una molécula que en la Tierra solo produce la <b>vida marina</b>; aún se debate.'
+    ]
+  });
+
+  /* Kepler-186 f: el primer primo de la Tierra */
+  var kepler186Body = makeExoplanet({
+    name: 'Kepler-186 f', chipLabel: 'Kepler-186 f', type: 'Exoplaneta · primo de la Tierra',
+    dir: new THREE.Vector3(0.34, -0.94, 0.06), dist: 16500, radius: 24,
+    planet: exoCfg(8, 27.9, [0x0a2e4e, 0x166e7a, 0xc9a86a, 0x7a6a34, 0xa88a4a, 0x6b5238, 0xf4ead8, 0xe8a05c], { ice: 0.90 }),
+    clouds: 0.6, atmoStrength: 0.8, spin: 0.02, lightS: -0.78,
+    stars: [{ back: 540, s: -245, u: 150, r: 13, color: 0xff9a4d }],
+    chipClass: 'chip-kepler186', chipIcon: '🌅', accent: '#e8b05c',
+    lyMillions: 0.000582, warpDur: 8.5, backDur: 6, panelId: 'kepler186Panel',
+    arrivalRadius: 165,
+    warpTitle: 'Viajando a Kepler-186 f',
+    warpNote: 'El primer planeta como la Tierra en zona habitable, a 582 años luz',
+    distanceLabel: '582 años luz',
+    desc: 'Casi del tamaño de la Tierra, bajo la luz anaranjada de su estrella. Su mediodía sería como nuestro atardecer.',
+    data: '582 años luz · 1,17 veces la Tierra · año de 130 días',
+    panelSub: 'El primo de la Tierra',
+    panelItems: [
+      'En <b>2014</b> fue el primer planeta del tamaño de la Tierra hallado en la <b>zona habitable</b> de su estrella.',
+      'Está a <b>582 años luz</b> y su año dura <b>130 días</b>.',
+      'Su estrella es una enana naranja: al mediodía, la luz sería como la de un <b>atardecer</b> en la Tierra.',
+      'Recibe solo un tercio de la luz que nosotros: si tiene agua, quizá necesite una atmósfera que lo abrigue.'
+    ]
+  });
+
+  /* HD 189733 b: azul, con lluvia de vidrio de lado */
+  var hd189733Body = makeExoplanet({
+    name: 'HD 189733 b', chipLabel: 'HD 189733 b', type: 'Exoplaneta · lluvia de vidrio',
+    dir: new THREE.Vector3(-0.82, -0.15, -0.54), dist: 15600, radius: 34,
+    planet: exoCfg(3, 33.3, [0x123a8a, 0x7ab8e8, 0xd8ecff, 0x2a62c8, 0xa9d4f4, 0x0e2c66, 0xffffff, 0x6ab8ff], { freq: 11, band: 1.15 }),
+    clouds: 0, atmoStrength: 1.0, spin: 0.045, rain: true,
+    stars: [{ back: 560, s: 260, u: 165, r: 15, color: 0xffb37a }],
+    chipClass: 'chip-hd189733', chipIcon: '💎', accent: '#8cc8ff',
+    lyMillions: 0.0000645, warpDur: 7, backDur: 5, panelId: 'hd189733Panel',
+    arrivalRadius: 205,
+    warpTitle: 'Viajando a HD 189733 b',
+    warpNote: 'Azul como la Tierra, pero llueve vidrio de lado: 64,5 años luz',
+    distanceLabel: '64,5 años luz',
+    desc: 'Azul como la Tierra, pero es un Júpiter caliente donde llueve vidrio fundido empujado por vientos brutales.',
+    data: '64,5 años luz · vientos de 8.700 km/h · año de 2,2 días',
+    panelSub: 'Lluvia de vidrio de lado',
+    panelItems: [
+      'A <b>64,5 años luz</b>, este Júpiter caliente es de un azul profundo, como la Tierra vista desde lejos.',
+      'Pero su color viene de partículas de <b>silicato</b>: en su atmósfera llueve <b>vidrio fundido</b>.',
+      'Los vientos soplan a <b>8.700 km por hora</b>, así que la lluvia cae <b>de lado</b>.',
+      'Su año dura apenas <b>2,2 días</b> y su cara diurna supera los <b>900 °C</b>.'
+    ]
+  });
+
+  /* 51 Pegasi b: el primero alrededor de una estrella como el Sol */
+  var pegasiBody = makeExoplanet({
+    name: '51 Pegasi b', chipLabel: '51 Pegasi b', type: 'Exoplaneta · el primero descubierto',
+    dir: new THREE.Vector3(-0.16, 0.98, -0.14), dist: 16200, radius: 33,
+    planet: exoCfg(3, 51.5, [0x7a3410, 0xe8a85c, 0xf4d8a8, 0xb85a26, 0xf8e4bc, 0x5e2a10, 0xfff4e0, 0xffb37a], { freq: 12, band: 0.9 }),
+    clouds: 0, atmoStrength: 0.85, spin: 0.04, lightS: -0.72, heatGlow: 0xff8a3d,
+    stars: [{ back: 560, s: -255, u: 160, r: 16, color: 0xffe0ae }],
+    chipClass: 'chip-pegasi', chipIcon: '🏆', accent: '#ffbe78',
+    lyMillions: 0.0000509, warpDur: 6.5, backDur: 5, panelId: 'pegasiPanel',
+    arrivalRadius: 200,
+    warpTitle: 'Viajando a 51 Pegasi b',
+    warpNote: 'El exoplaneta que lo empezó todo, a 50,9 años luz',
+    distanceLabel: '50,9 años luz',
+    desc: 'Un Júpiter caliente pegado a su estrella. En 1995 fue el primer planeta hallado alrededor de una estrella como el Sol.',
+    data: '50,9 años luz · descubierto en 1995 · año de 4,2 días',
+    panelSub: 'El que lo empezó todo',
+    panelItems: [
+      'En <b>1995</b>, Michel Mayor y Didier Queloz lo descubrieron: el primer planeta alrededor de una estrella <b>como el Sol</b>. Ganaron el <b>Nobel</b> en 2019.',
+      'Es un «<b>Júpiter caliente</b>»: gigante, gaseoso y pegado a su estrella, con un año de <b>4,2 días</b>.',
+      'Está a <b>50,9 años luz</b> y su nombre oficial es <b>Dimidium</b>.',
+      'Nadie esperaba un gigante tan cerca de su estrella: obligó a reescribir cómo nacen los planetas.'
+    ]
+  });
+
+  /* Kepler-16 b: el planeta con dos soles */
+  var kepler16Body = makeExoplanet({
+    name: 'Kepler-16 b', chipLabel: 'Kepler-16 b', type: 'Exoplaneta · dos soles',
+    dir: new THREE.Vector3(0.35, 0.12, -0.93), dist: 16800, radius: 30,
+    planet: exoCfg(5, 16.2, [0x7a6a4e, 0xd8c8a8, 0xf2e4c4, 0xa88a62, 0xe8dcc0, 0x5e4e38, 0xffffff, 0xffc98a], { band: 0.55 }),
+    clouds: 0, atmoStrength: 0.7, spin: 0.025, lightS: 0.12, lightU: 0.30,
+    stars: [
+      { back: 640, s: -175, u: 52, r: 20, color: 0xffa63d },
+      { back: 660, s: 145, u: 8, r: 13, color: 0xff6a3d }
+    ],
+    chipClass: 'chip-kepler16', chipIcon: '🌇', accent: '#ffbe8c',
+    lyMillions: 0.000245, warpDur: 8, backDur: 5.5, panelId: 'kepler16Panel',
+    arrivalRadius: 195,
+    warpTitle: 'Viajando a Kepler-16 b',
+    warpNote: 'Un planeta con dos atardeceres, a 245 años luz',
+    distanceLabel: '245 años luz',
+    desc: 'Un gigante frío como Saturno que gira alrededor de dos estrellas a la vez. Cada día tiene dos atardeceres.',
+    data: '245 años luz · tamaño de Saturno · año de 229 días',
+    panelSub: 'El planeta con dos soles',
+    panelItems: [
+      'A <b>245 años luz</b>, este gigante del tamaño de Saturno orbita <b>dos estrellas</b> a la vez.',
+      'Su cielo tendría <b>dos soles</b> y dos atardeceres, como en Tatooine.',
+      'Fue el primer planeta «circumbinario» confirmado, en <b>2011</b>.',
+      'Es un mundo frío: unos <b>−73 °C</b>, parecido a la Antártida en invierno.'
+    ]
+  });
+
   /* 4 · Nebulosa del Cangrejo */
   var cangrejoBody = (function () {
-    var d = deepGroupAt(new THREE.Vector3(0.55, 0.85, -0.15), 5400, true);
+    var d = deepGroupAt(new THREE.Vector3(0.55, 0.85, -0.15), 16200, true);
     var fades = [];
     var CRAB_FRAG = [
       'precision highp float;',
@@ -3494,7 +3893,7 @@
 
   /* 5 · Betelgeuse */
   var betelgeuseBody = (function () {
-    var d = deepGroupAt(new THREE.Vector3(-0.25, -0.85, 0.45), 5000, false);
+    var d = deepGroupAt(new THREE.Vector3(-0.25, -0.85, 0.45), 15000, false);
     var fades = [];
     var BETEL_FRAG = [
       'precision highp float;',
@@ -3571,7 +3970,7 @@
 
   /* 7 · El borde del universo observable */
   var bordeBody = (function () {
-    var d = deepGroupAt(new THREE.Vector3(-0.55, 0.75, 0.35), 6400, false);
+    var d = deepGroupAt(new THREE.Vector3(-0.55, 0.75, 0.35), 19200, false);
     var fades = [];
     /* resplandor de fondo muy tenue */
     var bgMat = new THREE.ShaderMaterial({
@@ -3669,12 +4068,12 @@
     var cA = new THREE.Color(0x9a8a76), cB = new THREE.Color(0x5e5248), cTmp = new THREE.Color();
     for (var i = 0; i < 4400; i++) {
       var ang = rand() * Math.PI * 2;
-      var rr = 1035 + Math.pow(rand(), 0.85) * 145;
-      pos.push(Math.cos(ang) * rr, gaussOf(rand) * 20, Math.sin(ang) * rr);
+      var rr = 3105 + Math.pow(rand(), 0.85) * 435;
+      pos.push(Math.cos(ang) * rr, gaussOf(rand) * 46, Math.sin(ang) * rr);
       cTmp.lerpColors(cA, cB, rand());
       var b = 0.45 + rand() * 0.8;
       colors.push(cTmp.r * b, cTmp.g * b, cTmp.b * b);
-      sizes.push(0.8 + Math.pow(rand(), 2.4) * 2.3);
+      sizes.push((0.8 + Math.pow(rand(), 2.4) * 2.3) * 2.2);
       alphas.push(0.4 + rand() * 0.6);
     }
     var fades = [];
@@ -3683,7 +4082,7 @@
     fades.forEach(function (f) { f.mat.uniforms.uFade.value = 1; });
     solarAnimated.push(function (dt) {
       belt.rotation.y += dt * 0.0055 * (reducedMotion ? 0.4 : 1);
-      belt.visible = camera.position.length() < 4200;
+      belt.visible = camera.position.length() < 12600;
     });
   })();
 
@@ -3702,7 +4101,7 @@
     var pts = [];
     for (var i = 0; i <= 96; i++) {
       var a = (i / 96) * Math.PI * 2;
-      pts.push(new THREE.Vector3(Math.cos(a) * 56, Math.sin(a) * 4.2, Math.sin(a) * 56));
+      pts.push(new THREE.Vector3(Math.cos(a) * 112, Math.sin(a) * 8.4, Math.sin(a) * 112));
     }
     var orbitLine = new THREE.Line(
       new THREE.BufferGeometry().setFromPoints(pts),
@@ -3722,7 +4121,7 @@
         'Las huellas de los astronautas del Apollo durarán <b>millones de años</b>.',
         'Se aleja de la Tierra unos <b>3,8 cm cada año</b>.'
       ],
-      pos: earth.pos.clone().add(new THREE.Vector3(56, 0, 0)),
+      pos: earth.pos.clone().add(new THREE.Vector3(112, 0, 0)),
       arrivalDirFn: function () {
         /* cámara al otro lado de la Tierra: la Tierra azul queda
            detrás de la Luna, como en las fotos del Apollo */
@@ -3735,7 +4134,7 @@
     var lunaAngle = 0.8;
     function placeLuna() {
       body.pos.copy(earth.pos).add(new THREE.Vector3(
-        Math.cos(lunaAngle) * 56, Math.sin(lunaAngle) * 4.2, Math.sin(lunaAngle) * 56));
+        Math.cos(lunaAngle) * 112, Math.sin(lunaAngle) * 8.4, Math.sin(lunaAngle) * 112));
       group.position.copy(body.pos);
     }
     /* al viajar a la Luna se coloca en cuarto creciente: mitad gris
@@ -3745,11 +4144,11 @@
       placeLuna();
     };
     solarAnimated.push(function (dt) {
-      lunaAngle += dt * 0.05 * (reducedMotion ? 0.4 : 1);
+      lunaAngle += dt * 0.028 * (reducedMotion ? 0.4 : 1);
       placeLuna();
       mesh.rotation.y += dt * 0.01 * (reducedMotion ? 0.4 : 1);
       orbitLine.position.copy(earth.pos);
-      orbitLine.visible = camera.position.length() < 4200;
+      orbitLine.visible = camera.position.length() < 12600;
     });
     return body;
   })();
@@ -3775,10 +4174,10 @@
     scene.add(group);
     var body = {
       name: 'Plutón', chipLabel: 'Plutón', type: 'Planeta enano · tras Neptuno',
-      radius: 6.5, orbit: 2806, angle: 0.9, incl: 0.16, group: group, mesh: mesh,
+      radius: 6.5, orbit: 8418, angle: 0.9, incl: 0.16, group: group, mesh: mesh,
       cloud: null, spin: 0.008, dot: '#d8b48f', chipOrder: 9,
       arrivalRadius: 54, minOrbit: 11, viewLift: 0.16, camOrbitSpeed: 0.012,
-      orbitSpeed: 340 / Math.pow(2806, 1.5),
+      orbitSpeed: 760 / Math.pow(8418, 1.5),
       desc: 'Un mundo marrón-rojizo con un corazón de hielo claro: un glaciar de nitrógeno.',
       data: 'Planeta enano · año de 248 años terrestres · visitado en 2015',
       panelItems: [
@@ -3830,8 +4229,8 @@
     var cA = new THREE.Color(0xd8f2ff), cB = new THREE.Color(0x5a9ac8), cTmp = new THREE.Color();
     for (var j = 0; j < 1900; j++) {
       var t = Math.pow(rand(), 0.72);
-      var z = 8 + t * 268;
-      var spread = 3.5 + t * 34;
+      var z = 8 + t * 430;
+      var spread = 3.5 + t * 52;
       pos.push(gaussOf(rand) * spread, gaussOf(rand) * spread * 0.8, z);
       cTmp.lerpColors(cA, cB, t);
       var b = (1.05 - t * 0.72) * (0.5 + rand() * 0.7);
@@ -3845,7 +4244,7 @@
       else f.mat.opacity = f.base;
     });
     function halleyPosAt(a, out) {
-      out.set(Math.cos(a) * 1617, Math.sin(a * 2) * 72, Math.sin(a) * 1191);
+      out.set(Math.cos(a) * 4851, Math.sin(a * 2) * 216, Math.sin(a) * 3573);
       out.applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.72);
       return out;
     }
@@ -3888,8 +4287,532 @@
       group.position.copy(body.pos);
       group.quaternion.setFromUnitVectors(zAxis, body.pos.clone().normalize());
       mesh.rotation.y += dt * 0.05 * (reducedMotion ? 0.4 : 1);
-      orbitLine.visible = camera.position.length() < 4200;
+      orbitLine.visible = camera.position.length() < 12600;
     });
+    return body;
+  })();
+
+  /* ================= Naves: ISS, James Webb y Voyager 1 =================
+     Modelos hechos con primitivas y un shader de luz solar simple (el Sol
+     está en el origen). La escala es exagerada a propósito: a escala real
+     serían invisibles junto a los planetas. Son cuerpos del sistema solar
+     (no `special`): se llega con el viaje normal y se apagan con el resto
+     del sistema en los destinos lejanos y en la vista galáctica. */
+  var CRAFT_VERT = [
+    'varying vec3 vWorldPos; varying vec3 vNormalW; varying vec2 vUv;',
+    'void main(){',
+    '  vUv = uv;',
+    '  vec4 wp = modelMatrix * vec4(position, 1.0);',
+    '  vWorldPos = wp.xyz;',
+    '  vNormalW = normalize(mat3(modelMatrix) * normal);',
+    '  gl_Position = projectionMatrix * viewMatrix * wp;',
+    '}'
+  ].join('\n');
+  var CRAFT_FRAG = [
+    'precision highp float;',
+    'varying vec3 vWorldPos; varying vec3 vNormalW; varying vec2 vUv;',
+    'uniform vec3 uColor; uniform vec3 uColor2;',
+    'uniform float uFade; uniform float uSpec; uniform float uMode; uniform float uEmissive;',
+    'void main(){',
+    '  vec3 N = normalize(vNormalW);',
+    '  if (!gl_FrontFacing) N = -N;',
+    '  vec3 L = normalize(-vWorldPos);', /* hacia el Sol, en el origen */
+    '  vec3 V = normalize(cameraPosition - vWorldPos);',
+    '  vec3 base = uColor;',
+    '  if (uMode > 0.5) {', /* celdas de panel solar */
+    '    vec2 g = abs(fract(vUv * vec2(16.0, 9.0)) - 0.5);',
+    '    float line = smoothstep(0.44, 0.5, max(g.x, g.y));',
+    '    base = mix(uColor, uColor2, line);',
+    '    base *= 0.90 + 0.10 * sin(vUv.x * 44.0);',
+    '  }',
+    '  float wrap = clamp((dot(N, L) + 0.38) / 1.38, 0.0, 1.0);',
+    '  vec3 H = normalize(L + V);',
+    '  float spec = pow(max(dot(N, H), 0.0), 46.0) * uSpec;',
+    '  vec3 col = base * (0.13 + 1.02 * pow(wrap, 1.5))',
+    '    + base * vec3(0.04, 0.07, 0.12)', /* relleno azulado del espacio */
+    '    + spec * vec3(1.0, 0.97, 0.90) + base * uEmissive;',
+    '  gl_FragColor = vec4(col, uFade);',
+    '  #include <tonemapping_fragment>',
+    '  #include <colorspace_fragment>',
+    '}'
+  ].join('\n');
+  function craftMat(color, o) {
+    o = o || {};
+    return new THREE.ShaderMaterial({
+      vertexShader: CRAFT_VERT, fragmentShader: CRAFT_FRAG,
+      transparent: true, depthWrite: true,
+      side: o.double ? THREE.DoubleSide : THREE.FrontSide,
+      uniforms: {
+        uColor: col(color), uColor2: col(o.color2 == null ? color : o.color2),
+        uFade: { value: 1 }, uSpec: { value: o.spec == null ? 0.3 : o.spec },
+        uMode: { value: o.mode || 0 }, uEmissive: { value: o.emissive || 0 }
+      }
+    });
+  }
+  function addBox(parent, mat, w, h, d, x, y, z, rx, ry, rz) {
+    var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z);
+    m.rotation.set(rx || 0, ry || 0, rz || 0);
+    parent.add(m);
+    return m;
+  }
+  function addCyl(parent, mat, r, len, x, y, z, rx, ry, rz, seg, r2) {
+    var m = new THREE.Mesh(
+      new THREE.CylinderGeometry(r2 == null ? r : r2, r, len, seg || 20), mat);
+    m.position.set(x, y, z);
+    m.rotation.set(rx || 0, ry || 0, rz || 0);
+    parent.add(m);
+    return m;
+  }
+  function addBall(parent, mat, r, x, y, z) {
+    var m = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 18), mat);
+    m.position.set(x, y, z);
+    parent.add(m);
+    return m;
+  }
+  /* varilla entre dos puntos (brazos, trípodes) */
+  function addStrut(parent, mat, ax, ay, az, bx, by, bz, r) {
+    var a = new THREE.Vector3(ax, ay, az), b = new THREE.Vector3(bx, by, bz);
+    var dir = b.clone().sub(a), len = dir.length();
+    var m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 8), mat);
+    m.position.copy(a).add(b).multiplyScalar(0.5);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+    parent.add(m);
+    return m;
+  }
+  /* esfera invisible para poder tocar la nave y viajar a ella */
+  function craftHit(parent, r, x, y, z) {
+    var m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10),
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+    m.position.set(x || 0, y || 0, z || 0);
+    parent.add(m);
+    return m;
+  }
+
+  /* ---------- Estación Espacial Internacional, orbitando la Tierra ---------- */
+  var issBody = (function () {
+    var earth = bodies[3];
+    var group = new THREE.Group();
+    scene.add(group);
+    var white = craftMat(0xdfe6ee, { spec: 0.4 });
+    var grey = craftMat(0x93a2b0, { spec: 0.35 });
+    var dark = craftMat(0x46525e, { spec: 0.3 });
+    var foil = craftMat(0xc8922e, { spec: 0.95, emissive: 0.05 });
+    var solar = craftMat(0x1e4484, { mode: 1, color2: 0x081a38, spec: 0.85, double: true });
+    var radiator = craftMat(0xf0f3f6, { spec: 0.25, double: true });
+    var windowMat = craftMat(0x2a5a8a, { spec: 1.1, emissive: 0.55 });
+
+    /* viga principal (truss) con su celosía */
+    addBox(group, grey, 19, 0.34, 0.34, 0, 0, 0);
+    addBox(group, grey, 19, 0.16, 0.16, 0, 0.5, 0);
+    for (var ti = -4; ti <= 4; ti++) {
+      addBox(group, dark, 0.13, 0.72, 0.13, ti * 2.1, 0.25, 0, 0, 0, ti % 2 ? 0.55 : -0.55);
+    }
+    /* alas solares: giran sobre la viga para mirar al Sol */
+    var wings = [];
+    [-1, 1].forEach(function (s) {
+      var wing = new THREE.Group();
+      group.add(wing);
+      wings.push(wing);
+      [-1.75, 1.75].forEach(function (z) {
+        addBox(wing, solar, 4.6, 0.07, 2.9, s * 4.7, 0, z);
+        addBox(wing, solar, 4.6, 0.07, 2.9, s * 9.2, 0, z);
+        addBox(wing, dark, 9.6, 0.15, 0.15, s * 6.9, -0.1, z);
+      });
+      addCyl(wing, grey, 0.42, 1.1, s * 2.3, 0, 0, 0, 0, Math.PI / 2);
+    });
+    /* radiadores blancos junto al centro */
+    addBox(group, radiator, 0.07, 2.7, 3.7, -1.9, -0.3, 0);
+    addBox(group, radiator, 0.07, 2.7, 3.7, 1.9, -0.3, 0);
+    /* módulos habitables bajo la viga, a lo largo del eje Z */
+    addCyl(group, white, 0.82, 5.4, 0, -1.7, 0.4, Math.PI / 2);
+    addBall(group, white, 0.98, 0, -1.7, 3.1);
+    addCyl(group, white, 0.74, 3.6, 1.6, -1.7, 1.1, Math.PI / 2);
+    addCyl(group, grey, 0.72, 3.0, -1.6, -1.7, 0.5, Math.PI / 2);
+    addCyl(group, foil, 0.72, 3.2, 0, -1.7, -3.6, Math.PI / 2);
+    addCyl(group, white, 0.7, 1.0, 0, -1.7, -5.6, Math.PI / 2, 0, 0, 20, 0.34);
+    /* cúpula de observación mirando a la Tierra */
+    addCyl(group, windowMat, 0.48, 0.55, 0, -2.85, 3.1, 0, 0, 0, 12, 0.3);
+    /* brazo robótico Canadarm y una cápsula acoplada */
+    addStrut(group, white, 1.4, -0.9, 2.4, 4.3, 0.5, 3.4, 0.1);
+    addBall(group, grey, 0.2, 4.3, 0.5, 3.4);
+    addBall(group, grey, 0.58, 2.5, -1.7, 3.1);
+    addCyl(group, foil, 0.42, 1.1, 3.3, -1.7, 3.1, 0, 0, Math.PI / 2);
+    /* luces de navegación parpadeantes */
+    var beacons = [];
+    [[-11.4, 0, 0, 0xff4444], [11.4, 0, 0, 0x44ff88], [0, 0.9, 3.1, 0xffffff]]
+      .forEach(function (b) {
+        var m = addBall(group, new THREE.MeshBasicMaterial({
+          color: b[3], transparent: true, opacity: 1 }), 0.16, b[0], b[1], b[2]);
+        beacons.push(m);
+      });
+    var hit = craftHit(group, 6.5, 0, -0.8, 0);
+
+    /* su órbita alrededor de la Tierra */
+    var pts = [];
+    for (var i = 0; i <= 96; i++) {
+      var a = (i / 96) * Math.PI * 2;
+      pts.push(new THREE.Vector3(Math.cos(a) * 23, Math.sin(a) * 5.5, Math.sin(a) * 23));
+    }
+    var orbitLine = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(pts),
+      new THREE.LineBasicMaterial({ color: 0x9fd0ff, transparent: true, opacity: 0.22, depthWrite: false }));
+    orbitLine.renderOrder = -1;
+    scene.add(orbitLine);
+    solarScaleObjs.push({ obj: orbitLine, anchor: earth });
+
+    var body = {
+      name: 'Estación Espacial Internacional', chipLabel: 'ISS',
+      type: 'Estación espacial · órbita terrestre',
+      radius: 7, orbit: 0, angle: 0, incl: 0, group: group, mesh: hit, hitMeshes: [hit],
+      dot: '#9fd0ff', chipClass: 'chip-iss', chipIcon: '🛰', chipIconClass: '',
+      arrivalRadius: mobileArrival ? 48 : 37, minOrbit: 15, viewLift: 0.22,
+      camOrbitSpeed: 0.012,
+      desc: 'Una casa en órbita del tamaño de un campo de fútbol, con astronautas viviendo dentro sin parar desde el año 2000.',
+      data: 'A 400 km de altura · 27.600 km/h · una vuelta a la Tierra cada 93 minutos',
+      panelItems: [
+        'Vuela a solo <b>400 km</b> de altura y a <b>27.600 km/h</b>: da una vuelta completa a la Tierra cada <b>93 minutos</b>.',
+        'Su tripulación ve <b>16 amaneceres y 16 atardeceres</b> cada día.',
+        'Se construyó por piezas desde <b>1998</b> entre Estados Unidos, Rusia, Europa, Japón y Canadá, y está habitada sin interrupción desde <b>2000</b>.',
+        'Mide <b>109 metros</b>, como un campo de fútbol. Aquí se ve gigante a propósito: a escala real sería un punto invisible junto a la Tierra.',
+        'En noches despejadas se ve a simple vista desde São Paulo, cruzando el cielo como una estrella brillante que no parpadea.'
+      ],
+      pos: earth.pos.clone().add(new THREE.Vector3(23, 0, 0)),
+      arrivalDirFn: function () {
+        /* cámara por el lado del Sol: la estación iluminada y la
+           Tierra azul de fondo */
+        return body.pos.clone().sub(earth.pos).normalize()
+          .add(new THREE.Vector3(0, 0.2, 0)).normalize();
+      }
+    };
+    hit.userData.body = body;
+    bodies.push(body);
+
+    var issAngle = 2.2, blinkT = 0;
+    var _off = new THREE.Vector3(), _tan = new THREE.Vector3(),
+        _x = new THREE.Vector3(), _sun = new THREE.Vector3(), _q = new THREE.Quaternion();
+    function placeIss() {
+      _off.set(Math.cos(issAngle) * 23, Math.sin(issAngle) * 5.5,
+               Math.sin(issAngle) * 23);
+      body.pos.copy(earth.pos).add(_off);
+      group.position.copy(body.pos);
+      /* «arriba» lejos de la Tierra, módulos en el sentido del avance */
+      _tan.set(-Math.sin(issAngle) * 23, Math.cos(issAngle) * 5.5,
+               Math.cos(issAngle) * 23).normalize();
+      _off.normalize();
+      _x.crossVectors(_off, _tan).normalize();
+      _tan.crossVectors(_x, _off).normalize();
+      group.quaternion.setFromRotationMatrix(
+        new THREE.Matrix4().makeBasis(_x, _off, _tan));
+      /* las alas giran para que los paneles miren al Sol */
+      _sun.copy(body.pos).multiplyScalar(-1).normalize();
+      _q.copy(group.quaternion).invert();
+      _sun.applyQuaternion(_q);
+      var wingRot = Math.atan2(_sun.z, _sun.y);
+      wings.forEach(function (w) { w.rotation.x = wingRot; });
+    }
+    /* al viajar a la ISS se coloca entre el Sol y la Tierra: estación
+       y planeta iluminados de frente */
+    body.snapPhase = function () {
+      issAngle = Math.atan2(-earth.pos.z, -earth.pos.x);
+      placeIss();
+    };
+    solarAnimated.push(function (dt) {
+      issAngle += dt * 0.075 * (reducedMotion ? 0.4 : 1);
+      placeIss();
+      blinkT += dt;
+      beacons.forEach(function (b, i) {
+        var p = 0.5 + 0.5 * Math.sin(blinkT * 4.2 + i * 2.1);
+        b.scale.setScalar(0.55 + p * 1.15);
+      });
+      orbitLine.position.copy(earth.pos);
+    });
+    placeIss();
+    return body;
+  })();
+
+  /* ---------- Telescopio James Webb, en el punto L2 ---------- */
+  var webbBody = (function () {
+    var earth = bodies[3];
+    var group = new THREE.Group();
+    scene.add(group);
+    var gold = craftMat(0xd8a028, { spec: 1.5, emissive: 0.07 });
+    var foil = craftMat(0xb8862a, { spec: 0.95, emissive: 0.04 });
+    var dark = craftMat(0x2c3138, { spec: 0.3 });
+    var white = craftMat(0xe6e2d8, { spec: 0.4 });
+    var solar = craftMat(0x1e4484, { mode: 1, color2: 0x081a38, spec: 0.85, double: true });
+
+    /* parasol en forma de cometa: cinco capas plateadas */
+    var shieldShape = new THREE.Shape();
+    shieldShape.moveTo(0, 8.4);
+    shieldShape.lineTo(5.0, 0);
+    shieldShape.lineTo(0, -8.4);
+    shieldShape.lineTo(-5.0, 0);
+    shieldShape.closePath();
+    var shieldGeo = new THREE.ShapeGeometry(shieldShape);
+    shieldGeo.rotateX(-Math.PI / 2);
+    for (var li = 0; li < 5; li++) {
+      var layer = new THREE.Mesh(shieldGeo, craftMat(
+        li % 2 ? 0xc4aec0 : 0xdcc8d4, { spec: 0.9, double: true }));
+      layer.position.y = -li * 0.17;
+      var ls = 1 - li * 0.035;
+      layer.scale.set(ls, 1, ls);
+      group.add(layer);
+    }
+    addBox(group, dark, 0.2, 0.2, 16.2, 0, 0.08, 0);
+    /* bus y panel solar bajo el parasol, antena hacia la Tierra */
+    addBox(group, foil, 2.3, 1.15, 2.3, 0, -1.0, 0);
+    addBox(group, solar, 3.6, 0.07, 1.7, 3.1, -1.0, 0);
+    addCyl(group, white, 0.72, 0.55, 0, -1.95, 0, 0, 0, 0, 20, 0.16);
+    /* torre que separa el espejo frío del bus caliente */
+    addCyl(group, dark, 0.55, 2.6, 0, 1.25, 0);
+
+    /* espejo de 18 hexágonos de oro, ligeramente cóncavo e inclinado */
+    var mirror = new THREE.Group();
+    mirror.position.set(0, 3.2, 0);
+    mirror.rotation.x = -0.30;
+    group.add(mirror);
+    addBox(mirror, dark, 6.6, 0.35, 5.8, 0, -0.5, 0);
+    addBox(mirror, foil, 1.9, 1.25, 1.9, 0, -1.25, 0.4);
+    var hexGeo = new THREE.CylinderGeometry(0.92, 0.92, 0.2, 6);
+    [3, 4, 4, 4, 3].forEach(function (count, row) {
+      var z = (row - 2) * 1.42;
+      for (var ci = 0; ci < count; ci++) {
+        var x = (ci - (count - 1) / 2) * 1.62 + (row % 2 ? 0.4 : -0.4);
+        var hex = new THREE.Mesh(hexGeo, gold);
+        hex.position.set(x, 0.05 * (x * x + z * z) / 6, z);
+        hex.rotation.set(z * 0.04, Math.PI / 6, -x * 0.04);
+        mirror.add(hex);
+      }
+    });
+    /* espejo secundario sobre su trípode */
+    addCyl(mirror, gold, 0.52, 0.14, 0, 3.1, 0, 0, 0, 0, 24);
+    addStrut(mirror, dark, -3.0, 0.2, -2.2, 0, 3.05, 0, 0.06);
+    addStrut(mirror, dark, 3.0, 0.2, -2.2, 0, 3.05, 0, 0.06);
+    addStrut(mirror, dark, 0, 0.2, 3.1, 0, 3.05, 0, 0.06);
+    var hit = craftHit(group, 6, 0, 1.6, 0);
+
+    var body = {
+      name: 'Telescopio James Webb', chipLabel: 'James Webb',
+      type: 'Telescopio espacial · punto L2',
+      radius: 6.5, orbit: 0, angle: 0, incl: 0, group: group, mesh: hit, hitMeshes: [hit],
+      dot: '#ffcd6e', chipClass: 'chip-webb', chipIcon: '🔭', chipIconClass: '',
+      arrivalRadius: mobileArrival ? 50 : 39, minOrbit: 16, viewLift: 0.22,
+      camOrbitSpeed: 0.010,
+      desc: 'Un espejo de oro de 6,5 metros tras un parasol del tamaño de una cancha de tenis, mirando las primeras galaxias del universo.',
+      data: 'A 1,5 millones de km · espejo de 18 hexágonos bañados en oro · ve en infrarrojo',
+      panelItems: [
+        'Despegó el <b>25 de diciembre de 2021</b> y viajó un mes hasta su puesto: el punto <b>L2</b>, a <b>1,5 millones de km</b> de la Tierra, siempre de espaldas al Sol.',
+        'Su espejo mide <b>6,5 metros</b> y está hecho de <b>18 hexágonos</b> de berilio bañados en oro, que se desplegaron en el espacio como un origami.',
+        'El parasol plateado, del tamaño de una <b>cancha de tenis</b>, tiene cinco capas y mantiene el espejo a <b>−233 °C</b>: tan frío que puede ver el calor de las primeras estrellas.',
+        'Ve en <b>infrarrojo</b>: atraviesa el polvo cósmico, fotografía galaxias de hace más de <b>13.000 millones de años</b> y analiza las atmósferas de exoplanetas como K2-18 b.',
+        'Aquí se ve gigante a propósito: el espejo real mide 6,5 m y, a 1,5 millones de km, sería totalmente invisible.'
+      ],
+      pos: earth.pos.clone().add(new THREE.Vector3(340, 0, 0)),
+      arrivalDirFn: function () {
+        /* desde arriba y de lado: el espejo de oro y el parasol en
+           forma de cometa, con la Tierra lejos tras el parasol */
+        var antiSun = earth.pos.clone().normalize();
+        var tangent = new THREE.Vector3(0, 1, 0).cross(antiSun).normalize();
+        return antiSun.multiplyScalar(0.62)
+          .add(new THREE.Vector3(0, 0.72, 0))
+          .add(tangent.multiplyScalar(0.38)).normalize();
+      }
+    };
+    hit.userData.body = body;
+    bodies.push(body);
+
+    var haloAngle = 0.9;
+    var _anti = new THREE.Vector3(), _tan = new THREE.Vector3(),
+        _z = new THREE.Vector3();
+    function placeWebb() {
+      _anti.copy(earth.pos).normalize(); /* del Sol hacia la Tierra y más allá */
+      _tan.set(0, 1, 0).cross(_anti).normalize();
+      body.pos.copy(earth.pos).addScaledVector(_anti, 340)
+        .addScaledVector(_tan, Math.cos(haloAngle) * 30);
+      body.pos.y += Math.sin(haloAngle) * 20;
+      group.position.copy(body.pos);
+      /* el parasol siempre de cara al Sol y a la Tierra */
+      _z.crossVectors(_tan, _anti).normalize();
+      group.quaternion.setFromRotationMatrix(
+        new THREE.Matrix4().makeBasis(_tan, _anti, _z));
+    }
+    body.snapPhase = function () { haloAngle = 0.9; placeWebb(); };
+    solarAnimated.push(function (dt) {
+      haloAngle += dt * 0.035 * (reducedMotion ? 0.4 : 1);
+      placeWebb();
+    });
+    placeWebb();
+    return body;
+  })();
+
+  /* ---------- Voyager 1, saliendo del sistema solar ---------- */
+  var voyagerBody = (function () {
+    var dir = new THREE.Vector3(0.72, 0.38, 0.58).normalize();
+    var voyDist = 10500;
+    var group = new THREE.Group();
+    scene.add(group);
+    var white = craftMat(0xe8e4da, { spec: 0.45, double: true });
+    var grey = craftMat(0x9aa2ac, { spec: 0.35 });
+    var dark = craftMat(0x3c424a, { spec: 0.3 });
+    var foil = craftMat(0xc8922e, { spec: 0.95, emissive: 0.05 });
+    var recordMat = craftMat(0xe0aa30, { spec: 1.4, emissive: 0.22 });
+
+    /* bus decagonal forrado de lámina dorada */
+    addCyl(group, foil, 1.5, 1.15, 0, 0, 0.7, Math.PI / 2, 0, 0, 10);
+    addCyl(group, grey, 1.1, 0.7, 0, 0, 1.55, Math.PI / 2, 0, 0, 10);
+    /* la gran antena parabólica, mirando de vuelta a la Tierra (−Z) */
+    var dishPts = [];
+    for (var di = 0; di <= 12; di++) {
+      var dr = (di / 12) * 3.7;
+      dishPts.push(new THREE.Vector2(dr, dr * dr * 0.085));
+    }
+    var dish = new THREE.Mesh(new THREE.LatheGeometry(dishPts, 40), white);
+    dish.rotation.x = -Math.PI / 2;
+    dish.position.z = 0.25;
+    group.add(dish);
+    addCyl(group, dark, 0.34, 0.8, 0, 0, -1.55, Math.PI / 2, 0, 0, 12, 0.12);
+    for (var si = 0; si < 3; si++) {
+      var sa = si * Math.PI * 2 / 3 + 0.5;
+      addStrut(group, grey, Math.cos(sa) * 3.55, Math.sin(sa) * 3.55, -0.85,
+               0, 0, -1.5, 0.045);
+    }
+    /* brazo de los generadores nucleares (RTG) a un lado */
+    addStrut(group, grey, 1.1, 0, 0.7, 6.6, 0, 0.7, 0.13);
+    [5.1, 6.05, 7.0].forEach(function (x) {
+      addCyl(group, dark, 0.58, 0.85, x, 0, 0.7, 0, 0, Math.PI / 2, 14);
+      addBox(group, dark, 0.7, 1.65, 0.09, x, 0, 0.7);
+      addBox(group, dark, 0.7, 0.09, 1.65, x, 0, 0.7);
+    });
+    /* brazo de instrumentos al otro lado */
+    addStrut(group, grey, -1.1, 0.2, 0.7, -5.7, 0.5, 0.7, 0.11);
+    addBox(group, white, 1.15, 0.85, 0.85, -6.2, 0.55, 0.7);
+    addCyl(group, dark, 0.42, 0.7, -6.2, 1.25, 0.7, 0, 0, 0, 14, 0.2);
+    /* mástil larguísimo del magnetómetro, en el sentido del viaje */
+    addCyl(group, grey, 0.05, 12, 0, 0, 7.6, Math.PI / 2, 0, 0, 6);
+    addBall(group, white, 0.22, 0, 0, 13.6);
+    /* el Disco de Oro, pegado al bus */
+    addCyl(group, recordMat, 0.58, 0.09, 1.52, 0.25, 0.7, 0, 0, Math.PI / 2, 28);
+    var hit = craftHit(group, 5.5, 0, 0, 0.5);
+
+    /* pulsos de su señal viajando de vuelta hacia el Sol */
+    var pulses = [];
+    for (var pi = 0; pi < 2; pi++) {
+      var pm = new THREE.SpriteMaterial({
+        map: glowTex, color: 0x8fe8ff, transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, depthWrite: false, depthTest: true
+      });
+      var ps = new THREE.Sprite(pm);
+      ps.renderOrder = 5;
+      group.add(ps);
+      pulses.push({ sprite: ps, mat: pm, phase: pi * 0.5 });
+    }
+
+    /* su trayectoria: Tierra → Júpiter → Saturno → fuera */
+    var trajPts = [];
+    [[2118, 0.65, 0], [3030, 0.80, 135], [3855, 0.95, 285], [4560, 1.02, 540],
+     [5115, 1.05, 930], [6360, 0.95, 1620], [7860, 0.82, 2460], [9360, 0.72, 3300]]
+      .forEach(function (p) {
+        trajPts.push(new THREE.Vector3(
+          Math.cos(p[1]) * p[0], p[2], Math.sin(p[1]) * p[0]));
+      });
+    trajPts.push(dir.clone().multiplyScalar(10500));
+    trajPts.push(dir.clone().multiplyScalar(11940));
+    var trajGeo = new THREE.BufferGeometry().setFromPoints(
+      new THREE.CatmullRomCurve3(trajPts).getPoints(160));
+    var traj = new THREE.Line(trajGeo, new THREE.LineDashedMaterial({
+      color: 0xffc98a, transparent: true, opacity: 0.4,
+      dashSize: 150, gapSize: 85, depthWrite: false }));
+    traj.computeLineDistances();
+    traj.renderOrder = -1;
+    scene.add(traj);
+    solarScaleObjs.push({ obj: traj });
+
+    /* la burbuja de la heliosfera que ya cruzó */
+    var bubble = new THREE.Mesh(
+      new THREE.SphereGeometry(9060, 48, 32),
+      new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, depthTest: true,
+        blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+        uniforms: { uFade: { value: 1 } },
+        vertexShader: CRAFT_VERT,
+        fragmentShader: [
+          'precision highp float;',
+          'varying vec3 vWorldPos; varying vec3 vNormalW; varying vec2 vUv;',
+          'uniform float uFade;',
+          'void main(){',
+          '  vec3 V = normalize(cameraPosition - vWorldPos);',
+          '  float f = pow(1.0 - abs(dot(normalize(vNormalW), V)), 3.0);',
+          '  gl_FragColor = vec4(vec3(0.32, 0.62, 0.92) * f * 0.5 * uFade, 1.0);',
+          '  #include <tonemapping_fragment>',
+          '  #include <colorspace_fragment>',
+          '}'
+        ].join('\n')
+      }));
+    bubble.renderOrder = -2;
+    bubble.frustumCulled = false;
+    scene.add(bubble);
+    solarScaleObjs.push({ obj: bubble });
+
+    var body = {
+      name: 'Voyager 1', chipLabel: 'Voyager 1',
+      type: 'Sonda espacial · espacio interestelar',
+      radius: 8, orbit: 0, angle: 0, incl: 0, group: group, mesh: hit, hitMeshes: [hit],
+      dot: '#ffc98a', chipClass: 'chip-voyager', chipIcon: '📡', chipIconClass: '',
+      arrivalRadius: mobileArrival ? 54 : 43, minOrbit: 18, viewLift: 0.22,
+      camOrbitSpeed: 0.009, hideBelowScale: 0.05,
+      desc: 'El objeto humano más lejano: salió en 1977, visitó Júpiter y Saturno y ya navega por el espacio entre las estrellas.',
+      data: 'Más de 24.000 millones de km · lanzada en 1977 · su señal tarda casi un día en llegar',
+      panelItems: [
+        'Despegó en <b>1977</b>, visitó <b>Júpiter</b> en 1979 y <b>Saturno</b> en 1980, y siguió de largo: la línea punteada es su camino de salida.',
+        'En <b>1990</b>, ya a 6.000 millones de km, se dio la vuelta y fotografió la Tierra: el famoso <b>«punto azul pálido»</b>, menos de un píxel.',
+        'En <b>2012</b> cruzó la <b>heliopausa</b> —la burbuja azul que se ve tras ella, donde termina el viento del Sol— y se convirtió en el primer objeto humano en el <b>espacio interestelar</b>.',
+        'Lleva el <b>Disco de Oro</b>: saludos en 55 idiomas, música y sonidos de la Tierra, por si alguien lo encuentra dentro de millones de años.',
+        'Es lo más lejano que hemos hecho: más de <b>24.000 millones de km</b>, alejándose a <b>61.000 km/h</b>. Su señal, a la velocidad de la luz, tarda <b>casi un día</b> en llegar: los pulsos azules que salen de su antena.'
+      ],
+      pos: dir.clone().multiplyScalar(voyDist),
+      arrivalDirFn: function () {
+        /* de lado y un poco por el lado de la Tierra: se ve dentro de
+           la antena, con el Sol y su burbuja al fondo */
+        var radial = body.pos.clone().normalize();
+        var tangent = new THREE.Vector3(0, 1, 0).cross(radial).normalize();
+        return tangent.multiplyScalar(0.85)
+          .add(new THREE.Vector3(0, 0.42, 0))
+          .add(radial.multiplyScalar(-0.30)).normalize();
+      }
+    };
+    hit.userData.body = body;
+    bodies.push(body);
+
+    var roll = 0, pulseT = 0;
+    var _x = new THREE.Vector3(), _y = new THREE.Vector3(),
+        _rollQ = new THREE.Quaternion(), _zAxis = new THREE.Vector3(0, 0, 1);
+    function placeVoyager() {
+      body.pos.copy(dir).multiplyScalar(voyDist);
+      group.position.copy(body.pos);
+      _x.set(0, 1, 0).cross(dir).normalize();
+      _y.crossVectors(dir, _x).normalize();
+      group.quaternion.setFromRotationMatrix(
+        new THREE.Matrix4().makeBasis(_x, _y, dir));
+      _rollQ.setFromAxisAngle(_zAxis, roll);
+      group.quaternion.multiply(_rollQ);
+    }
+    solarAnimated.push(function (dt) {
+      /* sigue alejándose, despacio y sin parar */
+      voyDist = Math.min(voyDist + dt * 1.5 * (reducedMotion ? 0.4 : 1), 11550);
+      roll += dt * 0.008 * (reducedMotion ? 0.4 : 1);
+      placeVoyager();
+      pulseT += dt / 46;
+      pulses.forEach(function (p) {
+        var t = (pulseT + p.phase) % 1;
+        p.sprite.position.set(0, 0, -2 - t * 8100);
+        var sc = 15 + t * 120;
+        p.sprite.scale.set(sc, sc, 1);
+        p.mat.opacity = Math.sin(Math.min(t * 3, 1) * Math.PI / 2) *
+          (1 - t) * 0.8 * solarFade;
+      });
+    });
+    placeVoyager();
     return body;
   })();
 
@@ -4019,7 +4942,12 @@
   var CATEGORIES = [
     { id: 'planetas', label: 'Planetas', icon: '🪐', items: [
       'Mercurio', 'Venus', 'Tierra', 'Marte', 'Júpiter', 'Saturno',
-      'Urano', 'Neptuno', 'Plutón', 'Luna', 'Próxima Centauri b'] },
+      'Urano', 'Neptuno', 'Plutón', 'Luna'] },
+    { id: 'naves', label: 'Naves', icon: '🛰', items: [
+      'Estación Espacial Internacional', 'Telescopio James Webb', 'Voyager 1'] },
+    { id: 'exoplanetas', label: 'Exoplanetas', icon: '🌐', items: [
+      'Próxima Centauri b', 'TRAPPIST-1', 'K2-18 b', 'Kepler-186 f',
+      'HD 189733 b', '51 Pegasi b', 'Kepler-16 b'] },
     { id: 'agujeros', label: 'Agujeros negros', icon: '🕳', items: [
       'Sagitario A*', 'M87*', 'Gaia BH1'] },
     { id: 'estrellas', label: 'Estrellas', icon: '⭐', items: [
@@ -4154,7 +5082,7 @@
 
   /* Escala de lectura del HUD: 1 unidad de escena = 1.500 km. Así la
      altitud sobre la Tierra se lee en decenas de miles de km, el salto
-     Tierra→Marte en más de un millón de km y la velocidad manual pasa
+     Tierra→Marte en varios millones de km y la velocidad manual pasa
      de km/s a fracción de la velocidad de la luz en los pasos altos. */
   var KM_PER_UNIT = 1500;
   function speedLabel() {
@@ -4165,19 +5093,21 @@
                           : fmt(kms) + ' km/s';
     return (s < 0 ? '−' : '') + txt;
   }
-  /* Pasos de velocidad manual pensados para las nuevas distancias:
-     nivel 5 (~26 u/s) cruza de la Tierra a Marte en ~30 s de vuelo,
-     nivel 6 en ~17 s y el máximo (~163 u/s, 0,82 c) atraviesa todo el
-     sistema solar en medio minuto sin que nada pase de golpe. */
+  /* Pasos de velocidad manual pensados para unas distancias enormes:
+     de la Tierra a Marte hay ~2.460 unidades, así que ni a nivel 6
+     (~56 u/s) se llega en menos de ~45 s de vuelo; el máximo
+     (~199 u/s, casi la velocidad de la luz en la escala del HUD)
+     tarda más de un minuto en cruzar el sistema solar entero.
+     Viajar lleva su tiempo: esa es la sensación buscada. */
   function targetSpeed() {
     var lvl = state.speedLevel;
     if (!lvl) return 0;
-    return Math.sign(lvl) * 2.2 * Math.pow(1.85, Math.abs(lvl) - 1);
+    return Math.sign(lvl) * 2.4 * Math.pow(1.88, Math.abs(lvl) - 1);
   }
   /* Intensidad 0..1 del vuelo manual, para rumble, sacudida y polvo */
   function manualIntensity() {
     return THREE.MathUtils.clamp(
-      Math.log10(1 + Math.abs(state.speed)) / Math.log10(164), 0, 1);
+      Math.log10(1 + Math.abs(state.speed)) / Math.log10(200), 0, 1);
   }
 
   /* ================= Viaje entre destinos ================= */
@@ -4194,7 +5124,7 @@
        vista galáctica no hay warp, hay un alejamiento/acercamiento continuo.
        Desde un destino lejano sí se llega a la galaxia con warp normal. */
     if (body === viaLacteaBody && !(state.target && state.target.special) &&
-        camera.position.length() < 3600) { startZoomOut(); return; }
+        camera.position.length() < 10800) { startZoomOut(); return; }
     if (!body.special && state.target === viaLacteaBody &&
         camera.position.distanceTo(viaLacteaBody.pos) < 2200) {
       startZoomIn(body); return;
@@ -4203,13 +5133,18 @@
     if (body.special && camera.position.distanceTo(body.pos) > 900) {
       startWarp('out', body); return;
     }
-    if (camera.position.length() > 3600) { startWarp('back', body); return; }
+    /* desde la Voyager (orbitando un cuerpo del sistema solar, aunque
+       esté a más de 10.800 unidades) el regreso es un viaje normal */
+    if (camera.position.length() > 10800 &&
+        !(state.orbiting && state.target && !state.target.special)) {
+      startWarp('back', body); return;
+    }
     hideDeepUI();
     state.speed = 0;
     if (body.heartUniform) body.heartUniform.value.copy(arrivalOffsetDir(body));
     state.speedLevel = 0;
     var dist = camera.position.distanceTo(body.pos);
-    var dur = THREE.MathUtils.clamp(1.6 + Math.log10(Math.max(dist, 10)) * 1.15, 2.2, 5.1);
+    var dur = THREE.MathUtils.clamp(1.6 + Math.log10(Math.max(dist, 10)) * 1.15, 2.2, 5.8);
     if (reducedMotion) dur *= 0.6;
     state.travel = {
       body: body, t: 0, dur: dur,
@@ -4444,8 +5379,8 @@
     w.endPos.copy(w.body.pos).addScaledVector(arrivalOffsetDir(w.body), w.endRadius);
     /* trayectoria con una leve curva, para que no sea un tubo recto */
     camera.position.lerpVectors(w.fromPos, w.endPos, e);
-    camera.position.addScaledVector(w.perp, Math.sin(e * Math.PI) * 170);
-    camera.position.y += Math.sin(e * Math.PI) * 90;
+    camera.position.addScaledVector(w.perp, Math.sin(e * Math.PI) * 430);
+    camera.position.y += Math.sin(e * Math.PI) * 230;
     /* primero miramos cómo queda atrás el sistema solar (o Earendel),
        luego giramos hacia el destino */
     var turn = smoothWindow(k, 0.16, 0.44);
@@ -4553,7 +5488,7 @@
     if (state.warp) {
       var w = state.warp;
       if (w.mode === 'out') {
-        return w.fromPos.length() > 3600 ? 0
+        return w.fromPos.length() > 10800 ? 0
           : 1 - smoothWindow(w.k, 0.28, 0.58);
       }
       return smoothWindow(w.k, 0.42, 0.78); /* reaparece al acercarnos */
@@ -4561,7 +5496,7 @@
     if (state.travel) return 1;
     if (state.orbiting) return state.target && state.target.special ? 0 : 1;
     /* vuelo libre: se apaga al alejarse mucho de casa */
-    return 1 - smoothWindow(camera.position.length(), 3300, 4600);
+    return 1 - smoothWindow(camera.position.length(), 9900, 13800);
   }
   function applySolarFade(f) {
     solarFade = f;
@@ -4792,7 +5727,7 @@
      con tres tipos de partícula (plasma, estrellas, galaxias) y un
      resplandor de fondo: pocas draw calls, scrub determinista. */
   var BB_DUR = 35;
-  var BB_POS = new THREE.Vector3(0.62, 0.31, 0.59).normalize().multiplyScalar(12000);
+  var BB_POS = new THREE.Vector3(0.62, 0.31, 0.59).normalize().multiplyScalar(36000);
   var bbGroup = new THREE.Group();
   bbGroup.position.copy(BB_POS);
   bbGroup.visible = false;
@@ -5428,7 +6363,7 @@
         camera.position.distanceTo(b.pos) < 2500;
     }
     return solarFade >= 0.5 &&
-      (camera.position.length() < 3600 ||
+      (camera.position.length() < 10800 ||
         (state.orbiting && state.target && !state.target.special));
   }
   function tapSelect(x, y) {
@@ -5452,7 +6387,7 @@
   function aimBody() {
     camera.getWorldDirection(_v2);
     var best = null, bestScore = -Infinity, bestDist = 0;
-    var deep = camera.position.length() > 3600;
+    var deep = camera.position.length() > 10800;
     bodies.forEach(function (b) {
       if (b.special !== deep && !(deep && !b.special)) return;
       if (!b.special && solarFade < 0.5) return;
@@ -5461,7 +6396,7 @@
       if (d < b.radius * 3.2) return; /* lo estamos dejando atrás */
       var dot = _v1.multiplyScalar(1 / d).dot(_v2);
       if (dot < 0.80) return;
-      var score = dot - Math.min(d, 4500) * 0.000018;
+      var score = dot - Math.min(d, 13500) * 0.000006;
       if (score > bestScore) { bestScore = score; best = b; bestDist = d - b.radius; }
     });
     return best ? { body: best, dist: Math.max(bestDist, 0.1) } : null;
@@ -5484,7 +6419,7 @@
         camera.position.copy(b.pos).addScaledVector(_v1, minD);
       }
     });
-    if (camera.position.length() > 8000) camera.position.setLength(8000);
+    if (camera.position.length() > 24000) camera.position.setLength(24000);
   }
 
   function changeSpeed(delta) {
@@ -5498,7 +6433,7 @@
       hideDeepUI();
       centerBtn.style.display = 'none';
       destType.textContent = 'Vuelo libre';
-      showToast('Vuelo libre · apunta con el punto de mira y acelera con +', 3400);
+      showToast('Vuelo libre · todo está lejos de verdad: apunta y acelera con +', 3800);
     }
     /* rumble grave proporcional a la velocidad, desde este mismo toque */
     if (state.speedLevel !== 0 && (!rumble || rumble.style !== 'manual')) {
@@ -5765,13 +6700,13 @@
   }
 
   /* ================= Polvo espacial del vuelo manual =================
-     Motas tenues ancladas al mundo dentro de una caja de ±95 unidades
+     Motas tenues ancladas al mundo dentro de una caja de ±165 unidades
      que se reenvuelve alrededor de la cámara: al volar pasan de largo
      con parallax real (las de cerca cruzan rápido, las de lejos apenas
      se mueven) y dan la sensación de recorrer distancia de verdad.
      Solo se encienden con la velocidad manual; en órbita o parado el
      espacio queda limpio como antes. */
-  var DUST_N = 1100, DUST_HALF = 95;
+  var DUST_N = 1500, DUST_HALF = 165;
   var dustPos = new Float32Array(DUST_N * 3);
   var dustSize = new Float32Array(DUST_N);
   var dustMat = null, dustPoints = null;
@@ -5798,7 +6733,7 @@
         '  vec4 mv = modelViewMatrix * vec4(position, 1.0);',
         '  float d = max(-mv.z, 0.001);',
         /* ni pegadas a la cámara (manchas enormes) ni en el borde */
-        '  vFade = smoothstep(3.0, 14.0, d) * (1.0 - smoothstep(55.0, 95.0, d));',
+        '  vFade = smoothstep(3.0, 14.0, d) * (1.0 - smoothstep(95.0, 165.0, d));',
         '  gl_Position = projectionMatrix * mv;',
         '  gl_PointSize = clamp(aSize * uPixelRatio * 40.0 / d,',
         '                       1.2, 9.0 * uPixelRatio); }'
