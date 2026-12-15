@@ -185,10 +185,11 @@
   .chip-cangrejo { background: linear-gradient(120deg, rgba(96,36,10,.8), rgba(16,44,96,.7)); border-color: rgba(255,154,92,.78); color: #fff0e2; font-weight: 700; box-shadow: 0 0 14px rgba(255,130,60,.38); }
   .chip-betelgeuse { background: linear-gradient(120deg, rgba(96,18,6,.84), rgba(52,8,4,.88)); border-color: rgba(255,138,92,.8); color: #ffe9dd; font-weight: 700; box-shadow: 0 0 14px rgba(255,90,40,.42); }
   .chip-vialactea { background: linear-gradient(120deg, rgba(14,34,88,.8), rgba(70,44,110,.7)); border-color: rgba(169,204,255,.8); color: #eef5ff; font-weight: 700; box-shadow: 0 0 14px rgba(130,170,255,.42); }
-  .chip-borde { background: linear-gradient(120deg, rgba(28,20,64,.85), rgba(6,6,18,.92)); border-color: rgba(216,200,255,.78); color: #f2ecff; font-weight: 700; box-shadow: 0 0 14px rgba(180,160,255,.4); }
+  .chip-borde { background: linear-gradient(120deg, rgba(4,6,14,.94), rgba(10,16,34,.88)); border-color: rgba(190,214,248,.62); color: #e8eef7; font-weight: 700; box-shadow: 0 0 14px rgba(120,160,230,.28), inset 0 0 12px rgba(0,0,0,.85); }
   .chip-andromeda.active, .chip-pilares.active, .chip-proxima.active,
   .chip-cangrejo.active, .chip-betelgeuse.active, .chip-vialactea.active,
   .chip-borde.active { border-color: #fff; color: #fff; filter: brightness(1.35); }
+  .chip.chip-borde.active { background: linear-gradient(120deg, rgba(16,24,48,.95), rgba(2,3,8,.97)); }
   /* Exoplanetas famosos: cada uno con el color de su mundo */
   .chip-trappist { background: linear-gradient(120deg, rgba(96,30,14,.8), rgba(10,64,60,.68)); border-color: rgba(255,154,92,.78); color: #fff0e2; font-weight: 700; box-shadow: 0 0 14px rgba(255,120,60,.36); }
   .chip-k218 { background: linear-gradient(120deg, rgba(6,52,96,.8), rgba(10,96,110,.66)); border-color: rgba(95,200,232,.78); color: #eaf8ff; font-weight: 700; box-shadow: 0 0 14px rgba(80,190,230,.38); }
@@ -323,7 +324,7 @@
     transform: translateY(0) scale(1);
     transition: opacity .22s ease, transform .22s ease, visibility 0s;
   }
-  #soundBtn, #vibrateBtn, #vibrateTestBtn {
+  #soundBtn, #musicBtn, #vibrateBtn, #vibrateTestBtn {
     appearance: none; width: 100%; text-align: left;
     border: 1px solid rgba(150,190,230,.25);
     background: rgba(20,34,56,.55); color: #d7e7f7; border-radius: 11px;
@@ -332,15 +333,17 @@
     display: flex; align-items: center; justify-content: space-between; gap: 10px;
     transition: background .18s, border-color .18s, transform .12s;
   }
-  #soundBtn:hover, #vibrateBtn:hover, #vibrateTestBtn:hover {
+  #soundBtn:hover, #musicBtn:hover, #vibrateBtn:hover, #vibrateTestBtn:hover {
     background: rgba(38,62,98,.65); border-color: rgba(170,215,255,.5);
   }
-  #soundBtn:active, #vibrateBtn:active, #vibrateTestBtn:active { transform: scale(.98); }
-  #soundBtn[aria-pressed="true"]::after, #vibrateBtn[aria-pressed="true"]::after {
+  #soundBtn:active, #musicBtn:active, #vibrateBtn:active, #vibrateTestBtn:active { transform: scale(.98); }
+  #soundBtn[aria-pressed="true"]::after, #musicBtn[aria-pressed="true"]::after,
+  #vibrateBtn[aria-pressed="true"]::after {
     content: "●"; color: #7ee2a8; font-size: 9px; flex: none;
     text-shadow: 0 0 7px rgba(110,230,160,.9);
   }
-  #soundBtn[aria-pressed="false"]::after, #vibrateBtn[aria-pressed="false"]::after {
+  #soundBtn[aria-pressed="false"]::after, #musicBtn[aria-pressed="false"]::after,
+  #vibrateBtn[aria-pressed="false"]::after {
     content: "○"; color: #7e97b3; font-size: 11px; flex: none;
   }
   #vibrateTestMsg {
@@ -389,11 +392,11 @@
     position: fixed; left: 50%; z-index: 6; transform: translateX(-50%);
     bottom: calc(178px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
     background: rgba(6,12,24,.66); border: 1px solid rgba(150,190,230,.3);
-    color: #dcebf9; border-radius: 999px; padding: 9px 18px;
-    font-size: 13.5px; white-space: nowrap; pointer-events: none;
+    color: #dcebf9; border-radius: 18px; padding: 9px 18px;
+    font-size: 13.5px; line-height: 1.45; pointer-events: none;
     backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
     transition: opacity 1.2s ease; text-align: center;
-    max-width: calc(100vw - 28px); overflow: hidden; text-overflow: ellipsis;
+    width: max-content; max-width: min(560px, calc(100vw - 28px));
   }
   #toast.hide { opacity: 0; }
 
@@ -430,7 +433,7 @@
     position: fixed; left: 14px; z-index: 6; display: none;
     bottom: calc(122px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
     width: min(364px, calc(100vw - 28px));
-    max-height: min(52vh, 460px); overflow: hidden; flex-direction: column;
+    max-height: min(60vh, 540px); overflow: hidden; flex-direction: column;
     background: rgba(5,11,24,.72); border: 1px solid rgba(150,195,255,.38);
     border-radius: 18px; padding: 16px 18px 15px;
     backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
@@ -555,8 +558,8 @@
     #toast {
       bottom: calc(214px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
     }
-    .deepPanel { max-height: 44vh; padding: 13px 16px 12px; }
-    .panel-orion { max-height: 40vh; }
+    .deepPanel { max-height: 52vh; padding: 13px 16px 12px; }
+    .panel-orion { max-height: 48vh; }
     .deepPanel h2 { font-size: 20px; }
     .deepPanel li { font-size: 13px; padding-top: 3px; padding-bottom: 3px; }
   }
@@ -597,7 +600,7 @@
     <div id="bbAge">Edad del universo: <b id="bbAgeVal">0</b></div>
   </div>
   <div id="bbDesc"></div>
-  <div id="bbNote">No fue una explosión en un lugar: fue la expansión del espacio mismo, en todas partes a la vez.</div>
+  <div id="bbNote">No fue una explosión en un lugar: fue la expansión del espacio mismo, en todas partes a la vez. La luz más antigua viajó 13.800 millones de años para llegar a nosotros.</div>
   <div id="bbFinal">
     <b>El universo hoy:</b> 68% energía oscura, 27% materia oscura y solo 5% materia como la que conocemos.
     No fue una explosión en un lugar: fue la expansión del espacio mismo, en todas partes a la vez.
@@ -725,6 +728,7 @@
   <div id="settingsWrap">
     <div id="settingsPanel" role="group" aria-label="Ajustes" aria-hidden="true">
       <button id="soundBtn" type="button" aria-pressed="true">Sonido: sí</button>
+      <button id="musicBtn" type="button" aria-pressed="true">Música: sí</button>
       <button id="vibrateBtn" type="button" aria-pressed="true">Efectos: sí</button>
       <button id="vibrateTestBtn" type="button">Probar vibración</button>
       <div id="vibrateTestMsg" aria-live="polite"></div>
@@ -1651,6 +1655,16 @@
   /* ================= Cielo: estrellas y nebulosas ================= */
   var skyGroup = new THREE.Group();
   scene.add(skyGroup);
+  /* Borde del universo: la cámara llega mirando hacia el frente
+     (oscuridad total) y el universo conocido queda detrás, en la
+     dirección de llegada, lejísimos. Cerca de ese destino, el cielo
+     global se apaga de forma gradual hacia el hemisferio delantero
+     y detrás solo quedan puntitos pequeños y tenues; lejos del
+     borde, uEdgeAmt vale 0 y el cielo es el de siempre en todas
+     direcciones. */
+  var EDGE_BEHIND_DIR = new THREE.Vector3(0.55, 0.34, 1).normalize();
+  var edgeSkyAmt = 0;
+  var skyNebulaMats = [];
 
   function makeStars(count, opts) {
     var rand = mulberry(opts.seed);
@@ -1688,19 +1702,27 @@
          pase opaco) y respeta la profundidad, así ningún planeta deja
          ver estrellas a través de su disco, ni de día ni de noche */
       transparent: false, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending,
-      uniforms: { uPixelRatio: { value: renderer.getPixelRatio() }, uFade: { value: 1 } },
+      uniforms: { uPixelRatio: { value: renderer.getPixelRatio() }, uFade: { value: 1 },
+                  uEdgeAmt: { value: 0 }, uEdgeDir: { value: EDGE_BEHIND_DIR } },
       vertexShader: [
         'attribute vec3 aColor; attribute float aSize;',
-        'varying vec3 vColor; uniform float uPixelRatio;',
-        'void main(){ vColor = aColor;',
+        'varying vec3 vColor; varying vec3 vDir;',
+        'uniform float uPixelRatio; uniform float uEdgeAmt;',
+        'void main(){ vColor = aColor; vDir = normalize(position);',
         '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);',
-        '  gl_PointSize = aSize * uPixelRatio; }'
+        /* en el borde las estrellas de detrás se encogen: están lejísimos */
+        '  gl_PointSize = aSize * uPixelRatio * mix(1.0, 0.62, uEdgeAmt); }'
       ].join('\n'),
       fragmentShader: [
-        'precision highp float; varying vec3 vColor; uniform float uFade;',
+        'precision highp float; varying vec3 vColor; varying vec3 vDir;',
+        'uniform float uFade; uniform float uEdgeAmt; uniform vec3 uEdgeDir;',
         'void main(){ vec2 uv = gl_PointCoord - 0.5;',
         '  float d = length(uv) * 2.0;',
         '  float a = smoothstep(1.0, 0.05, d); a *= a;',
+        /* en el borde: nada al frente; detrás, solo puntitos tenues
+           y lejanos, con transición suave a los lados */
+        '  float hemi = smoothstep(-0.38, 0.30, dot(normalize(vDir), uEdgeDir));',
+        '  a *= mix(1.0, hemi * 0.55, uEdgeAmt);',
         '  gl_FragColor = vec4(vColor * a * uFade, 1.0);',
         '  #include <tonemapping_fragment>',
         '  #include <colorspace_fragment>',
@@ -1736,6 +1758,8 @@
       s.material.rotation = rand() * Math.PI;
       s.renderOrder = -10;
       skyGroup.add(s);
+      skyNebulaMats.push({ mat: mat, base: 0.16,
+                           dir: s.position.clone().normalize() });
     }
   })();
 
@@ -3366,7 +3390,8 @@
       chipClass: cfg.chipClass, chipIcon: cfg.chipIcon, chipIconClass: cfg.chipIconClass || '',
       lyMillions: cfg.lyMillions, warpDur: cfg.warpDur, backDur: cfg.backDur,
       panelId: cfg.panelId, arrivalRadius: cfg.arrivalRadius,
-      minOrbit: cfg.minOrbit || 0, viewLift: cfg.viewLift == null ? 0.26 : cfg.viewLift,
+      minOrbit: cfg.minOrbit || 0, maxOrbit: cfg.maxOrbit || 0,
+      viewLift: cfg.viewLift == null ? 0.26 : cfg.viewLift,
       warpTitle: cfg.warpTitle, warpNote: cfg.warpNote,
       distanceLabel: cfg.distanceLabel, camOrbitSpeed: cfg.camOrbitSpeed || 0.004,
       desc: cfg.desc, data: cfg.data, pos: cfg.pos.clone()
@@ -4342,83 +4367,152 @@
     });
   })();
 
-  /* 7 · El borde del universo observable */
+  /* 7 · El borde del universo observable: se llega a un punto y se
+     mira hacia el frente, donde todo es oscuridad total: ni
+     resplandor ni galaxias. Al girar la vista hacia atrás no hay
+     nada cercano ni grande: ni planetas ni galaxias con detalle,
+     porque todo eso quedó a una distancia enorme. Solo se ven
+     estrellitas pequeñas y tenues de fondo, puntitos lejanos, con
+     una transición gradual a los lados. La cámara queda casi en
+     el punto del borde (radio de llegada pequeño y sin órbita
+     automática apreciable) para que el frente siga siendo el frente;
+     el cielo global también se apaga hacia adelante cerca de aquí
+     y el de detrás se encoge y se atenúa (ver EDGE_BEHIND_DIR y el
+     bucle principal). */
   var bordeBody = (function () {
     var d = deepGroupAt(new THREE.Vector3(-0.55, 0.75, 0.35), 19200, false);
     var fades = [];
-    /* resplandor de fondo muy tenue */
-    var bgMat = new THREE.ShaderMaterial({
+    var behind = EDGE_BEHIND_DIR.clone(); /* hacia lo que dejamos atrás */
+    var sideX = new THREE.Vector3(0, 1, 0).cross(behind).normalize();
+    var sideY = behind.clone().cross(sideX).normalize();
+    /* 0 en el hemisferio delantero, 1 detrás, suave en los lados */
+    function edgeAlpha(dot) {
+      var t = THREE.MathUtils.clamp((dot + 0.32) / 0.62, 0, 1);
+      return t * t * (3 - 2 * t);
+    }
+
+    /* Apenas un susurro de fondo detrás, casi imperceptible: lo que
+       dejamos atrás está lejísimos, así que no hay resplandor grande
+       ni cálido, solo el negro con puntitos. Al frente se descarta
+       el fragmento, así la oscuridad es total y no se filtra ni un
+       velo de luz. */
+    var glowMat = new THREE.ShaderMaterial({
       vertexShader: PLANET_VERT,
       fragmentShader: [
         'precision highp float;',
         'varying vec3 vObj; varying vec3 vWorldPos; varying vec3 vNormalW;',
-        'uniform float uFade;',
+        'uniform float uFade; uniform vec3 uBehind; uniform vec3 uCenter;',
         NOISE_GLSL,
         'void main(){',
+        '  vec3 dir = normalize(vWorldPos - uCenter);',
+        '  float hemi = smoothstep(-0.38, 0.30, dot(dir, uBehind));',
+        '  if (hemi < 0.003) discard;',
         '  vec3 p = normalize(vObj);',
-        '  float n = fbm(p * 2.6 + 8.8);',
-        '  vec3 col = mix(vec3(0.05, 0.07, 0.16), vec3(0.16, 0.09, 0.05), n);',
-        '  gl_FragColor = vec4(col * (0.13 + n * 0.30) * uFade, 1.0);',
+        '  float n = vnoise(p * 2.1 + 7.3) * 0.55',
+        '          + vnoise(p * 5.4 + 2.1) * 0.30',
+        '          + vnoise(p * 12.0 - 4.0) * 0.15;',
+        '  vec3 col = mix(vec3(0.008, 0.016, 0.05), vec3(0.05, 0.09, 0.20),',
+        '                 smoothstep(0.30, 0.62, n));',
+        '  col = mix(col, vec3(0.30, 0.17, 0.07),',
+        '            smoothstep(0.62, 0.90, n) * 0.22);',
+        '  float soft = pow(abs(dot(normalize(vNormalW),',
+        '                 normalize(cameraPosition - vWorldPos))), 1.2);',
+        '  float glow = (0.08 + n * 0.45) * hemi * soft;',
+        '  gl_FragColor = vec4(col * glow * 0.13 * uFade, 1.0);',
         '  #include <tonemapping_fragment>',
         '  #include <colorspace_fragment>',
         '}'
       ].join('\n'),
       transparent: true, depthWrite: false, depthTest: true,
       blending: THREE.AdditiveBlending, side: THREE.BackSide,
-      uniforms: { uFade: { value: 0 } }
+      uniforms: { uFade: { value: 0 }, uBehind: { value: behind },
+                  uCenter: { value: d.pos } }
     });
-    var bg = new THREE.Mesh(new THREE.SphereGeometry(1750, 40, 28), bgMat);
-    bg.renderOrder = -6;
-    d.group.add(bg);
-    fadeReg(fades, bgMat, 1, 'uniform');
-    glowSprite(d.group, fades, 1900, 1900, 0x8a7a5c, 0.035, 0, 0, 0, 0);
-    /* galaxias en todas direcciones, más tenues cuanto más lejos */
+    var glowShell = new THREE.Mesh(new THREE.SphereGeometry(2380, 48, 32), glowMat);
+    glowShell.renderOrder = -6;
+    glowShell.frustumCulled = false;
+    d.group.add(glowShell);
+    fadeReg(fades, glowMat, 1, 'uniform');
+
+    /* Lo que dejamos atrás, a una distancia enorme: solo estrellitas
+       pequeñas y tenues en el hemisferio trasero, repartidas sin
+       concentrarse en ningún punto y apagándose de forma gradual
+       hacia los lados. Nada cercano, nada grande, ningún detalle:
+       la Tierra y las galaxias están lejísimos de aquí. */
     var rand = mulberry(13800);
-    var pos = [], colors = [], sizes = [], alphas = [];
-    var palette = [new THREE.Color(0xd8e4ff), new THREE.Color(0xffe6c4),
-                   new THREE.Color(0xffffff), new THREE.Color(0xf2d8e8)];
-    for (var i = 0; i < 5400; i++) {
-      var v = new THREE.Vector3(rand() * 2 - 1, rand() * 2 - 1, rand() * 2 - 1);
-      if (v.lengthSq() > 1 || v.lengthSq() < 0.02) { i--; continue; }
-      var rr = rand() < 0.3 ? 130 + rand() * 580 : 350 + Math.pow(rand(), 0.8) * 1250;
-      v.normalize().multiplyScalar(rr);
-      pos.push(v.x, v.y, v.z);
-      var c = palette[Math.floor(rand() * palette.length)];
-      var b = (0.25 + Math.pow(rand(), 2) * 1.15) * Math.max(0.16, 1.12 - rr / 1750);
-      colors.push(c.r * b, c.g * b, c.b * b);
-      sizes.push(rr < 750 ? 3.2 + Math.pow(rand(), 2) * 9.5 : 1.6 + Math.pow(rand(), 2) * 4.2);
-      alphas.push(0.4 + rand() * 0.6);
+    function behindDir(concentrated) {
+      var dot = concentrated
+        ? 0.38 + 0.62 * Math.pow(rand(), 0.8)
+        : -0.10 + 1.10 * rand();
+      var ang = rand() * Math.PI * 2;
+      var perp = Math.sqrt(Math.max(0, 1 - dot * dot));
+      return {
+        dir: behind.clone().multiplyScalar(dot)
+          .addScaledVector(sideX, Math.cos(ang) * perp)
+          .addScaledVector(sideY, Math.sin(ang) * perp),
+        dot: dot
+      };
     }
-    var galaxies = pointsCloud(d.group, fades, pos, colors, sizes, alphas, 0.95, 2);
+    var palette = [new THREE.Color(0xd8e4ff), new THREE.Color(0xffe6c4),
+                   new THREE.Color(0xffffff), new THREE.Color(0xe8e2f2),
+                   new THREE.Color(0x9fc4ff)];
+    var farTint = new THREE.Color(0xd15424);
+    var cTmp = new THREE.Color();
+    var pos = [], colors = [], sizes = [], alphas = [];
+    for (var i = 0; i < 4200; i++) {
+      var s = behindDir(rand() < 0.35);
+      /* muy lejos: entre 2.000 y 3.600, sin nada a media distancia */
+      var rr = 2000 + Math.pow(rand(), 0.8) * 1600;
+      pos.push(s.dir.x * rr, s.dir.y * rr, s.dir.z * rr);
+      var t = THREE.MathUtils.clamp((rr - 2400) / 1200, 0, 1);
+      cTmp.copy(palette[Math.floor(rand() * palette.length)])
+          .lerp(farTint, t * t * 0.18);
+      /* tenues: ni una brilla como una estrella cercana */
+      var b = 0.16 + Math.pow(rand(), 2.5) * 0.52;
+      colors.push(cTmp.r * b, cTmp.g * b, cTmp.b * b);
+      /* puntitos: a esa distancia quedan de 1 a 2 píxeles */
+      sizes.push(6 + Math.pow(rand(), 3) * 10);
+      alphas.push((0.35 + rand() * 0.45) * edgeAlpha(s.dot));
+    }
+    pointsCloud(d.group, fades, pos, colors, sizes, alphas, 0.8, 2);
+
     var hitMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
     hitMat.colorWrite = false;
-    var hit = new THREE.Mesh(new THREE.SphereGeometry(260, 20, 14), hitMat);
+    var hit = new THREE.Mesh(new THREE.SphereGeometry(90, 20, 14), hitMat);
     d.group.add(hit);
     return makeDeepBody({
       name: 'El borde del universo observable', chipLabel: 'Borde del universo',
-      type: 'Hasta donde ha tenido tiempo de llegar la luz',
-      radius: 300, group: d.group, mesh: hit, fades: fades, pos: d.pos,
-      chipClass: 'chip-borde', chipIcon: '♾', accent: '#d8c8ff',
+      type: 'Un horizonte de visión, no una pared',
+      radius: 55, group: d.group, mesh: hit, fades: fades, pos: d.pos,
+      chipClass: 'chip-borde', chipIcon: '♾', accent: '#b9d2ff',
       lyMillions: 46500, warpDur: 18, backDur: 10, panelId: 'bordePanel',
-      arrivalRadius: 720, minOrbit: 380, viewLift: 0.22, camOrbitSpeed: 0.0035,
+      /* cámara casi en el punto del borde, mirando al frente oscuro;
+         sin órbita automática que acabe trayendo el universo al
+         frente: girar la vista es cosa de quien mira */
+      arrivalRadius: 150, minOrbit: 70, maxOrbit: 460,
+      viewLift: 0, camOrbitSpeed: 0.00012,
       warpTitle: 'Viajando al borde del universo observable',
       warpNote: 'El viaje más largo: 46.500 millones de años luz',
       distanceLabel: '46.500 millones de años luz',
-      desc: 'Galaxias en todas direcciones, haciéndose más tenues hasta perderse en la oscuridad.',
-      data: '46.500 millones de años luz · unos 2 billones de galaxias observables',
-      panelTitle: 'El borde del universo observable', panelSub: 'El límite de lo visible',
+      desc: 'Al frente, oscuridad total. Gira la vista: detrás, muy lejos, solo quedan estrellitas tenues.',
+      data: '46.500 millones de años luz en todas direcciones · unos 2 billones de galaxias',
+      panelTitle: 'El borde del universo observable', panelSub: 'El horizonte de lo visible',
       panelItems: [
-        'El universo tiene unos <b>13.800 millones de años</b>.',
-        'Como el espacio se expande, lo más lejano que podemos ver está a unos <b>46.500 millones de años luz</b>.',
-        'No es un borde físico: es hasta donde ha tenido tiempo de llegar la <b>luz</b>.',
-        'Se estima que hay unos <b>2 billones de galaxias</b> en el universo observable.'
+        'No es una pared: es hasta donde ha podido llegar la <b>luz</b>, unos <b>46.500 millones de años luz</b>.',
+        'Al frente no se ve nada: más allá hay más universo, pero su luz aún no nos alcanza.',
+        'Detrás todo quedó lejísimos: solo se ven <b>estrellitas pequeñas y tenues</b>. <b>Gira la vista</b> para verlas.'
       ],
-      update: function (dt) { galaxies.rotation.y += dt * 0.0022 * (reducedMotion ? 0.3 : 1); }
+      update: function (dt) {
+        var m = reducedMotion ? 0.3 : 1;
+        glowShell.rotation.y += dt * 0.0006 * m;
+      }
     });
   })();
 
   /* ---------- Paneles de datos para cada planeta ---------- */
   var PLANET_PANELS = {
+    'Sol': ['Contiene el <b>99,8%</b> de la masa de todo el sistema solar.',
+            'En su núcleo se fusionan unos <b>600 millones de toneladas</b> de hidrógeno cada segundo.'],
     'Mercurio': ['El más cercano al Sol.', 'Su año dura <b>88 días</b>.',
                  'Su superficie está llena de cráteres, como la Luna.'],
     'Venus': ['Es el planeta más caliente: unos <b>465 °C</b>.', 'Gira <b>al revés</b> que los demás.'],
@@ -5666,7 +5760,6 @@
     state.freeLook = false;
     centerBtn.style.display = 'none';
     setInfo(body);
-    showToast('Viajando a ' + body.name + '…', dur * 1000);
     whoosh();
     startRumble('travel'); /* rumble grave durante el viaje */
     /* patrón completo en este mismo toque: rumble + golpe al llegar */
@@ -5947,7 +6040,9 @@
     placeInOrbit(w.body, w.endRadius);
     if (w.mode === 'out') {
       showDeepPanel(w.body, true);
-      showToast((w.body.chipLabel || w.body.name) + ' · arrastra para mirar alrededor', 4200);
+      showToast(w.body === bordeBody
+        ? 'Al frente, oscuridad total · arrastra para girar y ver las estrellitas lejanas de atrás'
+        : (w.body.chipLabel || w.body.name) + ' · arrastra para mirar alrededor', 5200);
     } else {
       if (w.body.heartUniform) w.body.heartUniform.value.copy(arrivalOffsetDir(w.body));
       showInfoPanel(w.body);
@@ -6832,8 +6927,9 @@
     if (state.travel || state.warp || state.zoom || state.bigbang) return;
     if (state.orbiting) {
       var min = Math.max(state.target.radius * 1.35, state.target.ringOuter ? state.target.ringOuter * 1.12 : 0, state.target.minOrbit || 0);
+      var max = state.target.maxOrbit || state.target.radius * 70;
       state.orbitRadius = THREE.MathUtils.clamp(
-        state.orbitRadius * Math.exp(-amount), min, state.target.radius * 70);
+        state.orbitRadius * Math.exp(-amount), min, max);
     } else {
       var nearest = nearestBody();
       var step = Math.max(nearest.dist * 0.55, 4) * amount;
@@ -6996,66 +7092,298 @@
     }
   });
 
-  /* ================= Sonido: ambiente + rumble cinemático =================
+  /* ================= Sonido: música y rumble =================
      Todo generado con Web Audio, sin archivos. El interruptor «Sonido»
-     manda sobre todo: si está apagado no hay ambiente ni rumble. El
-     AudioContext se crea/reanuda en el toque que inicia el viaje (gesto
-     del usuario), como exige el navegador. El rumble es ruido filtrado
-     pasa-bajos + seno grave de 40-60 Hz (con su armónico suave para que
-     se oiga también en el altavoz del teléfono); su volumen y tono
-     siguen la intensidad de cada cinemática desde el bucle principal. */
+     manda sobre todo: si está apagado no hay música ni rumble. El
+     AudioContext se crea/reanuda en un gesto del usuario (el primer
+     toque o tecla, o el que inicia un viaje), como exige el navegador.
+
+     Diseño a propósito mínimo, tras el ruido de interferencia que
+     apareció al agregar la música: nada que pueda contaminar el viaje
+     ni la llegada. Sin reverberación, sin retardos con realimentación
+     (peine metálico sobre el pad), sin zumbido grave permanente que
+     bata con el rumble y con el pad, sin limitador que bombee, sin
+     osciladores desafinados por parejas y sin ganancias actualizadas
+     cada frame. La música son solo senos puros (pad, arpegio y alguna
+     nota melódica tipo campana suave) que existen únicamente en
+     reposo: al partir se apagan y se desconectan del todo —durante el
+     viaje no hay ni un oscilador de música sonando en silencio— y al
+     llegar entra un acorde nuevo, despacio, después del golpe de
+     llegada. */
   var audio = null, soundOn = true;
   var soundBtn = document.getElementById('soundBtn');
+  var musicBtn = document.getElementById('musicBtn');
+  var musicOn = true;        /* interruptor «Música» de Ajustes */
+  var musicAudible = false;  /* si el pad debe estar sonando ahora */
+  var musicBarIdx = 0;
+  var musicNextAt = 0, musicTimer = null;
+  var musicVoices = [];      /* voces vivas de la música, para
+                                apagarlas y desconectarlas al partir */
+  /* Progresión tranquila en notas MIDI, con movimiento: un acorde
+     cada 5-6 s (nada de quedarse en una nota extensa), ocho compases
+     que respiran —Cmaj9 → Am9 → Fmaj9 → Gadd9 → Em9 → Am9 → Dm9 →
+     Gadd9— y vuelven a empezar. Cada compás trae su pad de cuatro
+     notas, un arpegio suave de notas del acorde una octava arriba
+     (registro que se oye también en el altavoz del teléfono) y, en
+     compases alternos, una nota melódica ocasional (mel) que suena
+     al final y queda sonando sobre el acorde siguiente, del que
+     también es nota del acorde. */
+  var MUSIC_BARS = [
+    { dur: 5, pad: [48, 55, 59, 64], arp: [64, 67, 71, 74], mel: 76 },
+    { dur: 5, pad: [45, 52, 60, 64], arp: [64, 67, 71, 72], mel: 0 },
+    { dur: 6, pad: [53, 57, 60, 67], arp: [65, 69, 72, 76], mel: 79 },
+    { dur: 5, pad: [47, 55, 59, 64], arp: [62, 67, 69, 74], mel: 0 },
+    { dur: 5, pad: [52, 55, 62, 66], arp: [66, 67, 71, 74], mel: 76 },
+    { dur: 6, pad: [45, 52, 57, 64], arp: [64, 69, 72, 76], mel: 0 },
+    { dur: 5, pad: [50, 57, 60, 65], arp: [65, 69, 72, 76], mel: 77 },
+    { dur: 6, pad: [47, 55, 62, 69], arp: [62, 67, 69, 74], mel: 0 }
+  ];
+  /* Orden de las notas del arpegio en cada compás: varía para que
+     no suene mecánico ni siempre ascendente. */
+  var MUSIC_ARP_PATTERNS = [
+    [0, 2, 1, 3], [3, 1, 2, 0], [1, 3, 2, 1], [2, 0, 3, 1],
+    [0, 3, 1, 2], [2, 1, 3, 0], [1, 2, 0, 3], [3, 2, 1, 2]
+  ];
+  var MUSIC_PEAKS = [0.036, 0.026, 0.022, 0.019];
   var rumble = null; /* sesión de rumble en curso */
   function buildAudio() {
     var AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
     var ctx = new AC();
+    /* Master directo a la salida, sin limitador ni filtros de guarda:
+       los niveles de cada fuente van calibrados con reserva de sobra
+       (el pico peor, warp a plena intensidad, queda cerca de la mitad
+       de la escala), así que no hace falta nada que comprima, bombee
+       o module la onda grave. Nada permanente suena de fondo: sin
+       viaje ni música, hay silencio de verdad. */
     var master = ctx.createGain(); master.gain.value = 0;
-    /* Limitador: las cinemáticas van muy altas; el umbral en -8 dB deja
-       pasar el rumble casi entero y recorta solo los picos para que
-       suene potente sin saturar ni distorsionar en el altavoz del
-       teléfono. El ambiente, muy por debajo del umbral, no se afecta. */
-    var limiter = ctx.createDynamicsCompressor();
-    limiter.threshold.value = -8;
-    limiter.knee.value = 12;
-    limiter.ratio.value = 12;
-    limiter.attack.value = 0.003;
-    limiter.release.value = 0.28;
-    master.connect(limiter); limiter.connect(ctx.destination);
-    var filter = ctx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 420;
-    filter.connect(master);
-    [55, 82.41, 110.3].forEach(function (f, i) {
-      var o = ctx.createOscillator();
-      o.type = i === 2 ? 'triangle' : 'sine';
-      o.frequency.value = f;
-      var g = ctx.createGain(); g.gain.value = i === 2 ? 0.012 : 0.03;
-      o.connect(g); g.connect(filter); o.start();
-    });
-    var lfo = ctx.createOscillator(); lfo.frequency.value = 0.07;
-    var lfoGain = ctx.createGain(); lfoGain.gain.value = 130;
-    lfo.connect(lfoGain); lfoGain.connect(filter.frequency); lfo.start();
-    /* búfer de ruido blanco reutilizable para el rumble y los golpes */
-    var noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
-    var data = noiseBuf.getChannelData(0);
-    var last = 0;
-    for (var i = 0; i < data.length; i++) {
-      /* ruido ligeramente marrón: más grave, menos áspero */
+    master.connect(ctx.destination);
+    /* Búfer de ruido para rumble, whoosh y golpes, pensado para que
+       no se oiga como ruido: integrador con fuga más dos polos de
+       suavizado fuerte, así que casi toda su energía está por debajo
+       de 200 Hz y no hay siseo. El bucle es continuo (la cabeza va
+       fundida con la cola, sin clic al repetir) y el nivel se
+       normaliza por RMS con techo de pico, para que ningún golpe de
+       ruido se acerque a saturar. */
+    var noiseLen = ctx.sampleRate * 4;
+    var fadeLen = Math.floor(ctx.sampleRate * 0.5);
+    var raw = new Float32Array(noiseLen + fadeLen);
+    var last = 0, sm1 = 0, sm2 = 0;
+    for (var i = 0; i < raw.length; i++) {
       var white = Math.random() * 2 - 1;
-      last = (last + 0.02 * white) / 1.02;
-      data[i] = last * 3.2;
+      last = (last + 0.014 * white) / 1.014;
+      sm1 += 0.045 * (last * 3.2 - sm1);
+      sm2 += 0.045 * (sm1 - sm2);
+      raw[i] = sm2;
     }
+    var noiseBuf = ctx.createBuffer(1, noiseLen, ctx.sampleRate);
+    var data = noiseBuf.getChannelData(0);
+    var sumSq = 0, peak = 0;
+    for (var j = 0; j < noiseLen; j++) {
+      data[j] = j < fadeLen
+        ? raw[j] * (j / fadeLen) + raw[noiseLen + j] * (1 - j / fadeLen)
+        : raw[j];
+      sumSq += data[j] * data[j];
+      if (Math.abs(data[j]) > peak) peak = Math.abs(data[j]);
+    }
+    var noiseScale = Math.min(
+      0.24 / Math.sqrt(sumSq / noiseLen), 0.85 / peak);
+    for (var k2 = 0; k2 < noiseLen; k2++) data[k2] *= noiseScale;
     return { ctx: ctx, master: master, noiseBuf: noiseBuf };
+  }
+  /* Cancela lo programado conservando el valor actual, para que el
+     fundido siguiente arranque desde donde va y no dé un salto
+     (clic) al viajar, llegar o tocar los interruptores. */
+  function holdGain(param, t) {
+    if (param.cancelAndHoldAtTime) param.cancelAndHoldAtTime(t);
+    else {
+      param.cancelScheduledValues(t);
+      param.setValueAtTime(param.value, t);
+    }
   }
   function ensureAudio() {
     if (!soundOn) return null;
+    /* Camino rápido: ya creado, corriendo y con el master arriba.
+       ensureAudio se llama en cada toque y tecla; sin esto, cada
+       gesto reprogramaba ganancias y el programador de música. */
+    if (audio && audio.ctx.state === 'running' &&
+        audio.master.gain.value >= 0.8) return audio;
     if (!audio) audio = buildAudio();
     if (!audio) { soundBtn.textContent = 'Sonido no disponible'; return null; }
     if (audio.ctx.state === 'suspended') audio.ctx.resume();
-    var t = audio.ctx.currentTime;
-    audio.master.gain.cancelScheduledValues(t);
-    audio.master.gain.setTargetAtTime(0.9, t, 0.4);
+    if (audio.master.gain.value < 0.8) {
+      var t = audio.ctx.currentTime;
+      holdGain(audio.master.gain, t);
+      audio.master.gain.setTargetAtTime(0.85, t, 0.4);
+    }
+    startMusicScheduler();
     return audio;
+  }
+
+  /* ---------- Música ambiental en reposo ----------
+     Solo existe en reposo. El programador agenda el siguiente compás
+     únicamente si la música debe sonar; al partir, killMusicVoices
+     apaga y desconecta cada voz (pad, arpegio y melodía, también las
+     notas ya agendadas que aún no sonaron), así durante el viaje y
+     la llegada no queda ningún oscilador de música vivo ni colas de
+     retardo. Al llegar, el primer compás entra 0,9 s después (tras
+     el golpe de llegada), despacio y a volumen bajo. */
+  function midiHz(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+  /* Registra una voz viva para poder apagarla y desconectarla al
+     partir; se limpia sola cuando su oscilador principal termina. */
+  function registerMusicVoice(oscs, gain) {
+    var voice = { oscs: oscs, gain: gain };
+    musicVoices.push(voice);
+    oscs[0].onended = function () {
+      var idx = musicVoices.indexOf(voice);
+      if (idx >= 0) musicVoices.splice(idx, 1);
+      oscs.forEach(function (o) {
+        try { o.disconnect(); } catch (e) { /* ya desconectado */ }
+      });
+      try { gain.disconnect(); } catch (e) { /* idem */ }
+    };
+    return voice;
+  }
+  /* Nota del pad: un seno puro directo al master, sin filtro, sin
+     retardo, sin pareja desafinada que bata. Envolvente en coseno
+     alzado: ataque de 1,9 s, meseta que respira (una ondulación muy
+     lenta y leve, desfasada por nota, para que el acorde se mueva
+     por dentro sin quedarse plano) y salida suave de 2,6 s que se
+     solapa con el acorde siguiente. Sin esquinas, sin clics. */
+  function scheduleMusicPadNote(midi, peak, at, dur, i) {
+    var ctx = audio.ctx;
+    var total = dur + 2.6;
+    var g = ctx.createGain(); g.gain.value = 0;
+    g.connect(audio.master);
+    var curve = new Float32Array(72);
+    for (var ci = 0; ci < curve.length; ci++) {
+      var ct = ci / (curve.length - 1) * total;
+      var env = ct < 1.9 ? 0.5 - 0.5 * Math.cos(Math.PI * ct / 1.9)
+        : ct < dur ? 1
+        : 0.5 + 0.5 * Math.cos(Math.PI * (ct - dur) / 2.6);
+      env *= 0.94 + 0.06 *
+        Math.sin(2 * Math.PI * ct / (dur * 1.6) + i * 1.7);
+      curve[ci] = peak * env;
+    }
+    g.gain.setValueCurveAtTime(curve, at, total);
+    var o = ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.value = midiHz(midi);
+    o.connect(g);
+    registerMusicVoice([o], g);
+    o.start(at); o.stop(at + total + 0.1);
+  }
+  /* Nota tipo piano/campana muy suave: seno puro con sus armónicos
+     2 y 3 a nivel bajo (timbres limpios, sin parciales metálicos),
+     ataque brevísimo en coseno alzado —sin chasquido— y caída
+     exponencial larga que se apaga del todo al final. */
+  function scheduleMusicBell(midi, peak, at, decaySec) {
+    var ctx = audio.ctx;
+    var g = ctx.createGain(); g.gain.value = 0;
+    g.connect(audio.master);
+    var curve = new Float32Array(96);
+    for (var ci = 0; ci < curve.length; ci++) {
+      var x = ci / (curve.length - 1);
+      var ct = x * decaySec;
+      var atk = ct < 0.03
+        ? 0.5 - 0.5 * Math.cos(Math.PI * ct / 0.03) : 1;
+      var env = atk * Math.exp(-3.2 * x);
+      if (x > 0.85) env *= 0.5 + 0.5 * Math.cos(Math.PI * (x - 0.85) / 0.15);
+      curve[ci] = peak * env;
+    }
+    g.gain.setValueCurveAtTime(curve, at, decaySec);
+    var oscs = [];
+    [[1, 1], [2, 0.15], [3, 0.05]].forEach(function (part) {
+      var o = ctx.createOscillator();
+      o.type = 'sine';
+      o.frequency.value = midiHz(midi) * part[0];
+      if (part[1] === 1) {
+        o.connect(g);
+      } else {
+        var hg = ctx.createGain(); hg.gain.value = part[1];
+        o.connect(hg); hg.connect(g);
+      }
+      oscs.push(o);
+      o.start(at); o.stop(at + decaySec + 0.05);
+    });
+    registerMusicVoice(oscs, g);
+  }
+  /* Un compás: el pad del acorde, su arpegio lento (cuatro notas
+     repartidas por el compás, con acentos suaves y orden variable)
+     y, si el compás la trae, la nota melódica al final. Devuelve la
+     duración del compás para agendar el siguiente. */
+  function scheduleMusicBar(at) {
+    var bar = MUSIC_BARS[musicBarIdx % MUSIC_BARS.length];
+    var pattern =
+      MUSIC_ARP_PATTERNS[musicBarIdx % MUSIC_ARP_PATTERNS.length];
+    musicBarIdx++;
+    bar.pad.forEach(function (midi, i) {
+      scheduleMusicPadNote(midi, MUSIC_PEAKS[i], at, bar.dur, i);
+    });
+    var arpPeaks = [0.026, 0.032, 0.028, 0.034];
+    pattern.forEach(function (noteIdx, k) {
+      var offset = bar.dur * [0.08, 0.33, 0.58, 0.82][k];
+      scheduleMusicBell(bar.arp[noteIdx], arpPeaks[k], at + offset, 2.8);
+    });
+    if (bar.mel) {
+      scheduleMusicBell(bar.mel, 0.022, at + bar.dur * 0.94, 3.8);
+    }
+    return bar.dur;
+  }
+  /* Apaga todas las voces vivas con un fundido corto y las
+     desconecta al terminar: silencio absoluto de música. */
+  function killMusicVoices(fadeSec) {
+    musicNextAt = 0;
+    if (!audio || !musicVoices.length) { musicVoices.length = 0; return; }
+    var t = audio.ctx.currentTime;
+    var fade = fadeSec == null ? 0.35 : fadeSec;
+    musicVoices.slice().forEach(function (voice) {
+      /* holdGain cancela también las envolventes agendadas a futuro:
+         una nota del arpegio que aún no sonó queda en silencio y su
+         oscilador se detiene antes de arrancar */
+      holdGain(voice.gain.gain, t);
+      voice.gain.gain.linearRampToValueAtTime(0, t + fade);
+      voice.oscs.forEach(function (o) {
+        try { o.stop(t + fade + 0.05); } catch (e) { /* ya detenido */ }
+      });
+    });
+  }
+  function musicTick() {
+    if (!audio || !soundOn || !musicOn || !musicAudible ||
+        document.hidden) return;
+    if (audio.ctx.state !== 'running') return;
+    var now = audio.ctx.currentTime;
+    if (musicNextAt < now + 0.05) musicNextAt = now + 0.1;
+    while (musicNextAt < now + 2.2) {
+      musicNextAt += scheduleMusicBar(musicNextAt);
+    }
+  }
+  function startMusicScheduler() {
+    if (!musicTimer) musicTimer = setInterval(musicTick, 700);
+    musicTick();
+  }
+  /* Decide si la música debe sonar: solo en reposo. Viajar es una
+     cinemática (travel/warp/zoom), el Big Bang reproduciéndose o el
+     vuelo manual con velocidad; orbitando un destino, parado en
+     vuelo libre o con el Big Bang en pausa, la música entra. Se
+     llama desde el bucle principal pero solo actúa en las
+     transiciones: ninguna ganancia se toca por frame. */
+  function updateMusicState() {
+    if (!audio) return;
+    var traveling = !!(state.travel || state.warp || state.zoom ||
+      (state.bigbang && state.bigbang.playing) ||
+      (!state.orbiting && !state.bigbang &&
+        (state.speedLevel !== 0 || Math.abs(state.speed) > 2.5)));
+    var want = soundOn && musicOn && !document.hidden && !traveling;
+    if (want === musicAudible) return;
+    musicAudible = want;
+    if (want) {
+      /* primer acorde tras el golpe de llegada, con ataque lento */
+      musicNextAt = audio.ctx.currentTime + 0.9;
+      musicTick();
+    } else {
+      killMusicVoices(0.35);
+    }
   }
   function startRumble(style) {
     stopRumble(0.12);
@@ -7064,27 +7392,35 @@
     var ctx = a.ctx, t = ctx.currentTime;
     var gain = ctx.createGain(); gain.gain.value = 0;
     gain.connect(a.master);
+    /* Dos pasa-bajos en cascada (24 dB/octava) sobre un ruido ya muy
+       oscuro: queda solo el rodar grave, sin soplo. Niveles internos
+       con reserva de verdad, sin limitador que los aplaste; el cuerpo
+       en el teléfono lo dan el armónico de octava y un tercero suave,
+       no el ruido. Sin LFO sobre el filtro: nada modula el rumble. */
     var filter = ctx.createBiquadFilter();
-    filter.type = 'lowpass'; filter.frequency.value = 130; filter.Q.value = 0.6;
-    var noiseGain = ctx.createGain(); noiseGain.gain.value = 1.15;
+    filter.type = 'lowpass'; filter.frequency.value = 130; filter.Q.value = 0.5;
+    var filter2 = ctx.createBiquadFilter();
+    filter2.type = 'lowpass'; filter2.frequency.value = 130; filter2.Q.value = 0.5;
+    var noiseGain = ctx.createGain(); noiseGain.gain.value = 0.38;
     var noise = ctx.createBufferSource();
     noise.buffer = a.noiseBuf; noise.loop = true;
-    noise.connect(filter); filter.connect(noiseGain); noiseGain.connect(gain);
+    noise.connect(filter); filter.connect(filter2);
+    filter2.connect(noiseGain); noiseGain.connect(gain);
     var osc = ctx.createOscillator(); osc.type = 'sine'; osc.frequency.value = 44;
-    var oscGain = ctx.createGain(); oscGain.gain.value = 0.65;
+    var oscGain = ctx.createGain(); oscGain.gain.value = 0.30;
     osc.connect(oscGain); oscGain.connect(gain);
     var harm = ctx.createOscillator(); harm.type = 'sine'; harm.frequency.value = 88;
     /* armónico reforzado: el fundamental (40-76 Hz) apenas sale por el
        altavoz del teléfono; este armónico es el que se oye de verdad */
-    var harmGain = ctx.createGain(); harmGain.gain.value = 0.48;
+    var harmGain = ctx.createGain(); harmGain.gain.value = 0.34;
     harm.connect(harmGain); harmGain.connect(gain);
-    /* respiración lenta del filtro: el rumble «rueda», no es un zumbido fijo */
-    var lfo = ctx.createOscillator(); lfo.frequency.value = 0.8;
-    var lfoGain = ctx.createGain(); lfoGain.gain.value = 26;
-    lfo.connect(lfoGain); lfoGain.connect(filter.frequency);
-    noise.start(t); osc.start(t); harm.start(t); lfo.start(t);
-    rumble = { style: style, gain: gain, filter: filter, osc: osc, harm: harm,
-               sources: [noise, osc, harm, lfo] };
+    var harm3 = ctx.createOscillator(); harm3.type = 'sine'; harm3.frequency.value = 132;
+    var harm3Gain = ctx.createGain(); harm3Gain.gain.value = 0.08;
+    harm3.connect(harm3Gain); harm3Gain.connect(gain);
+    noise.start(t); osc.start(t); harm.start(t); harm3.start(t);
+    rumble = { style: style, gain: gain, filter: filter, filter2: filter2,
+               osc: osc, harm: harm, harm3: harm3, lastSet: 0,
+               sources: [noise, osc, harm, harm3] };
   }
   /* Si el sonido se encendió a mitad de viaje (o la pestaña volvió),
      retoma la sesión; nunca crea el contexto fuera de un gesto. */
@@ -7096,10 +7432,23 @@
   function setRumbleLevel(level, oscFreq, filterFreq) {
     if (!rumble || !audio) return;
     var t = audio.ctx.currentTime;
-    rumble.gain.gain.setTargetAtTime(Math.max(0, level), t, 0.10);
-    rumble.osc.frequency.setTargetAtTime(oscFreq, t, 0.12);
-    rumble.harm.frequency.setTargetAtTime(oscFreq * 2, t, 0.12);
-    rumble.filter.frequency.setTargetAtTime(filterFreq, t, 0.12);
+    /* Como mucho una actualización cada 90 ms: las cinemáticas llaman
+       cada frame, y programar seis automatizaciones por frame metía
+       ruido de cremallera y cientos de eventos por segundo en la
+       línea de tiempo de audio. Con la constante de tiempo de abajo,
+       el nivel sigue la intensidad igual de suave. */
+    if (t - rumble.lastSet < 0.09) return;
+    rumble.lastSet = t;
+    /* Escala global del rumble con picos lejos de saturar incluso en
+       warp, y techo al filtro: por encima de ~400 Hz el ruido deja
+       de ser rodar grave y se oye como soplo áspero. */
+    var ff = Math.min(filterFreq, 400);
+    rumble.gain.gain.setTargetAtTime(Math.max(0, level) * 0.55, t, 0.12);
+    rumble.osc.frequency.setTargetAtTime(oscFreq, t, 0.14);
+    rumble.harm.frequency.setTargetAtTime(oscFreq * 2, t, 0.14);
+    rumble.harm3.frequency.setTargetAtTime(oscFreq * 3, t, 0.14);
+    rumble.filter.frequency.setTargetAtTime(ff, t, 0.14);
+    rumble.filter2.frequency.setTargetAtTime(ff, t, 0.14);
   }
   function stopRumble(fadeSec) {
     if (!rumble || !audio) { rumble = null; return; }
@@ -7107,7 +7456,7 @@
     rumble = null;
     var ctx = audio.ctx, t = ctx.currentTime;
     var fade = fadeSec == null ? 0.3 : fadeSec;
-    session.gain.gain.cancelScheduledValues(t);
+    holdGain(session.gain.gain, t);
     session.gain.gain.setTargetAtTime(0, t, Math.max(0.03, fade / 3));
     session.sources.forEach(function (src) {
       try { src.stop(t + fade + 0.15); } catch (e) { /* ya detenido */ }
@@ -7122,14 +7471,28 @@
     if (!audio || !soundOn || audio.ctx.state !== 'running') return;
     var ctx = audio.ctx, t = ctx.currentTime;
     var dur = deep ? 1.05 : 0.7;
-    var peak = (deep ? 1.25 : 1.05) * (volScale == null ? 1 : volScale);
+    /* Picos con reserva: seno+armónico+ruido quedan muy por debajo
+       de saturar, sin limitador que distorsione en la llegada. */
+    var peak = (deep ? 0.54 : 0.48) * (volScale == null ? 1 : volScale);
+    /* Envolvente muestreada sin esquinas: ataque en coseno alzado de
+       ~40 ms y caída exponencial. Las rampas lineales con esquina y,
+       sobre todo, el ruido entrando a plena ganancia en el primer
+       instante eran el chasquido/soplo sucio de la llegada. */
+    function envCurve(pk, attackFrac, decay) {
+      var curve = new Float32Array(96);
+      for (var ci = 0; ci < curve.length; ci++) {
+        var x = ci / (curve.length - 1);
+        var atk = x < attackFrac
+          ? 0.5 - 0.5 * Math.cos(Math.PI * x / attackFrac) : 1;
+        curve[ci] = pk * atk * Math.exp(-decay * x);
+      }
+      return curve;
+    }
     var o = ctx.createOscillator(), g = ctx.createGain();
     o.type = 'sine';
     o.frequency.setValueAtTime(deep ? 78 : 92, t);
     o.frequency.exponentialRampToValueAtTime(deep ? 29 : 37, t + dur);
-    g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(peak, t + 0.035);
-    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    g.gain.setValueCurveAtTime(envCurve(peak, 0.06, 4.5), t, dur);
     o.connect(g); g.connect(audio.master);
     o.start(t); o.stop(t + dur + 0.05);
     /* armónico una octava arriba: el golpe se oye también en el
@@ -7138,20 +7501,22 @@
     oh.type = 'sine';
     oh.frequency.setValueAtTime(deep ? 156 : 184, t);
     oh.frequency.exponentialRampToValueAtTime(deep ? 58 : 74, t + dur);
-    gh.gain.setValueAtTime(0, t);
-    gh.gain.linearRampToValueAtTime(peak * 0.40, t + 0.035);
-    gh.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    gh.gain.setValueCurveAtTime(envCurve(peak * 0.30, 0.06, 4.5), t, dur);
     oh.connect(gh); gh.connect(audio.master);
     oh.start(t); oh.stop(t + dur + 0.05);
+    /* soplo de aire muy oscuro y bajo, con ataque suave y dos
+       pasa-bajos en cascada: solo redondea el golpe, no sisea */
     var noise = ctx.createBufferSource();
     noise.buffer = audio.noiseBuf; noise.loop = true;
     var nf = ctx.createBiquadFilter();
-    nf.type = 'lowpass'; nf.frequency.value = deep ? 240 : 340;
+    nf.type = 'lowpass'; nf.frequency.value = deep ? 220 : 280; nf.Q.value = 0.5;
+    var nf2 = ctx.createBiquadFilter();
+    nf2.type = 'lowpass'; nf2.frequency.value = deep ? 220 : 280; nf2.Q.value = 0.5;
     var ng = ctx.createGain();
-    ng.gain.setValueAtTime(peak * 0.75, t);
-    ng.gain.exponentialRampToValueAtTime(0.001, t + dur * 0.7);
-    noise.connect(nf); nf.connect(ng); ng.connect(audio.master);
-    noise.start(t); noise.stop(t + dur);
+    ng.gain.setValueCurveAtTime(envCurve(peak * 0.12, 0.08, 5.0), t, dur);
+    noise.connect(nf); nf.connect(nf2); nf2.connect(ng);
+    ng.connect(audio.master);
+    noise.start(t); noise.stop(t + dur + 0.05);
   }
   /* Blip cortito y suave del púlsar, con su ritmo real de 1,337 s */
   function playBlip() {
@@ -7174,10 +7539,11 @@
     soundBtn.textContent = 'Sonido: ' + (soundOn ? 'sí' : 'no');
     soundBtn.setAttribute('aria-pressed', soundOn ? 'true' : 'false');
     var t = audio.ctx.currentTime;
-    audio.master.gain.cancelScheduledValues(t);
+    holdGain(audio.master.gain, t);
     if (soundOn) {
       audio.ctx.resume();
-      audio.master.gain.setTargetAtTime(0.9, t, 0.4);
+      audio.master.gain.setTargetAtTime(0.85, t, 0.4);
+      startMusicScheduler();
       /* si hay una cinemática en curso, el rumble vuelve con ella */
       if (state.warp) startRumble('warp');
       else if (state.zoom) startRumble('zoom');
@@ -7186,27 +7552,78 @@
       else if (!state.orbiting && state.speedLevel !== 0) startRumble('manual');
     } else {
       stopRumble(0.15); /* sin sonido no hay rumble */
+      killMusicVoices(0.15); /* ni música: voces apagadas y desconectadas */
+      musicAudible = false;
       audio.master.gain.setTargetAtTime(0, t, 0.25);
     }
+    /* la música obedece al sonido: apagado, se va; encendido en
+       reposo, vuelve; encendido a mitad de viaje, espera a la llegada */
+    updateMusicState();
   });
+  musicBtn.addEventListener('click', function () {
+    musicOn = !musicOn;
+    musicBtn.textContent = 'Música: ' + (musicOn ? 'sí' : 'no');
+    musicBtn.setAttribute('aria-pressed', musicOn ? 'true' : 'false');
+    /* este toque es un gesto: puede crear/reanudar el contexto y la
+       música entra enseguida si se está en reposo (y el sonido está
+       encendido; si no, ensureAudio no hace nada y queda en espera) */
+    if (musicOn) ensureAudio();
+    updateMusicState();
+  });
+  /* Primer gesto en cualquier parte: desbloquea el audio para que la
+     música pueda sonar ya en la vista inicial, sin esperar a viajar.
+     Si ese gesto inicia un viaje, la música no existe hasta la
+     llegada. Con el sonido apagado no hace nada. */
+  document.addEventListener('pointerdown', function () { ensureAudio(); },
+    { passive: true });
+  document.addEventListener('keydown', function () { ensureAudio(); });
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) stopRumble(0.1);
+    if (document.hidden) {
+      stopRumble(0.1);
+      updateMusicState(); /* la música no sigue sonando en segundo plano */
+    } else if (audio && soundOn) {
+      if (audio.ctx.state === 'suspended') audio.ctx.resume();
+      updateMusicState();
+    }
   });
   function whoosh() {
     /* ensureAudio (no solo «si ya existe»): en el primer viaje el
        contexto aún no está creado y el whoosh se perdía en silencio */
     var a = ensureAudio();
     if (!a) return;
-    var ctx = a.ctx, t = ctx.currentTime;
+    var ctx = a.ctx, t = ctx.currentTime, dur = 1.7;
+    /* Salida suave de aire oscuro, no un silbido: antes era un seno
+       puro barriendo de 180 a 720 Hz a buen nivel, que se oía como
+       una interferencia/alarma sobre el arranque del viaje. Ahora
+       es el ruido grave del búfer con el pasa-bajos abriéndose un
+       poco y un subgrave discreto, con envolvente en coseno sin
+       esquinas que chasqueen. */
+    function swell(pk) {
+      var curve = new Float32Array(96);
+      for (var ci = 0; ci < curve.length; ci++) {
+        var x = ci / (curve.length - 1);
+        curve[ci] = pk * Math.pow(Math.sin(Math.PI * x), 1.5);
+      }
+      return curve;
+    }
+    var noise = ctx.createBufferSource();
+    noise.buffer = a.noiseBuf; noise.loop = true;
+    var nf = ctx.createBiquadFilter();
+    nf.type = 'lowpass'; nf.Q.value = 0.5;
+    nf.frequency.setValueAtTime(220, t);
+    nf.frequency.exponentialRampToValueAtTime(520, t + 0.9);
+    nf.frequency.exponentialRampToValueAtTime(300, t + dur);
+    var ng = ctx.createGain();
+    ng.gain.setValueCurveAtTime(swell(0.07), t, dur);
+    noise.connect(nf); nf.connect(ng); ng.connect(a.master);
+    noise.start(t); noise.stop(t + dur + 0.05);
     var o = ctx.createOscillator(), g = ctx.createGain();
     o.type = 'sine';
-    o.frequency.setValueAtTime(180, t);
-    o.frequency.exponentialRampToValueAtTime(720, t + 1.4);
-    g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(0.26, t + 0.5);
-    g.gain.linearRampToValueAtTime(0, t + 1.8);
-    o.connect(g); g.connect(audio.master);
-    o.start(t); o.stop(t + 1.9);
+    o.frequency.setValueAtTime(95, t);
+    o.frequency.exponentialRampToValueAtTime(150, t + dur);
+    g.gain.setValueCurveAtTime(swell(0.04), t, dur);
+    o.connect(g); g.connect(a.master);
+    o.start(t); o.stop(t + dur + 0.05);
   }
 
   /* ================= Polvo espacial del vuelo manual =================
@@ -7389,6 +7806,28 @@
       }
 
       skyGroup.position.copy(camera.position);
+      /* Borde del universo: cerca de ese punto, el cielo global se
+         apaga hacia el frente (oscuridad total) y detrás solo
+         quedan estrellitas pequeñas y tenues, muy lejanas. Lejos
+         del borde el efecto vale 0 y el cielo vuelve a ser el de
+         siempre. */
+      var edgeTarget = THREE.MathUtils.clamp(
+        (1900 - camera.position.distanceTo(bordeBody.pos)) / 1100, 0, 1);
+      edgeSkyAmt += (edgeTarget - edgeSkyAmt) * Math.min(1, dt * 3.5);
+      if (Math.abs(edgeTarget - edgeSkyAmt) < 0.002) edgeSkyAmt = edgeTarget;
+      starMats.forEach(function (m) {
+        m.uniforms.uEdgeAmt.value = edgeSkyAmt;
+      });
+      /* las nebulosas del cielo también se apagan del todo en el
+         borde: son manchas grandes y blandas, y detrás solo deben
+         quedar estrellitas pequeñas y lejanas */
+      skyNebulaMats.forEach(function (n) {
+        n.mat.opacity = n.base * (1 - edgeSkyAmt);
+      });
+      /* y el fondo mismo pasa a negro puro en el borde */
+      scene.background.setRGB(
+        0.004 * (1 - edgeSkyAmt), 0.008 * (1 - edgeSkyAmt),
+        0.031 * (1 - edgeSkyAmt));
       updateSpaceDust(dt);
       /* rumble del vuelo manual: crece con la velocidad y se apaga al
          parar o al entrar en órbita/cinemática (que tienen el suyo) */
@@ -7403,6 +7842,9 @@
       } else if (rumble && rumble.style === 'manual') {
         stopRumble(0.45);
       }
+      /* música ambiental: entra en reposo (órbita, vuelo parado) y se
+         desvanece al viajar, sea cual sea la cinemática */
+      updateMusicState();
 
       /* Earendel y su entorno aparecen al acercarse; el sistema solar
          se apaga al alejarse (el Sol queda como una estrella más) */
