@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="color-scheme" content="dark" />
 <link rel="icon" href="data:," />
+<!-- Arranque progresivo: el motor 3D y la Tierra se descargan en
+     paralelo mientras se parsea la página; el resto de texturas
+     y las fotos de naves llegan después, en segundo plano. -->
+<link rel="preload" as="script" href="assets/three.js" />
+<link rel="preload" as="script" href="assets/tex2.js" />
 <title>Mini Universo</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -29,6 +34,68 @@
     background: rgba(220,235,255,.5); box-shadow: 0 0 6px rgba(160,200,255,.8);
     pointer-events: none;
   }
+  /* ---------- Pantalla de carga breve ----------
+     Pinta en el primer fotograma (HTML+CSS, sin esperar al motor 3D):
+     una órbita fina con su planeta y una barra de progreso. La
+     animación es de transform/opacidad, así sigue girando aunque el
+     hilo principal esté creando la escena por tramos. Al entrar se
+     desvanece y se retira del DOM: nunca tapa el táctil. */
+  #bootScreen {
+    position: fixed; inset: 0; z-index: 60;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 14px; padding: 24px 24px calc(24px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    text-align: center;
+    background:
+      radial-gradient(1px 1px at 18% 24%, rgba(220,235,255,.8), transparent 100%),
+      radial-gradient(1px 1px at 78% 16%, rgba(220,235,255,.6), transparent 100%),
+      radial-gradient(1.5px 1.5px at 64% 78%, rgba(255,227,184,.7), transparent 100%),
+      radial-gradient(1px 1px at 30% 84%, rgba(220,235,255,.55), transparent 100%),
+      radial-gradient(1px 1px at 88% 58%, rgba(220,235,255,.5), transparent 100%),
+      radial-gradient(ellipse at 50% 42%, #0a1730 0%, #040a1c 52%, #010208 100%);
+    transition: opacity .55s ease, visibility 0s linear .55s;
+  }
+  #bootScreen.done { opacity: 0; visibility: hidden; pointer-events: none; }
+  .bootOrbit {
+    position: relative; width: 76px; height: 76px; flex: none;
+    border: 1px solid rgba(150,190,230,.35); border-radius: 50%;
+    animation: bootSpin 2.8s linear infinite; will-change: transform;
+  }
+  .bootOrbit::before {
+    content: ""; position: absolute; inset: 15px; border-radius: 50%;
+    border: 1px dashed rgba(150,190,230,.22);
+  }
+  .bootOrbit::after {
+    content: ""; position: absolute; left: 50%; top: 50%;
+    width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%;
+    background: #ffd98c; box-shadow: 0 0 14px rgba(255,200,110,.9);
+  }
+  .bootPlanet {
+    position: absolute; left: 50%; top: -5px;
+    width: 10px; height: 10px; margin-left: -5px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 32%, #bfe0ff, #2a62c8 62%, #123a8a);
+    box-shadow: 0 0 10px rgba(110,168,232,.85);
+  }
+  @keyframes bootSpin { to { transform: rotate(360deg); } }
+  #bootTitle { margin: 4px 0 0; font-size: 17px; font-weight: 680; letter-spacing: .02em; color: #eef5fd; }
+  #bootStatus { margin: 0; min-height: 1.35em; font-size: 13px; color: #9db8d6; }
+  #bootScreen.bootError #bootStatus { color: #ffb4a2; max-width: 320px; line-height: 1.5; }
+  #bootScreen.bootError .bootOrbit { animation: none; opacity: .45; }
+  #bootBar {
+    width: min(240px, 62vw); height: 3px; border-radius: 999px; overflow: hidden;
+    background: rgba(150,190,230,.18);
+  }
+  #bootBarFill {
+    display: block; height: 100%; border-radius: 999px;
+    background: linear-gradient(90deg, #6ea8e8, #ffd98c);
+    transform: scaleX(.08); transform-origin: left center;
+    transition: transform .45s ease; will-change: transform;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #bootScreen { transition: none; }
+    .bootOrbit { animation: none; }
+    #bootBarFill { transition: none; }
+  }
+
   /* Guía sutil del vuelo manual: rombo sobre el destino si se ve;
      flecha en el borde si queda fuera de pantalla. El rombo titila
      suave y emite dos ondas con su misma forma que se expanden y se
@@ -833,7 +900,9 @@
     width: 100%; height: auto; flex: none;
     aspect-ratio: 16 / 9; object-fit: cover; display: block;
     background: #04070f; pointer-events: none;
+    opacity: 0; transition: opacity .45s ease;
   }
+  .shipRow .shipPhoto.loaded { opacity: 1; }
   .shipRow.cantAfford .shipPhoto { filter: saturate(.72) brightness(.8); }
   .shipRow .shipBody {
     display: flex; flex-direction: column; width: 100%; flex: none;
@@ -1240,6 +1309,13 @@
 </style>
 </head>
 <body>
+<div id="bootScreen" role="status" aria-live="polite" aria-label="Cargando Mini Universo">
+  <div class="bootOrbit" aria-hidden="true"><span class="bootPlanet"></span></div>
+  <p id="bootTitle">Cargando el universo</p>
+  <p id="bootStatus">Preparando el motor 3D…</p>
+  <noscript><p style="margin:0;font-size:13px;color:#ffb4a2">Activa JavaScript para entrar en Mini Universo.</p></noscript>
+  <div id="bootBar" aria-hidden="true"><span id="bootBarFill"></span></div>
+</div>
 <div id="scene"></div>
 <div id="vignette"></div>
 <div id="reticle"></div>
@@ -1530,15 +1606,65 @@
 
 <div id="err" role="alert"></div>
 
-<script src="assets/three.js"></script><script src="assets/tex1.js"></script><script src="assets/tex2.js"></script><script src="assets/tex3.js"></script><script src="assets/tex4.js"></script><script src="assets/tex5.js"></script><script src="assets/tex6.js"></script><script src="assets/tex7.js"></script>
 <script>
 (function () {
   'use strict';
+
+  /* ================= Arranque progresivo =================
+     Antes, el motor 3D y la creación de TODA la escena (45 destinos,
+     partículas, paneles) se ejecutaban de un tirón antes del primer
+     fotograma: en un PC modesto el navegador se quedaba congelado
+     unos segundos sin mostrar nada.
+     Ahora: la pantalla de carga pinta al instante, el motor 3D se
+     descarga en paralelo (precargado en el <head>) y la escena se
+     crea por tramos — el código de siempre, como generador con
+     respiros (yield) entre secciones — cediendo el hilo al navegador
+     entre tramo y tramo para que la órbita de carga siga girando y
+     la barra avance. Las texturas pesadas llegan después, en segundo
+     plano y de una en una (ver la cola de texturas). Nada de esto
+     toca el táctil, el sonido, el zoom ni las reglas del juego: solo
+     cambia CUÁNDO se ejecuta cada tramo, no qué hace. */
+  var bootScreen = document.getElementById('bootScreen');
+  var bootStatus = document.getElementById('bootStatus');
+  var bootBarFill = document.getElementById('bootBarFill');
+  var bootEarthReady = false; /* textura principal de la Tierra aplicada */
+  var bootEntered = false;    /* la escena ya renderiza: fondo libre */
+  var bootDone = false, bootFailed = false, bootProgress = 0.08;
+  function bootSetProgress(frac, label) {
+    if (bootDone || bootFailed) return;
+    if (frac > bootProgress) bootProgress = frac;
+    if (bootBarFill) bootBarFill.style.transform = 'scaleX(' + bootProgress + ')';
+    if (label && bootStatus && bootStatus.textContent !== label) bootStatus.textContent = label;
+  }
+  function bootFail(msg) {
+    if (bootFailed) return;
+    bootFailed = true;
+    if (bootStatus) bootStatus.textContent = msg;
+    if (bootBarFill) bootBarFill.style.transform = 'scaleX(1)';
+    if (bootScreen) bootScreen.classList.add('bootError');
+    var errBox = document.getElementById('err');
+    if (errBox) { errBox.style.display = 'block'; errBox.textContent = 'Algo falló: ' + msg; }
+  }
+  function bootFinish() {
+    if (bootDone || bootFailed) return;
+    bootSetProgress(1, 'Listo');
+    bootDone = true; bootEntered = true;
+    if (bootScreen) {
+      bootScreen.classList.add('done');
+      bootScreen.setAttribute('aria-hidden', 'true');
+      setTimeout(function () {
+        if (bootScreen.parentNode) bootScreen.parentNode.removeChild(bootScreen);
+      }, 700);
+    }
+  }
+
+  var bootGen = (function* () {
+  'use strict';
   var errBox = document.getElementById('err');
-  function showErr(msg) { errBox.style.display = 'block'; errBox.textContent = 'Algo falló: ' + msg; }
+  function showErr(msg) { errBox.style.display = 'block'; errBox.textContent = 'Algo falló: ' + msg; if (!bootDone) bootFail(msg); }
   window.addEventListener('error', function (e) { showErr(e.message || 'error desconocido'); });
   window.addEventListener('unhandledrejection', function (e) { showErr(String(e.reason)); });
-  if (typeof THREE === 'undefined') { showErr('no se pudo cargar el motor 3D.'); return; }
+  if (typeof THREE === 'undefined') { bootFail('No se pudo cargar el motor 3D. Recarga la página.'); return; }
 
   var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -1675,6 +1801,7 @@
       : [130, 50, 210];  /* golpe de llegada */
   }
 
+  yield [0.22, 'Creando el sistema solar…'];
   /* ================= Renderer / escena ================= */
   var container = document.getElementById('scene');
   var renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -1682,7 +1809,12 @@
      la imagen blanda; si el GPU no puede, el regulador de calidad baja
      la resolución y la recupera cuando vuelve a ir fluido */
   var pixelRatioCap = Math.min(window.devicePixelRatio || 1, 2.5);
-  renderer.setPixelRatio(pixelRatioCap);
+  /* Arranque ligero: los primeros fotogramas (compilación de shaders
+     incluida) se renderizan a resolución moderada y en cuanto la
+     escena entra se sube a la completa si el equipo va fluido (ver
+     bootFrameTick); la calidad final es la de siempre. */
+  var bootPixelRatio = Math.min(pixelRatioCap, 1.5);
+  renderer.setPixelRatio(bootPixelRatio);
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
@@ -2279,29 +2411,128 @@
      su textura. Si una falla, se queda el procedural y no pasa nada. */
   var dummyTex = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
   dummyTex.needsUpdate = true;
-  var texQueue = [], texFades = [], texLoading = false;
+  /* Cola progresiva de texturas, pensada para no trabar el navegador:
+     - Solo el juego de la Tierra (prioridad 1) se descarga durante el
+       arranque; el resto espera a que la escena ya esté renderizando
+       (bootEntered) y llega en segundo plano, con prioridad de red
+       baja para los destinos lejanos.
+     - Como máximo dos descargas a la vez, y cada imagen se decodifica
+       fuera del hilo principal (decoding async + decode()) antes de
+       tocar la GPU.
+     - La subida a la GPU (initTexture + mipmaps, el paso que antes
+       pegaba tirones) se hace de una en una, en tareas separadas del
+       fotograma y nunca en mitad de una cinemática de viaje.
+     - Una misma URL pedida dos veces (los anillos de Saturno) comparte
+       textura en vez de descargarse y subirse dos veces.
+     El resultado final es idéntico: mismas texturas, misma
+     anisotropía, mismo fundido procedural -> real. */
+  var texQueue = [], texReady = [], texFades = [], texCache = {};
+  var texActive = 0, texApplyTimer = 0, texPostponedSince = 0;
   /* anisotropía alta: mantiene nítida la textura hacia el limbo,
      donde la superficie se ve muy de soslayo */
   var maxAniso = Math.min(16, renderer.capabilities.getMaxAnisotropy());
   function queueTexture(url, mapUniform, mixUniform, target, prio) {
-    texQueue.push({ url: url, map: mapUniform, mix: mixUniform,
-      target: target == null ? 1 : target, prio: prio || 5 });
+    var job = { url: url, map: mapUniform, mix: mixUniform,
+      target: target == null ? 1 : target, prio: prio || 5 };
+    var entry = texCache[url];
+    if (entry && entry.tex) { applyTextureJob(job, entry.tex); return; }
+    if (entry) { entry.waiters.push(job); return; }
+    texQueue.push(job);
     texQueue.sort(function (a, b) { return a.prio - b.prio; });
-    if (!texLoading) { texLoading = true; setTimeout(loadNextTexture, 90); }
+    pumpTextures();
   }
-  function loadNextTexture() {
-    var job = texQueue.shift();
-    if (!job) { texLoading = false; return; }
-    new THREE.TextureLoader().load(job.url, function (tex) {
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.wrapS = THREE.RepeatWrapping;
-      tex.magFilter = THREE.LinearFilter;
-      tex.minFilter = THREE.LinearMipmapLinearFilter;
-      tex.anisotropy = maxAniso;
-      job.map.value = tex;
-      texFades.push({ uniform: job.mix, target: job.target, k: 0 });
-      setTimeout(loadNextTexture, 60);
-    }, undefined, function () { setTimeout(loadNextTexture, 60); });
+  function pumpTextures() {
+    while (texActive < 2 && texQueue.length) {
+      if (texQueue[0].prio > 1 && !bootEntered) break;
+      startTexture(texQueue.shift());
+    }
+    scheduleTextureApply();
+  }
+  function startTexture(job) {
+    var entry = texCache[job.url];
+    if (entry) {
+      if (entry.tex) applyTextureJob(job, entry.tex);
+      else entry.waiters.push(job);
+      return;
+    }
+    entry = { img: new Image(), tex: null, waiters: [job] };
+    texCache[job.url] = entry;
+    texActive++;
+    var img = entry.img, settled = false;
+    img.decoding = 'async';
+    try {
+      img.fetchPriority = job.prio <= 1 ? 'high' : (job.prio <= 4 ? 'auto' : 'low');
+    } catch (e) { /* navegadores sin fetchPriority: sin problema */ }
+    function ready() {
+      if (settled) return; settled = true;
+      texActive--; texReady.push(entry); pumpTextures();
+    }
+    function failed() {
+      if (settled) return; settled = true;
+      texActive--; delete texCache[job.url];
+      /* si la Tierra falla, el arranque no se queda esperando: se
+         entra con la Tierra procedural y el resto sigue llegando */
+      entry.waiters.forEach(function (w) {
+        if (w.url === __TEX[3]) bootEarthReady = true;
+      });
+      pumpTextures();
+    }
+    img.onload = function () {
+      if (img.decode) img.decode().then(ready, ready); else ready();
+    };
+    img.onerror = failed;
+    img.src = job.url;
+  }
+  function scheduleTextureApply() {
+    if (texApplyTimer || !texReady.length) return;
+    var prio = texReady[0].waiters.length ? texReady[0].waiters[0].prio : 5;
+    texApplyTimer = setTimeout(function () {
+      texApplyTimer = 0; applyNextTexture();
+    }, prio <= 1 ? 0 : 70);
+  }
+  function applyTextureJob(job, tex) {
+    job.map.value = tex;
+    texFades.push({ uniform: job.mix, target: job.target, k: 0 });
+    if (job.url === __TEX[3]) {
+      bootEarthReady = true;
+      bootSetProgress(0.99, 'Casi listo…');
+    }
+  }
+  function applyNextTexture() {
+    var entry = texReady[0];
+    if (!entry) return;
+    var prio = entry.waiters.length ? entry.waiters[0].prio : 5;
+    /* No subir texturas en mitad de un viaje (warp/zoom/traslado):
+       se espera a que termine, con un tope para no quedarse sin
+       texturas si los viajes se encadenan. */
+    if (prio > 1 && typeof state !== 'undefined' && state &&
+        (state.warp || state.travel || state.zoom)) {
+      if (!texPostponedSince) texPostponedSince = Date.now();
+      if (Date.now() - texPostponedSince < 4000) {
+        texApplyTimer = setTimeout(function () {
+          texApplyTimer = 0; applyNextTexture();
+        }, 300);
+        return;
+      }
+    }
+    texPostponedSince = 0;
+    texReady.shift();
+    var tex = new THREE.Texture(entry.img);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.magFilter = THREE.LinearFilter;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.anisotropy = maxAniso;
+    tex.needsUpdate = true;
+    entry.tex = tex;
+    /* subirla ahora, en esta tarea suelta, y no dentro del próximo
+       fotograma: el tirón de los mipmaps no se nota en la animación */
+    if (renderer.initTexture) {
+      try { renderer.initTexture(tex); } catch (e) { /* se sube al renderizar */ }
+    }
+    entry.waiters.forEach(function (job) { applyTextureJob(job, tex); });
+    entry.waiters = [];
+    pumpTextures();
   }
   function updateTextureFades(dt) {
     for (var i = texFades.length - 1; i >= 0; i--) {
@@ -2430,6 +2661,7 @@
     return mat;
   }
 
+  yield [0.26, 'Creando el sistema solar…'];
   /* ================= Cielo: estrellas y nebulosas ================= */
   var skyGroup = new THREE.Group();
   scene.add(skyGroup);
@@ -2568,6 +2800,7 @@
   var sunGlow1 = addGlow(SUN_R * 7.5, 0xffa63d, 0.85);
   var sunGlow2 = addGlow(SUN_R * 14, 0xff7a26, 0.20);
 
+  yield [0.3, 'Creando el sistema solar…'];
   /* ================= Planetas ================= */
   var PLANETS = [
     { name: 'Mercurio', type: 'Planeta rocoso · 1.º desde el Sol', mode: 1, radius: 8, orbit: 1020, angle: 2.85, incl: 0.03,
@@ -2716,6 +2949,7 @@
   });
   sunMesh.userData.body = bodies[0];
 
+  yield [0.34, 'Creando el sistema solar…'];
   /* ================= Earendel, en el espacio profundo =================
      A miles de unidades del sistema solar: desde casa es solo un punto
      azul brillante; el arco y las galaxias aparecen al acercarse. */
@@ -2846,6 +3080,7 @@
   earendelMesh.userData.body = earendelBody;
   bodies.push(earendelBody);
 
+  yield [0.38, 'Cargando destinos lejanos…'];
   /* ================= Nebulosa de la Hélice (NGC 7293) =================
      El «Ojo de Dios»: disco de gas con shader (centro oscuro azulado,
      interior turquesa, borde rojizo, filamentos radiales) + partículas
@@ -3037,6 +3272,7 @@
   bodies.push(helixBody);
 
 
+  yield [0.42, 'Cargando destinos lejanos…'];
   /* ================= Agujeros negros reales =================
      Sombra 100% negra + anillo de fotones (cáscara fresnel) + disco de
      acreción 3D girando con efecto Doppler (un lado más brillante) +
@@ -3397,6 +3633,7 @@
     return body;
   }
 
+  yield [0.44, 'Cargando destinos lejanos…'];
   var sgrBody = makeBlackHole({
     name: 'Sagitario A*', type: 'Agujero negro · centro de la Vía Láctea',
     pos: new THREE.Vector3(-0.18, -0.38, -1).normalize().multiplyScalar(16800),
@@ -3429,6 +3666,7 @@
     desc: 'El primer agujero negro fotografiado (2019). Su anillo naranja brilla más de un lado y lanza un chorro de materia por los polos.',
     data: '55 millones de años luz · 6.500 millones de masas solares · foto de 2019'
   });
+  yield [0.46, 'Cargando destinos lejanos…'];
   var gaiaBody = makeBlackHole({
     name: 'Gaia BH1', type: 'Agujero negro · el más cercano',
     pos: new THREE.Vector3(0.38, 0.62, 0.72).normalize().multiplyScalar(14400),
@@ -3462,6 +3700,7 @@
     data: '10.800 millones de años luz · decenas de miles de millones de masas solares'
   });
 
+  yield [0.48, 'Cargando destinos lejanos…'];
   /* ================= Cinturón de Orión =================
      Alnitak, Alnilam (centro, la más brillante) y Mintaka en fila
      diagonal, como se ven desde la Tierra. Debajo cuelga el
@@ -3653,6 +3892,7 @@
   orionStars.forEach(function (s) { s.mesh.userData.body = orionBody; });
   bodies.push(orionBody);
 
+  yield [0.52, 'Cargando destinos lejanos…'];
   /* ================= Púlsar B1919+21 =================
      El primero descubierto (1967). Estrella de neutrones pequeña y
      densísima que gira con su período real, un pulso cada 1,337 s.
@@ -3862,6 +4102,7 @@
   var pulseIndicator = document.getElementById('pulseIndicator');
   var pulsarPhase = 0, pulsarPrevDot = -1, pulsarFlashAmt = 0;
 
+  yield [0.55, 'Cargando destinos lejanos…'];
   /* ================= Galaxia del Sombrero (M104) =================
      Espiral vista casi de canto, como en la foto del Hubble: bulbo
      central enorme y brillantísimo blanco-amarillento, disco fino
@@ -4085,6 +4326,7 @@
   bodies.push(sombreroBody);
 
 
+  yield [0.58, 'Cargando galaxias y nebulosas…'];
   /* ================= Nuevos destinos y mejoras =================
      Andrómeda, Pilares, Próxima b, Cangrejo, Betelgeuse, Vía Láctea,
      borde del universo observable + Luna, Plutón, Halley, cinturón de
@@ -4288,6 +4530,7 @@
   }
 
   /* 1 · Andrómeda */
+  yield [0.6, 'Cargando galaxias y nebulosas…'];
   var andromedaBody = (function () {
     var d = deepGroupAt(new THREE.Vector3(-0.95, 0.55, -0.25), 17400, true);
     var g = buildGalaxy({ group: d.group, size: 880, squash: 0.58, seed: 2.5,
@@ -4433,6 +4676,7 @@
   })();
 
   /* 6 · La Vía Láctea desde fuera, con marcador «Estás aquí» */
+  yield [0.64, 'Cargando galaxias y nebulosas…'];
   var viaLacteaBody = (function () {
     var d = deepGroupAt(new THREE.Vector3(0.15, -0.25, 0.96), 16800, true);
     var g = buildGalaxy({ group: d.group, size: 860, squash: 0.84, seed: 5.1, bar: 1,
@@ -4527,6 +4771,7 @@
   })();
 
   /* 2 · Pilares de la Creación */
+  yield [0.66, 'Cargando galaxias y nebulosas…'];
   var pilaresBody = (function () {
     var d = deepGroupAt(new THREE.Vector3(0.25, -0.75, -0.62), 15600, true);
     var fades = [];
@@ -4643,6 +4888,7 @@
   })();
 
   /* 3 · Próxima Centauri b */
+  yield [0.69, 'Cargando exoplanetas…'];
   var proximaBody = (function () {
     var d = deepGroupAt(new THREE.Vector3(-1, -0.1, 0.15), 15600, false);
     var fades = [];
@@ -4814,6 +5060,7 @@
   }
 
   /* TRAPPIST-1: siete planetas del tamaño de la Tierra en una fila */
+  yield [0.71, 'Cargando exoplanetas…'];
   var trappistBody = (function () {
     var d = deepGroupAt(new THREE.Vector3(-0.6, -0.74, -0.3), 16800, false);
     var fades = [];
@@ -4926,6 +5173,7 @@
   })();
 
   /* K2-18 b: un posible mundo océano */
+  yield [0.73, 'Cargando exoplanetas…'];
   var k218Body = makeExoplanet({
     name: 'K2-18 b', chipLabel: 'K2-18 b', type: 'Exoplaneta · posible mundo océano',
     dir: new THREE.Vector3(0.94, 0.27, 0.19), dist: 15900, radius: 27,
@@ -5049,6 +5297,7 @@
   });
 
   /* 4 · Nebulosa del Cangrejo */
+  yield [0.75, 'Cargando destinos lejanos…'];
   var cangrejoBody = (function () {
     var d = deepGroupAt(new THREE.Vector3(0.55, 0.85, -0.15), 16200, true);
     var fades = [];
@@ -5190,6 +5439,7 @@
   })();
 
   /* 5 · Betelgeuse */
+  yield [0.77, 'Cargando destinos lejanos…'];
   var betelgeuseBody = (function () {
     var d = deepGroupAt(new THREE.Vector3(-0.25, -0.85, 0.45), 15000, false);
     var fades = [];
@@ -5282,6 +5532,7 @@
      el cielo global también se apaga hacia adelante cerca de aquí
      y el de detrás se encoge y se atenúa (ver EDGE_BEHIND_DIR y el
      bucle principal). */
+  yield [0.79, 'Cargando destinos lejanos…'];
   var bordeBody = (function () {
     var d = deepGroupAt(new THREE.Vector3(-0.55, 0.75, 0.35), 19200, false);
     var fades = [];
@@ -5526,6 +5777,7 @@
   })();
 
   /* ---------- La Luna ---------- */
+  yield [0.81, 'Preparando lunas y cometas…'];
   var lunaBody = (function () {
     var earth = bodies[3];
     var group = new THREE.Group();
@@ -5642,6 +5894,7 @@
   })();
 
   /* ---------- Cometa Halley ---------- */
+  yield [0.83, 'Preparando lunas y cometas…'];
   var halleyBody = (function () {
     var group = new THREE.Group();
     scene.add(group);
@@ -5854,6 +6107,7 @@
     return body;
   }
 
+  yield [0.85, 'Preparando lunas y cometas…'];
   var titanBody = makeMoon({
     name: 'Titán', parent: 'Saturno', type: 'Luna de Saturno · lagos de metano',
     radius: 9.5, dist: 305, incl: 0.02, angle: 2.4, speed: 0.011, spin: 0.008,
@@ -5970,6 +6224,7 @@
     geo.computeVertexNormals();
     return geo;
   }
+  yield [0.86, 'Preparando lunas y cometas…'];
   var comet67Body = (function () {
     var group = new THREE.Group();
     scene.add(group);
@@ -6128,6 +6383,7 @@
     return body;
   })();
 
+  yield [0.87, 'Preparando naves y controles…'];
   /* ================= Naves: ISS, James Webb y Voyager 1 =================
      Modelos hechos con primitivas y un shader de luz solar simple (el Sol
      está en el origen). La escala es exagerada a propósito: a escala real
@@ -6403,6 +6659,7 @@
   })();
 
   /* ---------- Telescopio James Webb, en el punto L2 ---------- */
+  yield [0.88, 'Preparando naves y controles…'];
   var webbBody = (function () {
     var earth = bodies[3];
     var group = new THREE.Group();
@@ -6518,6 +6775,7 @@
   })();
 
   /* ---------- Voyager 1, saliendo del sistema solar ---------- */
+  yield [0.89, 'Preparando naves y controles…'];
   var voyagerBody = (function () {
     var dir = new THREE.Vector3(0.72, 0.38, 0.58).normalize();
     var voyDist = 10500;
@@ -6756,6 +7014,7 @@
   }
   updateBodyPositions(0);
 
+  yield [0.9, 'Preparando controles…'];
   /* ================= Estado de vuelo ================= */
   var state = {
     target: bodies[3],        /* Tierra */
@@ -6968,6 +7227,7 @@
     manualGuideEl.classList.add('show');
   }
 
+  yield [0.91, 'Preparando controles…'];
   /* ================= HUD ================= */
   var destType = document.getElementById('destType');
   var destName = document.getElementById('destName');
@@ -7164,6 +7424,7 @@
       Math.log10(1 + Math.abs(state.speed)) / Math.log10(200), 0, 1);
   }
 
+  yield [0.93, 'Preparando controles…'];
   /* ================= Viaje entre destinos ================= */
   function travelTo(body) {
     if (state.warp || state.zoom || state.bigbang) return;
@@ -8393,6 +8654,7 @@
     renderBigBang();
   });
 
+  yield [0.95, 'Preparando controles…'];
   /* ================= Controles =================
      Arrastrar con un dedo (o el ratón) mueve la vista; pellizcar con
      dos acerca/aleja; un toque corto sobre la escena selecciona el
@@ -8886,6 +9148,7 @@
     }
   });
 
+  yield [0.96, 'Preparando tu nave…'];
   /* ================= Juego: tu nave =================
      Capa de juego segura, sin cripto: una nave con niveles de motor,
      tripulación desplegable en 22 destinos minables del simulador
@@ -9462,8 +9725,9 @@
     row.type = 'button';
     row.className = 'shipRow';
     row.innerHTML =
-      '<img class="shipPhoto" src="' + sh.img + '" alt="' + sh.alt +
-      '" width="800" height="450" loading="lazy" decoding="async" draggable="false">' +
+      '<img class="shipPhoto" data-src="' + sh.img + '" alt="' + sh.alt +
+      '" width="800" height="450" loading="lazy" decoding="async" fetchpriority="low" draggable="false" ' +
+      'src="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27800%27 height=%27450%27%3E%3C/svg%3E">' +
       '<span class="shipBody"><span class="shipName">' + sh.name + '</span>' +
       '<span class="shipMeta">⚡ ' + fmtFactor(sh.speed) +
       ' · 👥 máx ' + (GAME_CREW_MAX + sh.crewBonus) + '</span>' +
@@ -9491,6 +9755,25 @@
       showToast('🛸 ' + sh.name + ' en uso', 3200);
     });
   });
+
+  /* Fotos del garaje diferidas: no se descargan ni decodifican al
+     abrir la página. Llegan escalonadas en segundo plano tras entrar
+     (ver bootFrameTick) o todas a la vez si abres Naves antes. */
+  var shipPhotosLoaded = false;
+  function loadShipPhotos(immediate) {
+    if (shipPhotosLoaded) return;
+    shipPhotosLoaded = true;
+    var imgs = gameGarageEl.querySelectorAll('img.shipPhoto[data-src]');
+    imgs.forEach(function (img, i) {
+      function apply() {
+        img.addEventListener('load', function () { img.classList.add('loaded'); }, { once: true });
+        img.addEventListener('error', function () { img.classList.add('loaded'); }, { once: true });
+        img.src = img.getAttribute('data-src');
+        img.removeAttribute('data-src');
+      }
+      if (immediate) apply(); else setTimeout(apply, i * 220);
+    });
+  }
 
   function gameRender() {
     /* motor × nave: la velocidad total que acorta viajes y acelera
@@ -9640,7 +9923,7 @@
     miningBtn.setAttribute('aria-expanded', open && !ships ? 'true' : 'false');
     gamePanel.classList.toggle('show', open);
     gamePanel.setAttribute('aria-hidden', open ? 'false' : 'true');
-    if (open) { gameCatchUp(); gameRender(); }
+    if (open) { gameCatchUp(); gameRender(); if (ships) loadShipPhotos(true); }
   }
   function gameTabClick(view) {
     if (gamePanel.classList.contains('show') && gameView === view) {
@@ -9698,6 +9981,7 @@
     }, 900);
   }
 
+  yield [0.97, 'Casi listo…'];
   /* ================= Sonido: música y rumble =================
      Todo generado con Web Audio, sin archivos. El interruptor «Sonido»
      manda sobre todo: si está apagado no hay música ni rumble. El
@@ -10316,6 +10600,7 @@
     dustPoints.geometry.attributes.position.needsUpdate = true;
   }
 
+  yield [0.98, 'Casi listo…'];
   /* ================= Bucle principal ================= */
   var lastNow = performance.now();
   var elapsed = 0, hudTimer = 0;
@@ -10325,6 +10610,11 @@
     if (v <= pixelRatioCap + 0.001 && qualityLevels.indexOf(v) < 0) qualityLevels.push(v);
   });
   if (!qualityLevels.length) qualityLevels = [pixelRatioCap];
+  /* el regulador parte del nivel de arranque ligero; bootFrameTick
+     lo devuelve a la resolución completa en cuanto se entra */
+  for (var qi = 0; qi < qualityLevels.length; qi++) {
+    if (qualityLevels[qi] <= bootPixelRatio + 0.001) { qualityStep = qi; break; }
+  }
 
   function applyQuality() {
     var pr = qualityLevels[qualityStep];
@@ -10335,6 +10625,37 @@
     if (dustMat) dustMat.uniforms.uPixelRatio.value = pr;
   }
 
+  /* Cierre del arranque: en cuanto la escena renderiza unos
+     fotogramas y la textura de la Tierra está aplicada (o pasa un
+     tope breve, para no retener a nadie con red lenta: se entra con
+     la Tierra procedural y la real se funde al llegar), la pantalla
+     de carga se desvanece. A los ~40 fotogramas se recupera la
+     resolución completa si el equipo va fluido; si no, manda el
+     regulador de calidad de siempre. */
+  var bootFrames = 0, bootFrameTime = 0, bootAnimateAt = 0;
+  function bootFrameTick(dt) {
+    if (!bootEntered) { bootEntered = true; pumpTextures(); }
+    if (!bootAnimateAt) bootAnimateAt = performance.now();
+    bootFrames++; bootFrameTime += dt;
+    if (bootFrames === 40) {
+      if (bootFrameTime / bootFrames < 0.02 && qualityStep > 0) {
+        qualityStep = 0; applyQuality();
+      }
+      qualityChangedAt = performance.now();
+    }
+    if (!bootDone && bootFrames >= 3 &&
+        (bootEarthReady || performance.now() - bootAnimateAt > 2800)) {
+      bootFinish();
+      /* el aviso inicial cuenta desde que la escena se ve */
+      if (!toast.classList.contains('hide')) {
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { toast.classList.add('hide'); }, 7000);
+      }
+      /* fotos de naves: en segundo plano y escalonadas */
+      setTimeout(function () { loadShipPhotos(false); }, 3500);
+    }
+  }
+
   function animate() {
     requestAnimationFrame(animate);
     try {
@@ -10342,6 +10663,7 @@
       var dt = Math.min((nowMs - lastNow) / 1000, 0.1);
       lastNow = nowMs;
       elapsed += dt;
+      if (!bootDone || bootFrames < 45) bootFrameTick(dt);
       timeUniforms.forEach(function (u) { u.value = elapsed; });
       if (texFades.length) updateTextureFades(dt);
 
@@ -10789,6 +11111,93 @@
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
+  })();
+
+  /* Conductor del arranque: ejecuta tramos de la escena en rodajas
+     de ~12 ms y cede el hilo entre rodaja y rodaja, para que la
+     pantalla de carga pinte y gire sin congelarse. En un equipo
+     rápido los tramos se encadenan en pocos fotogramas y la entrada
+     sigue siendo inmediata. */
+  var bootScheduled = false;
+  function bootSchedule() {
+    if (bootScheduled) return;
+    bootScheduled = true;
+    function run() {
+      if (!bootScheduled) return;
+      bootScheduled = false;
+      bootStep();
+    }
+    /* fotograma si la pestaña está visible (la carga pinta entre
+       rodajas); temporizador de respaldo si el navegador pausa los
+       fotogramas, para que el arranque nunca se quede esperando */
+    requestAnimationFrame(run);
+    setTimeout(run, 60);
+  }
+  function bootStep() {
+    var sliceStart = performance.now();
+    try {
+      while (performance.now() - sliceStart < 12) {
+        var step = bootGen.next();
+        if (step.done) {
+          /* respaldo: si los fotogramas están pausados (pestaña en
+             segundo plano), la pantalla se retira igual pasado un
+             tope breve; la escena ya está creada */
+          setTimeout(function () {
+            if (!bootDone && !bootFailed) bootFinish();
+          }, 3500);
+          return;
+        }
+        if (step.value) bootSetProgress(step.value[0], step.value[1]);
+      }
+    } catch (e) {
+      bootFail(e && e.message ? e.message : String(e));
+      return;
+    }
+    bootSchedule();
+  }
+  function bootLoadEngine() {
+    bootSetProgress(0.14, 'Preparando el motor 3D…');
+    /* Despliegue dividido: motor y texturas viven en assets/ y se
+       descargan en paralelo tras la pantalla de carga, sin bloquear
+       el primer pintado. */
+    var files = ['assets/three.js', 'assets/tex1.js', 'assets/tex2.js',
+      'assets/tex3.js', 'assets/tex4.js', 'assets/tex5.js',
+      'assets/tex6.js', 'assets/tex7.js'];
+    var pending = files.length, failed = false;
+    files.forEach(function (src) {
+      var el = document.createElement('script');
+      el.src = src;
+      el.async = true;
+      el.onload = function () {
+        if (failed) return;
+        pending--;
+        bootSetProgress(0.14 + 0.06 * (files.length - pending) / files.length,
+          'Preparando el motor 3D…');
+        if (pending === 0) {
+          if (typeof THREE === 'undefined') {
+            bootFail('No se pudo cargar el motor 3D. Recarga la página.');
+            return;
+          }
+          bootSetProgress(0.2, 'Creando el sistema solar…');
+          bootSchedule();
+        }
+      };
+      el.onerror = function () {
+        if (failed) return;
+        failed = true;
+        bootFail('No se pudo cargar el motor 3D. Revisa tu conexión y recarga.');
+      };
+      document.head.appendChild(el);
+    });
+  }
+  /* Si algo tarda  /* Si algo tarda muchísimo, la pantalla lo dice en vez de girar en
+     silencio para siempre. */
+  setTimeout(function () {
+    if (!bootDone && !bootFailed) {
+      bootSetProgress(bootProgress, 'Está tardando más de lo normal… sigue cargando.');
+    }
+  }, 9000);
+  bootLoadEngine();
 })();
 </script>
 </body>
