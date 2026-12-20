@@ -30,8 +30,10 @@
     pointer-events: none;
   }
   /* Guía sutil del vuelo manual: rombo sobre el destino si se ve;
-     flecha en el borde si queda fuera de pantalla. No intercepta
-     toques, para no estorbar el arrastre ni el pellizco. */
+     flecha en el borde si queda fuera de pantalla. El rombo titila
+     suave y emite dos ondas con su misma forma que se expanden y se
+     apagan, tipo baliza futurista. No intercepta toques, para no
+     estorbar el arrastre ni el pellizco. */
   #manualGuide {
     --guide-color: #ffd98c;
     position: fixed; left: 0; top: 0; z-index: 4;
@@ -55,6 +57,44 @@
     content: ""; position: absolute; inset: 5px; border-radius: 50%;
     background: var(--guide-color); opacity: .9;
   }
+  /* Ondas: rombos idénticos al pin (heredan su giro de 45°) que
+     nacen sobre su borde, se expanden y se desvanecen. */
+  .manualGuideWave {
+    position: absolute; inset: -1.5px; border-radius: 4px;
+    border: 1px solid var(--guide-color);
+    opacity: 0; pointer-events: none; will-change: transform, opacity;
+  }
+  #manualGuide.show:not(.offscreen) #manualGuideMark {
+    animation: manualGuideTwinkle 2.4s ease-in-out infinite;
+  }
+  #manualGuide.show:not(.offscreen) #manualGuideMark::after {
+    animation: manualGuideDot 2.4s ease-in-out infinite;
+  }
+  #manualGuide.show:not(.offscreen) .manualGuideWave {
+    animation: manualGuideWave 2.4s cubic-bezier(.16,.61,.36,1) infinite;
+  }
+  #manualGuide.show:not(.offscreen) .manualGuideWave + .manualGuideWave {
+    animation-delay: -1.2s;
+  }
+  @keyframes manualGuideTwinkle {
+    0%, 100% {
+      transform: rotate(45deg) scale(1); opacity: .92;
+      box-shadow: 0 0 10px rgba(0,0,10,.55), 0 0 6px var(--guide-color);
+    }
+    50% {
+      transform: rotate(45deg) scale(1.09); opacity: 1;
+      box-shadow: 0 0 10px rgba(0,0,10,.55), 0 0 13px var(--guide-color);
+    }
+  }
+  @keyframes manualGuideDot {
+    0%, 100% { transform: scale(.82); opacity: .6; }
+    50% { transform: scale(1.15); opacity: .95; }
+  }
+  @keyframes manualGuideWave {
+    0% { transform: scale(1); opacity: 0; }
+    14% { opacity: .45; }
+    100% { transform: scale(2.45); opacity: 0; }
+  }
   #manualGuideArrow {
     width: 25px; height: 25px; flex: none; display: none;
     color: var(--guide-color);
@@ -63,6 +103,15 @@
   }
   #manualGuide.offscreen #manualGuideMark { display: none; }
   #manualGuide.offscreen #manualGuideArrow { display: block; }
+  /* Fuera de pantalla, la flecha respira con el mismo titileo suave
+     (solo opacidad: su giro lo pone el JS en cada fotograma). */
+  #manualGuide.show.offscreen #manualGuideArrow {
+    animation: manualGuideArrowPulse 2.4s ease-in-out infinite;
+  }
+  @keyframes manualGuideArrowPulse {
+    0%, 100% { opacity: .72; }
+    50% { opacity: 1; }
+  }
   #manualGuideLabel {
     padding: 3px 9px; border-radius: 999px; white-space: nowrap;
     border: 1px solid rgba(255,255,255,.16);
@@ -74,6 +123,9 @@
   }
   @media (prefers-reduced-motion: reduce) {
     #manualGuide { transition: none; }
+    #manualGuideMark, #manualGuideMark::after,
+    .manualGuideWave, #manualGuideArrow { animation: none !important; }
+    .manualGuideWave { display: none; }
   }
 
   /* ---------- HUD superior ---------- */
@@ -753,7 +805,8 @@
     display: block; font-size: 12px; color: #ffe3a8; margin-top: 2px;
     font-variant-numeric: tabular-nums;
   }
-  /* Garaje: tarjetas 2×2 con foto realista de cada nave sobre fondo
+  /* Garaje: tarjetas en 2 columnas (8 modelos, el panel desplaza)
+     con foto realista de cada nave sobre fondo
      espacial oscuro + nombre + cifras breves + acción. Es el único
      visual de cada nave (en vuelo, primera persona, sin nave).
      La elegida se marca en dorado; sin cristales, la foto se apaga
@@ -1191,7 +1244,7 @@
 <div id="vignette"></div>
 <div id="reticle"></div>
 <div id="manualGuide" aria-hidden="true">
-  <span id="manualGuideMark"></span>
+  <span id="manualGuideMark"><span class="manualGuideWave"></span><span class="manualGuideWave"></span></span>
   <svg id="manualGuideArrow" viewBox="0 0 24 24" fill="none" stroke="currentColor"
        stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <path d="M4 12h15M13 5l7 7-7 7"/>
@@ -1477,14 +1530,7 @@
 
 <div id="err" role="alert"></div>
 
-<script src="assets/three.js"></script>
-<script src="assets/tex1.js"></script>
-<script src="assets/tex2.js"></script>
-<script src="assets/tex3.js"></script>
-<script src="assets/tex4.js"></script>
-<script src="assets/tex5.js"></script>
-<script src="assets/tex6.js"></script>
-<script src="assets/tex7.js"></script>
+<script src="assets/three.js"></script><script src="assets/tex1.js"></script><script src="assets/tex2.js"></script><script src="assets/tex3.js"></script><script src="assets/tex4.js"></script><script src="assets/tex5.js"></script><script src="assets/tex6.js"></script><script src="assets/tex7.js"></script>
 <script>
 (function () {
   'use strict';
@@ -8970,24 +9016,50 @@
      espacial oscuro, con su nombre, velocidad y capacidad en
      números breves: el vuelo y la órbita mantienen siempre la
      vista en primera persona, sin nave en pantalla. */
+  /* Ocho modelos en escalera: precio, velocidad y plazas suben en
+     cada peldaño. Los cuatro originales conservan su precio y su
+     velocidad; Interceptor y Arca ganan una plaza para que la
+     capacidad también suba peldaño a peldaño sin quitarle nada a
+     quien ya los tenía. */
   var GAME_SHIPS = [
     { id: 'exploradora', name: 'Exploradora', price: 0,
       speed: 1, crewBonus: 0, color: '#7dd8ff',
       img: __TEX[25],
       alt: 'Nave Exploradora blanca y plateada con motores azules en el espacio' },
+    { id: 'prospectora', name: 'Prospectora', price: 120,
+      speed: 1.08, crewBonus: 1, color: '#5fbfae',
+      img: __TEX[26],
+      alt: 'Nave Prospectora minera verde azulada y cobre con tanques de mineral, brazos y taladro en el espacio' },
     { id: 'carguero', name: 'Carguero', price: 250,
       speed: 1.15, crewBonus: 2, color: '#f0a84e',
-      img: __TEX[26],
-      alt: 'Nave Carguero industrial naranja con contenedores en el espacio' },
-    { id: 'interceptor', name: 'Interceptor', price: 800,
-      speed: 1.45, crewBonus: 3, color: '#ff6a5c',
       img: __TEX[27],
-      alt: 'Nave Interceptor negra angular con motores rojos en el espacio' },
-    { id: 'arca', name: 'Arca estelar', price: 2000,
-      speed: 1.9, crewBonus: 5, color: '#ffd98c',
+      alt: 'Nave Carguero industrial naranja con contenedores en el espacio' },
+    { id: 'corbeta', name: 'Corbeta', price: 500,
+      speed: 1.3, crewBonus: 3, color: '#5c8dff',
       img: __TEX[28],
-      alt: 'Arca estelar dorada con anillo habitable y cúpula en el espacio' }
+      alt: 'Nave Corbeta azul marino y plateada, alargada y elegante, con motores turquesa en el espacio' },
+    { id: 'interceptor', name: 'Interceptor', price: 800,
+      speed: 1.45, crewBonus: 4, color: '#ff6a5c',
+      img: __TEX[29],
+      alt: 'Nave Interceptor negra angular con motores rojos en el espacio' },
+    { id: 'crucero', name: 'Crucero', price: 1300,
+      speed: 1.65, crewBonus: 5, color: '#b18cff',
+      img: __TEX[30],
+      alt: 'Nave Crucero gris grafito de doble proa con torre de mando y motores violeta en el espacio' },
+    { id: 'arca', name: 'Arca estelar', price: 2000,
+      speed: 1.9, crewBonus: 6, color: '#ffd98c',
+      img: __TEX[31],
+      alt: 'Arca estelar dorada con anillo habitable y cúpula en el espacio' },
+    { id: 'acorazado', name: 'Acorazado', price: 3200,
+      speed: 2.25, crewBonus: 7, color: '#4fe0a8',
+      img: __TEX[32],
+      alt: 'Nave Acorazado monumental de titanio oscuro con luces esmeralda y motores azul blanco en el espacio' }
   ];
+  /* techo de plazas: el bonus de la nave mayor (el Acorazado, +7) */
+  var GAME_CREW_BONUS_MAX = 0;
+  GAME_SHIPS.forEach(function (sh) {
+    if (sh.crewBonus > GAME_CREW_BONUS_MAX) GAME_CREW_BONUS_MAX = sh.crewBonus;
+  });
   function gameShipDef(id) {
     for (var i = 0; i < GAME_SHIPS.length; i++) {
       if (GAME_SHIPS[i].id === id) return GAME_SHIPS[i];
@@ -9020,9 +9092,9 @@
       gameIsNew = false;
       game.res = Math.floor(gameNum(savedGame.res, 0, 1e9, 25));
       game.motor = Math.floor(gameNum(savedGame.motor, 1, GAME_MOTOR_MAX, 1));
-      /* el techo incluye las plazas extra de la Arca estelar (+5):
+      /* el techo incluye las plazas extra de la nave mayor (+7):
          recortar a 8 borraría tripulantes ya comprados al recargar */
-      game.crewTotal = Math.floor(gameNum(savedGame.crewTotal, 3, GAME_CREW_MAX + 5, 3));
+      game.crewTotal = Math.floor(gameNum(savedGame.crewTotal, 3, GAME_CREW_MAX + GAME_CREW_BONUS_MAX, 3));
       game.last = gameNum(savedGame.last, 0, Date.now(), Date.now());
       /* garaje: un guardado anterior no trae naves y empieza con la
          Exploradora; la elegida solo vale si de verdad es tuya */
@@ -9034,7 +9106,7 @@
       var crewSum = 0;
       GAME_PLANETS.forEach(function (pl) {
         var c = savedGame.crew ? savedGame.crew[pl.id] : 0;
-        game.crew[pl.id] = Math.floor(gameNum(c, 0, GAME_CREW_MAX + 5, 0));
+        game.crew[pl.id] = Math.floor(gameNum(c, 0, GAME_CREW_MAX + GAME_CREW_BONUS_MAX, 0));
         crewSum += game.crew[pl.id];
         var s = savedGame.stored ? savedGame.stored[pl.id] : 0;
         game.stored[pl.id] = gameNum(s, 0, pl.cap, 0);
@@ -9543,7 +9615,7 @@
     upgradeMotorBtn.disabled = mCost === null || game.res < mCost;
     var cCost = crewCost;
     upgradeCrewBtn.querySelector('.upCost').textContent = cCost === null
-      ? (gameCrewMax() < GAME_CREW_MAX + 5 ? '👥 máx · 🛸 ↑' : 'MÁX')
+      ? (gameCrewMax() < GAME_CREW_MAX + GAME_CREW_BONUS_MAX ? '👥 máx · 🛸 ↑' : 'MÁX')
       : '👥 ' + (game.crewTotal + 1) + ' · ◆ ' + fmt(cCost);
     upgradeCrewBtn.disabled = cCost === null || game.res < cCost;
   }
