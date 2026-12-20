@@ -472,9 +472,10 @@
   /* Quedar orbitando / Salir de órbita: al acercarte a un planeta (o
      luna) en vuelo manual aparece en dorado para seguirlo en su
      movimiento sin que se aleje; ya en órbita se vuelve azul y sirve
-     para salir cuando quieras. Va abajo a la izquierda, sobre el
-     estado y lejos de «Mi nave» y del acelerador; el panel de datos
-     sube un poco cuando está visible para no taparlo. */
+     para salir cuando quieras. En el teléfono y en escritorio ancho
+     va centrado junto a Naves/Minería (ver los bloques finales); en
+     anchos intermedios, abajo a la izquierda. El panel de datos sube
+     un poco cuando está visible para no taparlo. */
   #orbitBtn {
     position: fixed; left: 14px; z-index: 6; display: none;
     bottom: calc(104px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
@@ -507,22 +508,26 @@
     bottom: calc(164px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
   }
   @media (max-width: 640px) {
-    /* Fila inferior alineada: órbita, «Sistema solar» y la píldora
-       Naves/Minería comparten base (92px) y altura (44px) en el
-       teléfono, casi pegados a los botones de velocidad: la base
-       queda a unos 3px sobre la línea de estado (que ocupa la
-       franja entre la fila y el acelerador y no se tapa; va en una
-       sola línea, ver el bloque móvil final), cada uno a su lado y
-       con ancho máximo para no pisarse ni con la insignia de
-       cristales listos. «Centrar» flota encima de esta fila (ver
-       el bloque móvil final). Con un panel de datos abierto, la
-       fila pasa a ser la del panel: «Sistema solar» dentro y la
-       píldora a su misma altura, y el botón de órbita queda bajo
-       el panel, en esta misma base de 92px. */
+    /* Grupo inferior centrado: órbita (o «Sistema solar») y la
+       píldora Naves/Minería comparten base (92px) y altura (44px)
+       en el teléfono, casi pegados a los botones de velocidad y
+       centrados como grupo: órbita apoya su borde derecho 5px a la
+       izquierda del centro y la píldora arranca 5px a la derecha
+       (ver su bloque), así el conjunto queda centrado mida lo que
+       mida cada botón. La base queda a unos 3px sobre la línea de
+       estado (que ocupa la franja entre la fila y el acelerador y
+       no se tapa; va en una sola línea, ver el bloque móvil final)
+       y los anchos máximos dejan siempre margen a los lados, ni
+       con la insignia de cristales listos. «Centrar» flota encima
+       de esta fila (ver el bloque móvil final). Con un panel de
+       datos abierto, la fila pasa a ser la del panel: «Sistema
+       solar» dentro y la píldora a su misma altura, y el botón de
+       órbita queda bajo el panel, en esta misma base de 92px. */
     #orbitBtn {
+      left: auto; right: calc(50% + 5px);
       bottom: calc(92px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
       height: 44px; min-height: 44px; padding: 0 12px;
-      font-size: 13px; line-height: 42px; max-width: 42vw;
+      font-size: 13px; line-height: 42px; max-width: min(150px, 40vw);
     }
     body.hasOrbitBtn .deepPanel {
       bottom: calc(138px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
@@ -803,15 +808,23 @@
   }
   .shipRow.cantAfford .shipAction { opacity: .55; }
   @media (max-width: 640px) {
-    /* Misma fila que órbita / «Sistema solar»: base a 92px y 44px
-       de alto, casi pegada a los botones de velocidad, justo sobre
-       la línea de estado y sin tapar el acelerador. Compacto y con
-       ancho máximo: si los cristales crecen, el nombre se recorta
-       antes de pisar el botón vecino. */
+    /* Misma fila centrada que órbita / «Sistema solar»: base a
+       92px y 44px de alto, casi pegada a los botones de velocidad,
+       justo sobre la línea de estado y sin tapar el acelerador.
+       Sin botón vecino va centrada sola; cuando aparece órbita (o
+       «Sistema solar») se corre a la derecha del centro y el grupo
+       entero queda centrado. Compacta y con ancho máximo: si los
+       cristales crecen, se estrecha antes de pisar el botón vecino
+       o salirse de la pantalla. */
     #gameLauncher {
+      left: 50%; right: auto; transform: translateX(-50%);
+      transition: transform .24s ease;
       bottom: calc(92px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
-      height: 44px; min-height: 44px; max-width: 52vw;
+      height: 44px; min-height: 44px;
+      max-width: min(196px, calc(60vw - 38px));
     }
+    body.hasOrbitBtn #gameLauncher,
+    body.hasReturnBtn #gameLauncher { transform: translateX(5px); }
     /* En el teléfono cada pestaña es icono sobre su nombre, para que
        las dos + tus ◆ quepan en la fila sin pisar el botón vecino */
     .gameTab {
@@ -823,10 +836,19 @@
     .gameTab .gameTabIcon { font-size: 14px; }
     #gameWallet { padding: 0 11px 0 9px; font-size: 12.5px; }
     #gameReady { padding: 1px 6px; font-size: 10.5px; top: -8px; }
+    /* El panel se abre centrado, justo encima del grupo inferior */
     #gamePanel {
+      left: calc((100vw - min(338px, calc(100vw - 28px))) / 2); right: auto;
       bottom: calc(146px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
       max-height: calc(100dvh - 180px);
     }
+  }
+  @media (max-width: 380px) {
+    /* Teléfonos estrechos: el grupo centrado se compacta para que
+       órbita + Naves/Minería + ◆ quepan con margen a los lados */
+    #orbitBtn { padding: 0 10px; font-size: 12.5px; }
+    .gameTab { padding: 0 7px; }
+    #gameWallet { padding: 0 8px 0 7px; font-size: 12px; }
   }
 
 
@@ -1042,13 +1064,15 @@
     #pulseIndicator {
       bottom: calc(144px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
     }
-    /* «Sistema solar» suelto: misma fila que la píldora Naves/
-       Minería (base 92px, 44px de alto), a la izquierda y sin
-       pisarse con ella */
+    /* «Sistema solar» suelto: misma fila centrada que la píldora
+       Naves/Minería (base 92px, 44px de alto), apoyado a la
+       izquierda del centro como el botón de órbita, para que el
+       grupo quede centrado sin pisarse */
     #returnBtn {
+      left: auto; right: calc(50% + 5px);
       bottom: calc(92px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
       height: 44px; min-height: 44px; padding: 0 12px;
-      font-size: 13px; line-height: 42px; max-width: 38vw;
+      font-size: 13px; line-height: 42px; max-width: min(150px, 40vw);
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
     .deepPanel {
@@ -1069,6 +1093,7 @@
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
     body.hasDeepPanel #gameLauncher {
+      left: auto; transform: none;
       bottom: calc(150px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
       right: 22px; max-width: calc(100vw - 190px);
     }
@@ -1077,8 +1102,11 @@
     #planetPanel { padding-bottom: 68px; }
     /* Bajo el panel (base 138px), órbita queda en la misma base de
        92px que sin panel, casi pegada a los botones de velocidad y
-       a 2px del panel */
+       a 2px del panel; ahí vuelve a la izquierda, porque la píldora
+       va dentro del panel y «Centrar» ocupa la derecha de esa
+       franja: centrarlo los pisaría en pantallas estrechas */
     body.hasDeepPanel #orbitBtn {
+      left: 14px; right: auto; max-width: 42vw;
       bottom: calc(92px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
     }
     /* Bajo el panel, «Centrar» y el pulso comparten la franja del
@@ -1102,6 +1130,59 @@
     .panel-orion { max-height: 48vh; }
     .deepPanel h2 { font-size: 20px; }
     .deepPanel li { font-size: 13px; padding-top: 3px; padding-bottom: 3px; }
+  }
+
+  /* ---------- Escritorio ancho: Naves/Minería y órbita al centro ----------
+     En la web sobra espacio en el centro inferior, así que la píldora
+     Naves/Minería y «Salir de órbita» (o «Orbitar …») bajan a la misma
+     fila que los botones de velocidad, centrados en pantalla: los de
+     velocidad miden 58px con la base a 14px (centro a 43px del borde)
+     y estas píldoras miden 46px con la base a 20px (mismo centro).
+     Sin botón de órbita, la píldora va centrada sola; cuando aparece,
+     órbita se apoya a la izquierda del centro y la píldora se corre a
+     la derecha, y el grupo entero queda centrado. El panel de
+     Naves/Minería se abre justo encima del grupo. La línea de estado
+     se acota para no meterse bajo las píldoras (se parte en dos líneas
+     si hace falta, sin recortar distancias) y «Centrar» pasa al hueco
+     libre sobre el acelerador, a la derecha. Solo desde 1024px: por
+     debajo no caben engranaje + estado + grupo + acelerador en una
+     fila; en el teléfono el mismo grupo va centrado en la fila de
+     encima del estado (ver los bloques móviles). */
+  @media (min-width: 1024px) {
+    #gameLauncher {
+      right: auto; left: 50%; height: 46px;
+      bottom: calc(20px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+      transform: translateX(-50%);
+      transition: transform .24s ease;
+    }
+    body.hasOrbitBtn #gameLauncher { transform: translateX(6px); }
+    #orbitBtn {
+      left: auto; right: calc(50% + 6px); height: 46px; min-height: 46px;
+      bottom: calc(20px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+      padding: 0 18px; line-height: 44px;
+    }
+    #gamePanel {
+      right: auto; left: calc(50% - 169px);
+      bottom: calc(78px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+      max-height: calc(100dvh - 108px);
+    }
+    /* Con un panel de datos abierto a la izquierda, el de Naves/
+       Minería se corre un poco a la derecha para no taparlo */
+    body.hasDeepPanel #gamePanel { left: calc(50% - 118px); }
+    #status { max-width: calc(50vw - 240px); }
+    body.hasOrbitBtn #status { max-width: calc(50vw - 350px); }
+    #centerBtn {
+      position: fixed; right: 14px;
+      bottom: calc(104px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+      background: rgba(10,20,38,.78);
+      box-shadow: 0 6px 20px rgba(0,0,10,.5);
+    }
+  }
+  @media (min-width: 1024px) and (prefers-reduced-motion: reduce) {
+    #gameLauncher { transition: none; }
+  }
+  @media (max-width: 640px) and (prefers-reduced-motion: reduce) {
+    #gameLauncher { transition: none; }
   }
 </style>
 </head>
@@ -7148,11 +7229,15 @@
   var returnBtn = document.getElementById('returnBtn');
   var deepPanels = Array.prototype.slice.call(document.querySelectorAll('.deepPanel'));
 
-  /* Con un panel de datos abierto, el CSS móvil alinea «Mi nave»
-     con el «← Sistema solar» del panel, en la misma fila */
+  /* Con un panel de datos abierto, el CSS móvil alinea Naves/
+     Minería con el «← Sistema solar» del panel, en la misma fila;
+     con el «← Sistema solar» suelto visible, la píldora se corre a
+     la derecha del centro para que el grupo quede centrado */
   function syncDeepPanelClass() {
     document.body.classList.toggle('hasDeepPanel',
       !!document.querySelector('.deepPanel.show'));
+    document.body.classList.toggle('hasReturnBtn',
+      returnBtn.style.display === 'block');
   }
   function showDeepPanel(body, show) {
     deepPanels.forEach(function (panel) {
