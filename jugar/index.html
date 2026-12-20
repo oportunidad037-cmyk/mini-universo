@@ -482,6 +482,27 @@
   /* Ajustes: un solo engranaje abajo a la izquierda; sonido, efectos y
      prueba de vibración viven en el panel que se despliega encima */
   #settingsWrap { position: relative; flex: none; pointer-events: auto; }
+  /* Volver al home: icono discreto junto al engranaje, sin tapar
+     los botones centrados ni los de velocidad */
+  #homeBtn {
+    pointer-events: auto; flex: none; cursor: pointer; color: #c9ddef;
+    width: 44px; height: 44px; border-radius: 50%; padding: 0;
+    border: 1px solid rgba(160,200,240,.32);
+    background: radial-gradient(circle at 35% 30%, rgba(60,100,155,.42), rgba(10,18,34,.62) 70%);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    display: flex; align-items: center; justify-content: center;
+    text-decoration: none; -webkit-tap-highlight-color: transparent;
+    transition: transform .12s, background .2s, border-color .2s, color .2s;
+  }
+  #homeBtn:hover {
+    color: #fff; border-color: rgba(190,222,255,.7);
+    background: radial-gradient(circle at 35% 30%, rgba(95,145,205,.58), rgba(13,24,44,.72) 70%);
+  }
+  #homeBtn:active { transform: scale(.93); }
+  #homeBtn:focus-visible {
+    outline: 2px solid rgba(170,215,255,.9); outline-offset: 2px;
+  }
+  .homeIcon { width: 20px; height: 20px; display: block; }
   #gearBtn {
     appearance: none; cursor: pointer; font: inherit; color: #d7e7f7;
     width: 52px; height: 52px; border-radius: 50%; padding: 0;
@@ -1560,6 +1581,13 @@
 </section>
 
 <footer id="bottombar">
+  <a id="homeBtn" href="https://miniuniverso1.netlify.app/" aria-label="Volver al inicio" title="Volver al inicio">
+    <svg class="homeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+         stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M4 11.2 12 4l8 7.2"/>
+      <path d="M6.2 9.6V20h11.6V9.6"/>
+    </svg>
+  </a>
   <div id="settingsWrap">
     <div id="settingsPanel" role="group" aria-label="Ajustes" aria-hidden="true">
       <button id="soundBtn" type="button" aria-pressed="true">🔊 Sonido</button>
