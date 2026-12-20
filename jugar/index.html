@@ -8,8 +8,11 @@
 <!-- Arranque progresivo: el motor 3D y la Tierra se descargan en
      paralelo mientras se parsea la página; el resto de texturas
      y las fotos de naves llegan después, en segundo plano. -->
-<link rel="preload" as="script" href="/assets/three.js" />
+<link rel="preload" as="script" href="/assets/three.js" fetchpriority="high" />
 <link rel="preload" as="script" href="/assets/tex2.js" />
+<!-- El home es la otra mitad de la experiencia: se precarga en
+     segundo plano para que volver con el botón de casa no corte. -->
+<link rel="prefetch" href="https://miniuniverso1.netlify.app/" />
 <title>Mini Universo</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -52,7 +55,7 @@
       radial-gradient(1px 1px at 30% 84%, rgba(220,235,255,.55), transparent 100%),
       radial-gradient(1px 1px at 88% 58%, rgba(220,235,255,.5), transparent 100%),
       radial-gradient(ellipse at 50% 42%, #0a1730 0%, #040a1c 52%, #010208 100%);
-    transition: opacity .55s ease, visibility 0s linear .55s;
+    transition: opacity .85s ease, visibility 0s linear .85s;
   }
   #bootScreen.done { opacity: 0; visibility: hidden; pointer-events: none; }
   .bootOrbit {
@@ -94,6 +97,40 @@
     #bootScreen { transition: none; }
     .bootOrbit { animation: none; }
     #bootBarFill { transition: none; }
+  }
+
+  /* ---------- Transición home ↔ juego ----------
+     El home es una extensión del juego, no otra página: al volver
+     con el botón de casa la escena se funde al mismo cielo estrellado
+     de la pantalla de carga (misma identidad) y recién entonces se
+     navega; al entrar, la escena y la interfaz aparecen fundiéndose
+     bajo ese mismo cielo. Solo opacidad: no toca táctil, sonido,
+     zoom ni botones. */
+  #pageFade {
+    position: fixed; inset: 0; z-index: 70;
+    pointer-events: none; opacity: 0;
+    background:
+      radial-gradient(1px 1px at 18% 24%, rgba(220,235,255,.8), transparent 100%),
+      radial-gradient(1px 1px at 78% 16%, rgba(220,235,255,.6), transparent 100%),
+      radial-gradient(1.5px 1.5px at 64% 78%, rgba(255,227,184,.7), transparent 100%),
+      radial-gradient(1px 1px at 30% 84%, rgba(220,235,255,.55), transparent 100%),
+      radial-gradient(1px 1px at 88% 58%, rgba(220,235,255,.5), transparent 100%),
+      radial-gradient(ellipse at 50% 42%, #0a1730 0%, #040a1c 52%, #010208 100%);
+    transition: opacity .45s ease;
+  }
+  #pageFade.leaving { opacity: 1; pointer-events: auto; }
+  /* Entrada: backwards = parten invisibles durante su espera y al
+     terminar vuelven a su opacidad normal (nada queda fijado). */
+  @keyframes enteredFade { from { opacity: 0; } }
+  body.entered #scene { animation: enteredFade 1.4s ease backwards; }
+  body.entered #topbar { animation: enteredFade .9s ease .25s backwards; }
+  body.entered #topTools { animation: enteredFade .9s ease .4s backwards; }
+  body.entered #gameLauncher { animation: enteredFade .9s ease .5s backwards; }
+  body.entered #bottombar { animation: enteredFade .9s ease .55s backwards; }
+  @media (prefers-reduced-motion: reduce) {
+    #pageFade { transition: none; }
+    body.entered #scene, body.entered #topbar, body.entered #topTools,
+    body.entered #gameLauncher, body.entered #bottombar { animation: none; }
   }
 
   /* Guía sutil del vuelo manual: rombo sobre el destino si se ve;
@@ -1458,6 +1495,7 @@
   <noscript><p style="margin:0;font-size:13px;color:#ffb4a2">Activa JavaScript para entrar en Mini Universo.</p></noscript>
   <div id="bootBar" aria-hidden="true"><span id="bootBarFill"></span></div>
 </div>
+<div id="pageFade" aria-hidden="true"></div>
 <div id="scene"></div>
 <div id="vignette"></div>
 <div id="reticle"></div>
@@ -1805,13 +1843,43 @@
     if (bootDone || bootFailed) return;
     bootSetProgress(1, 'Listo');
     bootDone = true; bootEntered = true;
+    /* La escena y la interfaz se funden bajo el cielo de carga que
+       se desvanece: entrar desde el home se siente continuo. */
+    document.body.classList.add('entered');
     if (bootScreen) {
       bootScreen.classList.add('done');
       bootScreen.setAttribute('aria-hidden', 'true');
       setTimeout(function () {
         if (bootScreen.parentNode) bootScreen.parentNode.removeChild(bootScreen);
-      }, 700);
+      }, 950);
     }
+  }
+
+  /* Volver al home sin corte seco: primero la escena se funde al
+     cielo estrellado compartido y después se navega (el home ya
+     viene precargado). Clics con modificador o botón central siguen
+     abriendo en otra pestaña como siempre; si el navegador restaura
+     la página desde su caché (botón atrás), el velo se retira. */
+  var pageFade = document.getElementById('pageFade');
+  var homeBtn = document.getElementById('homeBtn');
+  var leavingHome = false;
+  if (homeBtn && pageFade) {
+    homeBtn.addEventListener('click', function (e) {
+      if (e.defaultPrevented || e.button !== 0 ||
+          e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      if (leavingHome) return;
+      leavingHome = true;
+      var reduced = window.matchMedia &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reduced) { window.location.href = homeBtn.href; return; }
+      pageFade.classList.add('leaving');
+      setTimeout(function () { window.location.href = homeBtn.href; }, 470);
+    });
+    window.addEventListener('pageshow', function () {
+      leavingHome = false;
+      pageFade.classList.remove('leaving');
+    });
   }
 
   var bootGen = (function* () {
