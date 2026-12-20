@@ -234,14 +234,21 @@
     margin-left: auto; display: flex; flex-direction: column; gap: 1px;
     pointer-events: auto; flex: 1 1 auto; min-width: 0;
     max-width: min(70vw, 820px);
+    /* Hueco a la derecha para home + engranaje, arriba del todo:
+       las filas de destinos nunca pasan por debajo de ellos */
+    padding-right: 98px;
   }
-  /* Menú por categorías: fila de tipos arriba, elementos del tipo activo abajo */
-  #elementRows { border-top: 1px solid rgba(150,190,230,.16); min-width: 0; }
+  /* Menú por categorías: la fila de tipos siempre visible; los
+     elementos de un tipo solo se despliegan al tocar su categoría
+     y se ocultan tras elegir destino o tocar fuera, para que el
+     paisaje mande. Sin submenú abierto no queda ni la línea. */
+  #elementRows { min-width: 0; }
+  #elementRows.open { border-top: 1px solid rgba(150,190,230,.16); }
   #elementRows .elementRow { display: none; padding-top: 7px; }
   #elementRows .elementRow.active { display: flex; animation: chipRowIn .28s ease both; }
   @keyframes chipRowIn {
-    from { transform: translateY(-4px); }
-    to { transform: translateY(0); }
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: translateY(0); }
   }
   @media (prefers-reduced-motion: reduce) {
     #elementRows .elementRow.active { animation: none; }
@@ -285,6 +292,15 @@
     box-shadow: 0 0 14px rgba(110,165,255,.4);
   }
   .catChip.active .catCount { color: #eaf3ff; background: rgba(255,255,255,.2); }
+  /* Flechita: avisa de que la categoría despliega sus destinos */
+  .catChip .catChevron {
+    font-size: 9px; line-height: 1; color: #8fb6d9; flex: none;
+    transition: transform .25s ease;
+  }
+  .catChip.active .catChevron { transform: rotate(180deg); color: #eaf3ff; }
+  @media (prefers-reduced-motion: reduce) {
+    .catChip .catChevron { transition: none; }
+  }
   /* Punto ámbar: estás en un elemento de esta categoría (cuando no es la visible) */
   .catChip .locDot {
     width: 8px; height: 8px; border-radius: 50%; flex: none;
@@ -417,11 +433,12 @@
 
   /* ---------- Simulación del Big Bang ---------- */
   body.bigbang-mode #topbar, body.bigbang-mode #bottombar,
+  body.bigbang-mode #topTools,
   body.bigbang-mode #toast, body.bigbang-mode #reticle,
   body.bigbang-mode #returnBtn, body.bigbang-mode #pulseIndicator,
   body.bigbang-mode #gameLauncher, body.bigbang-mode #gamePanel,
   body.bigbang-mode #manualGuide, body.bigbang-mode #orbitBtn,
-  body.bigbang-mode #sonicPrompt { display: none !important; }
+  body.bigbang-mode #sonicPrompt, body.bigbang-mode #dockRow { display: none !important; }
   #bbFlash {
     position: fixed; inset: 0; z-index: 6; background: #fff8ec;
     opacity: 0; pointer-events: none; display: none;
@@ -465,8 +482,8 @@
   }
 
   /* ---------- HUD inferior ---------- */
-  /* z-index 7: el panel de ajustes debe quedar sobre el botón de volver,
-     el indicador de pulso y los paneles de datos (z-index 6) al abrirse */
+  /* z-index 7: estado y «Centrar» quedan sobre los paneles de datos
+     (z-index 6). Home y engranaje ya no viven aquí: están arriba. */
   #bottombar {
     position: fixed; left: 0; right: 0; z-index: 7;
     bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
@@ -479,14 +496,21 @@
     font-variant-numeric: tabular-nums; min-width: 0; flex: 1 1 auto;
   }
   #status b { color: #e8f2fd; font-weight: 600; }
-  /* Ajustes: un solo engranaje abajo a la izquierda; sonido, efectos y
-     prueba de vibración viven en el panel que se despliega encima */
+  /* Home + engranaje arriba a la derecha, discretos: al salir de la
+     franja inferior dejan el centro libre para Naves/Minería y el
+     botón de órbita, centrados junto a la velocidad. Las filas de
+     destinos reservan su hueco (ver #chips) para no pasar por
+     debajo, y el panel de ajustes se despliega hacia abajo. */
+  #topTools {
+    position: fixed; z-index: 9;
+    top: calc(10px + env(safe-area-inset-top, 0px)); right: 14px;
+    display: flex; align-items: center; gap: 8px; pointer-events: none;
+  }
   #settingsWrap { position: relative; flex: none; pointer-events: auto; }
-  /* Volver al home: icono discreto junto al engranaje, sin tapar
-     los botones centrados ni los de velocidad */
+  /* Volver al home: icono discreto junto al engranaje */
   #homeBtn {
     pointer-events: auto; flex: none; cursor: pointer; color: #c9ddef;
-    width: 44px; height: 44px; border-radius: 50%; padding: 0;
+    width: 40px; height: 40px; border-radius: 50%; padding: 0;
     border: 1px solid rgba(160,200,240,.32);
     background: radial-gradient(circle at 35% 30%, rgba(60,100,155,.42), rgba(10,18,34,.62) 70%);
     backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
@@ -502,10 +526,10 @@
   #homeBtn:focus-visible {
     outline: 2px solid rgba(170,215,255,.9); outline-offset: 2px;
   }
-  .homeIcon { width: 20px; height: 20px; display: block; }
+  .homeIcon { width: 19px; height: 19px; display: block; }
   #gearBtn {
     appearance: none; cursor: pointer; font: inherit; color: #d7e7f7;
-    width: 52px; height: 52px; border-radius: 50%; padding: 0;
+    width: 40px; height: 40px; border-radius: 50%; padding: 0;
     border: 1px solid rgba(160,200,240,.42);
     background: radial-gradient(circle at 35% 30%, rgba(70,115,170,.55), rgba(10,18,34,.74) 70%);
     backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
@@ -518,7 +542,7 @@
     outline: 2px solid rgba(170,215,255,.9); outline-offset: 2px;
   }
   .gearIcon {
-    width: 27px; height: 27px; display: block;
+    width: 23px; height: 23px; display: block;
     transition: transform .38s cubic-bezier(.34,1.4,.5,1);
   }
   #settingsWrap.open #gearBtn {
@@ -527,16 +551,21 @@
     box-shadow: 0 0 16px rgba(110,165,255,.4);
   }
   #settingsWrap.open .gearIcon { transform: rotate(50deg); }
+  /* Sonido, música, efectos y prueba de vibración viven en el panel
+     que se despliega bajo el engranaje, alineado a la derecha */
   #settingsPanel {
-    position: absolute; left: 0; bottom: calc(100% + 10px);
+    position: absolute; right: 0; top: calc(100% + 10px);
     width: 212px; padding: 8px;
+    max-height: calc(100dvh - 76px); overflow-y: auto;
+    touch-action: pan-y; overscroll-behavior: contain;
     display: flex; flex-direction: column; gap: 6px;
     background: rgba(5,11,24,.84); border: 1px solid rgba(150,195,255,.38);
     border-radius: 16px;
     backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
     box-shadow: 0 14px 44px rgba(0,0,10,.65), 0 0 24px rgba(90,150,255,.18);
     opacity: 0; visibility: hidden; pointer-events: none;
-    transform: translateY(8px) scale(.96); transform-origin: 26px 100%;
+    transform: translateY(-8px) scale(.96);
+    transform-origin: calc(100% - 20px) 0;
     transition: opacity .22s ease, transform .22s ease, visibility 0s linear .22s;
   }
   #settingsWrap.open #settingsPanel {
@@ -583,11 +612,30 @@
     #settingsPanel, #settingsWrap.open #settingsPanel, .gearIcon { transition: none; }
     #settingsWrap.open .gearIcon { transform: none; }
   }
-  #throttle { margin-left: auto; text-align: center; pointer-events: auto; flex: none; }
+  /* Fila inferior única: órbita (o «Sistema solar») + Naves/Minería
+     + botones de velocidad, centrados como un solo grupo y pegados
+     abajo. En escritorio ancho cada pieza se fija en su sitio de
+     siempre (grupo al centro, velocidad a la derecha, ver el bloque
+     final); en el teléfono y en anchos intermedios la fila es flex
+     y se compacta para caber sin tapar el estado ni la lectura de
+     velocidad, que van en la línea justo encima (ver #bottombar). */
+  #dockRow {
+    position: fixed; left: 0; right: 0; z-index: 8;
+    bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 0 12px 12px; pointer-events: none;
+  }
+  #dockRow > * { pointer-events: auto; }
+  #throttle { position: relative; text-align: center; pointer-events: auto; flex: none; }
+  /* La lectura de velocidad flota justo encima de sus botones, en
+     la misma línea que el estado: así la fila de controles baja
+     hasta el borde sin taparla */
   #speedReadout {
+    position: absolute; left: 0; right: 0; bottom: calc(100% + 5px);
     font-size: 13px; font-weight: 650; letter-spacing: .04em; color: #fff;
-    text-shadow: 0 1px 8px rgba(0,0,0,.95); margin-bottom: 7px;
+    text-shadow: 0 1px 8px rgba(0,0,0,.95);
     font-variant-numeric: tabular-nums; white-space: nowrap;
+    pointer-events: none;
   }
   .thrRow { display: flex; gap: 9px; align-items: center; }
   .thrBtn {
@@ -612,10 +660,10 @@
   /* Quedar orbitando / Salir de órbita: al acercarte a un planeta (o
      luna) en vuelo manual aparece en dorado para seguirlo en su
      movimiento sin que se aleje; ya en órbita se vuelve azul y sirve
-     para salir cuando quieras. En el teléfono y en escritorio ancho
-     va centrado junto a Naves/Minería (ver los bloques finales); en
-     anchos intermedios, abajo a la izquierda. El panel de datos sube
-     un poco cuando está visible para no taparlo. */
+     para salir cuando quieras. Va en la fila inferior, junto a
+     Naves/Minería y alineado con los botones de velocidad en todos
+     los anchos (ver #dockRow y los bloques finales). El panel de
+     datos se abre por encima de la fila para no taparla. */
   #orbitBtn {
     position: fixed; left: 14px; z-index: 6; display: none;
     bottom: calc(104px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
@@ -630,9 +678,10 @@
     transition: transform .12s, background .2s, border-color .2s, color .2s;
   }
   #orbitBtn.show { display: block; animation: orbitBtnIn .24s ease both; }
+  /* Solo desplazamiento, sin fundido: el botón nunca está invisible */
   @keyframes orbitBtnIn {
-    from { opacity: 0; transform: translateY(8px); }
-    to { opacity: 1; transform: translateY(0); }
+    from { transform: translateY(8px); }
+    to { transform: translateY(0); }
   }
   #orbitBtn.isOrbiting {
     border-color: rgba(170,215,255,.6); color: #eaf3fd; font-weight: 650;
@@ -648,29 +697,24 @@
     bottom: calc(164px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
   }
   @media (max-width: 640px) {
-    /* Grupo inferior centrado: órbita (o «Sistema solar») y la
-       píldora Naves/Minería comparten base (92px) y altura (44px)
-       en el teléfono, casi pegados a los botones de velocidad y
-       centrados como grupo: órbita apoya su borde derecho 5px a la
-       izquierda del centro y la píldora arranca 5px a la derecha
-       (ver su bloque), así el conjunto queda centrado mida lo que
-       mida cada botón. La base queda a unos 3px sobre la línea de
-       estado (que ocupa la franja entre la fila y el acelerador y
-       no se tapa; va en una sola línea, ver el bloque móvil final)
-       y los anchos máximos dejan siempre margen a los lados, ni
-       con la insignia de cristales listos. «Centrar» flota encima
-       de esta fila (ver el bloque móvil final). Con un panel de
-       datos abierto, la fila pasa a ser la del panel: «Sistema
-       solar» dentro y la píldora a su misma altura, y el botón de
-       órbita queda bajo el panel, en esta misma base de 92px. */
-    #orbitBtn {
-      left: auto; right: calc(50% + 5px);
-      bottom: calc(92px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
-      height: 44px; min-height: 44px; padding: 0 12px;
-      font-size: 13px; line-height: 42px; max-width: min(150px, 40vw);
+    /* En el teléfono órbita (o «Sistema solar») entra en la fila
+       inferior flex (#dockRow), alineado con Naves/Minería y la
+       velocidad: 44px de alto como ellos y estrecho, con el texto
+       en dos líneas («Salir de / órbita»), para que todo quepa
+       centrado sin tapar el estado ni la lectura de velocidad de
+       la línea de encima. Con un panel de datos abierto, la píldora
+       sube a la fila del panel y órbita se queda abajo, en la fila,
+       junto a la velocidad. */
+    #orbitBtn, #returnBtn {
+      position: relative; left: auto; right: auto; bottom: auto;
+      flex: 0 1 74px; min-width: 0; max-width: 74px;
+      height: 44px; min-height: 44px; padding: 4px 6px;
+      font-size: 11.5px; line-height: 1.15;
+      white-space: normal; text-align: center;
+      overflow: hidden;
     }
     body.hasOrbitBtn .deepPanel {
-      bottom: calc(138px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+      bottom: calc(96px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
     }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -951,47 +995,58 @@
   }
   .shipRow.cantAfford .shipAction { opacity: .55; }
   @media (max-width: 640px) {
-    /* Misma fila centrada que órbita / «Sistema solar»: base a
-       92px y 44px de alto, casi pegada a los botones de velocidad,
-       justo sobre la línea de estado y sin tapar el acelerador.
-       Sin botón vecino va centrada sola; cuando aparece órbita (o
-       «Sistema solar») se corre a la derecha del centro y el grupo
-       entero queda centrado. Compacta y con ancho máximo: si los
-       cristales crecen, se estrecha antes de pisar el botón vecino
-       o salirse de la pantalla. */
+    /* La píldora va en la fila inferior flex, entre órbita y la
+       velocidad, con el mismo alto (44px) y compacta: si los
+       cristales crecen o la pantalla es estrecha, se estrecha ella
+       antes de pisar a sus vecinos o salirse de la pantalla. */
     #gameLauncher {
-      left: 50%; right: auto; transform: translateX(-50%);
-      transition: transform .24s ease;
-      bottom: calc(92px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+      position: relative; left: auto; right: auto; bottom: auto;
+      transform: none; flex: 1 1 auto; min-width: 0; max-width: 160px;
       height: 44px; min-height: 44px;
-      max-width: min(196px, calc(60vw - 38px));
     }
-    body.hasOrbitBtn #gameLauncher,
-    body.hasReturnBtn #gameLauncher { transform: translateX(5px); }
     /* En el teléfono cada pestaña es icono sobre su nombre, para que
-       las dos + tus ◆ quepan en la fila sin pisar el botón vecino */
+       las dos + tus ◆ quepan en la fila junto a órbita y velocidad */
     .gameTab {
-      flex-direction: column; gap: 1px; min-height: 44px; padding: 0 10px;
-      font-size: 9.5px; font-weight: 700; letter-spacing: .05em;
+      flex: 1 1 auto; flex-direction: column; gap: 1px;
+      min-height: 44px; padding: 0 3px;
+      font-size: 9px; font-weight: 700; letter-spacing: .01em;
       text-transform: uppercase; min-width: 0;
+    }
+    /* «MINERÍA» es más larga que «NAVES»: su pestaña respira un
+       poco más para que las dos se lean completas */
+    #miningBtn { flex: 1.18 1 auto; }
+    .gameTab > span:not(#gameReady) {
+      max-width: 100%; overflow: hidden; text-overflow: ellipsis;
     }
     .gameTab .rocketIcon { width: 16px; height: 16px; }
     .gameTab .gameTabIcon { font-size: 14px; }
-    #gameWallet { padding: 0 11px 0 9px; font-size: 12.5px; }
+    #gameWallet { flex: none; padding: 0 8px 0 6px; font-size: 12.5px; }
     #gameReady { padding: 1px 6px; font-size: 10.5px; top: -8px; }
-    /* El panel se abre centrado, justo encima del grupo inferior */
+    /* El panel se abre centrado, justo encima de la fila inferior
+       y de la línea de estado/velocidad */
     #gamePanel {
       left: calc((100vw - min(338px, calc(100vw - 28px))) / 2); right: auto;
-      bottom: calc(146px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
-      max-height: calc(100dvh - 180px);
+      bottom: calc(96px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+      max-height: calc(100dvh - 130px);
     }
   }
   @media (max-width: 380px) {
-    /* Teléfonos estrechos: el grupo centrado se compacta para que
-       órbita + Naves/Minería + ◆ quepan con margen a los lados */
-    #orbitBtn { padding: 0 10px; font-size: 12.5px; }
-    .gameTab { padding: 0 7px; }
-    #gameWallet { padding: 0 8px 0 7px; font-size: 12px; }
+    /* Teléfonos estrechos: toda la fila se compacta un punto más
+       para que órbita + Naves/Minería + ◆ + velocidad quepan
+       centrados con margen a los lados */
+    #dockRow { gap: 5px; padding: 0 8px 10px; }
+    #orbitBtn, #returnBtn {
+      flex-basis: 68px; max-width: 68px; padding: 4px 5px; font-size: 11px;
+    }
+    #gameLauncher { max-width: 152px; }
+    .gameTab { padding: 0 2px; }
+    #gameWallet { padding: 0 7px 0 5px; font-size: 12px; }
+  }
+  @media (max-width: 340px) {
+    #orbitBtn, #returnBtn { flex-basis: 62px; max-width: 62px; font-size: 10.5px; }
+    #gameLauncher { max-width: 140px; }
+    .gameTab { font-size: 8.5px; letter-spacing: 0; }
+    #gameWallet { padding: 0 6px 0 4px; font-size: 11.5px; }
   }
 
 
@@ -1033,7 +1088,7 @@
   #sonicManualBtn { flex: 1 1 auto; min-height: 44px; }
   @media (max-width: 640px) {
     #sonicPrompt {
-      bottom: calc(126px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+      bottom: calc(96px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
     }
   }
 
@@ -1167,130 +1222,191 @@
 
   @media (max-width: 640px) {
     #topbar { flex-direction: column; gap: 8px; }
-    #chips { margin-left: 0; max-width: 100%; width: 100%; order: -1; }
+    /* Las filas de destinos dejan a la derecha el hueco de home +
+       engranaje (38 + 6 + 38, pegados al borde derecho) */
+    #chips {
+      margin-left: 0; max-width: 100%; width: 100%; order: -1;
+      padding-right: 92px;
+    }
     .chip { padding: 6px 10px; font-size: 12px; min-height: 32px; gap: 5px; }
     .catChip .catCount { font-size: 9.5px; padding: 2px 5px; }
     #info { max-width: 78vw; }
-    /* HUD inferior en dos filas: el estado ocupa todo el ancho arriba y
-       engranaje + acelerador van abajo. En una sola fila no cabían los
-       cuatro en el teléfono: al aparecer «Centrar en el destino», el
-       texto de estado quedaba aplastado en una columna de una letra por
-       línea y el botón «+» se salía de la pantalla. El botón de centrar
-       flota encima de la fila órbita / Naves-Minería, a la derecha, sin
-       robarle ancho a nadie; con un panel de datos abierto baja bajo el
-       panel, alineado con el botón de órbita. */
-    #bottombar { flex-wrap: wrap; gap: 8px 10px; }
-    /* Una sola línea siempre: así su alto es fijo (~17px) y la fila
-       órbita / Naves-Minería puede bajar hasta casi pegarse a los
-       botones de velocidad sin taparla nunca */
+    #topTools {
+      top: calc(8px + env(safe-area-inset-top, 0px)); right: 12px; gap: 6px;
+    }
+    #homeBtn, #gearBtn { width: 38px; height: 38px; }
+    .homeIcon { width: 18px; height: 18px; }
+    .gearIcon { width: 22px; height: 22px; }
+    #settingsPanel { width: min(212px, calc(100vw - 24px)); }
+    /* HUD inferior en dos líneas pegadas abajo: la fila de
+       controles (#dockRow: órbita + Naves/Minería + velocidad,
+       centrados y alineados, 44px de alto con base a 10px) y justo
+       encima la línea de lecturas: estado a la izquierda, «Centrar»
+       al centro cuando aparece y la lectura de velocidad sobre sus
+       botones. Nada se tapa: cada cosa tiene su franja. */
+    #dockRow { gap: 6px; padding: 0 10px 10px; }
+    #bottombar {
+      bottom: calc(58px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+      padding: 0 12px; flex-wrap: nowrap; align-items: center; gap: 10px;
+    }
+    /* Hasta dos líneas a la izquierda, sin meterse bajo «Centrar» */
     #status {
-      order: -1; flex: 1 1 100%;
-      font-size: 11.5px; line-height: 1.45;
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      flex: none; min-width: 0; max-width: calc(50vw - 58px);
+      font-size: 11.5px; line-height: 1.35; overflow: hidden;
+    }
+    #distLine {
+      display: -webkit-box; -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical; overflow: hidden;
     }
     #centerBtn {
-      position: fixed; right: 14px;
-      bottom: calc(148px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+      position: fixed; left: 50%; transform: translateX(-50%);
+      bottom: calc(56px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+      min-height: 34px; padding: 6px 12px; font-size: 12.5px;
       white-space: nowrap; background: rgba(10,20,38,.78);
       box-shadow: 0 6px 20px rgba(0,0,10,.5);
     }
-    #settingsWrap { z-index: 2; }
-    #gearBtn { width: 50px; height: 50px; }
-    #settingsPanel { width: min(212px, calc(100vw - 28px)); }
-    #throttle { display: flex; align-items: center; gap: 8px; }
-    #speedReadout { margin-bottom: 0; text-align: right; font-size: 12px; }
-    .thrRow { gap: 7px; }
-    .thrBtn { width: 50px; height: 50px; }
-    #stopBtn { width: 42px; height: 42px; }
-    /* El indicador del pulso va sobre la fila inferior (92px +
-       44px), a la izquierda, sin pisar «Sistema solar» */
+    #speedReadout { font-size: 12px; }
+    .thrRow { gap: 5px; }
+    .thrBtn { width: 42px; height: 42px; font-size: 21px; }
+    #stopBtn { width: 36px; height: 36px; font-size: 12px; }
+    /* El indicador del pulso va sobre la línea de lecturas, a la
+       izquierda; con un panel abierto baja a esa línea y el estado
+       le cede el sitio mientras pulsa */
     #pulseIndicator {
-      bottom: calc(144px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+      bottom: calc(94px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
     }
-    /* «Sistema solar» suelto: misma fila centrada que la píldora
-       Naves/Minería (base 92px, 44px de alto), apoyado a la
-       izquierda del centro como el botón de órbita, para que el
-       grupo quede centrado sin pisarse */
-    #returnBtn {
-      left: auto; right: calc(50% + 5px);
-      bottom: calc(92px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
-      height: 44px; min-height: 44px; padding: 0 12px;
-      font-size: 13px; line-height: 42px; max-width: min(150px, 40vw);
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    body.hasDeepPanel #pulseIndicator {
+      bottom: calc(58px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
     }
+    body.hasDeepPanel:has(#pulseIndicator.show) #status { opacity: 0; }
     .deepPanel {
-      bottom: calc(138px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+      bottom: calc(96px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
       left: 10px; width: calc(100vw - 20px);
       max-height: 52vh; padding: 13px 12px 12px;
     }
     /* Panel de datos abierto: su «← Sistema solar» y la píldora van
        en la misma fila dentro del panel. El panel apoya su base a
-       138px con 12px de relleno inferior, así que ambos botones
-       comparten base a 150px y 44px de alto; la píldora se apoya en
+       96px con 12px de relleno inferior, así que ambos botones
+       comparten base a 108px y 44px de alto; la píldora se apoya en
        el borde interior derecho (10px del panel + 12px de relleno)
        y los dos se compactan para caber sin solaparse, insignia de
-       cristales incluida. El botón de órbita baja bajo el panel. */
+       cristales incluida. Órbita se queda abajo, en la fila, junto
+       a la velocidad. */
     .deepPanel .panelReturn {
       height: 44px; min-height: 44px; padding: 0 11px;
       font-size: 12.5px; line-height: 42px; max-width: 38vw;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
     body.hasDeepPanel #gameLauncher {
-      left: auto; transform: none;
-      bottom: calc(150px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+      position: fixed; left: auto; transform: none;
+      bottom: calc(108px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
       right: 22px; max-width: calc(100vw - 190px);
     }
     /* El panel de planeta no lleva «Sistema solar»: reserva la fila
        de la píldora para que no pise su última línea de datos */
     #planetPanel { padding-bottom: 68px; }
-    /* Bajo el panel (base 138px), órbita queda en la misma base de
-       92px que sin panel, casi pegada a los botones de velocidad y
-       a 2px del panel; ahí vuelve a la izquierda, porque la píldora
-       va dentro del panel y «Centrar» ocupa la derecha de esa
-       franja: centrarlo los pisaría en pantallas estrechas */
-    body.hasDeepPanel #orbitBtn {
-      left: 14px; right: auto; max-width: 42vw;
-      bottom: calc(92px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
-    }
-    /* Bajo el panel, «Centrar» y el pulso comparten la franja del
-       botón de órbita, sin tapar el panel ni la píldora */
-    body.hasDeepPanel #centerBtn {
-      bottom: calc(92px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
-    }
-    body.hasDeepPanel #pulseIndicator {
-      bottom: calc(96px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
-    }
     body.hasDeepPanel #gamePanel {
-      bottom: calc(202px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
-      max-height: calc(100dvh - 236px);
+      bottom: calc(160px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+      max-height: calc(100dvh - 194px);
     }
     #toast {
-      bottom: calc(144px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+      bottom: calc(94px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
     }
     body.hasDeepPanel #toast {
-      bottom: calc(206px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+      bottom: calc(164px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
     }
     .panel-orion { max-height: 48vh; }
     .deepPanel h2 { font-size: 20px; }
     .deepPanel li { font-size: 13px; padding-top: 3px; padding-bottom: 3px; }
   }
 
+  @media (max-width: 380px) {
+    /* Teléfonos estrechos: la velocidad también se compacta para
+       que la fila entera quepa centrada */
+    #speedReadout { font-size: 11.5px; }
+    .thrRow { gap: 4px; }
+    .thrBtn { width: 38px; height: 38px; font-size: 19px; }
+    #stopBtn { width: 33px; height: 33px; }
+    #status { font-size: 11px; }
+    #centerBtn { font-size: 12px; padding: 6px 10px; }
+  }
+  @media (max-width: 340px) {
+    .thrRow { gap: 4px; }
+    .thrBtn { width: 34px; height: 34px; font-size: 17px; }
+    #stopBtn { width: 30px; height: 30px; font-size: 11px; }
+  }
+
+  /* ---------- Anchos intermedios: la misma fila inferior ----------
+     Entre el teléfono y el escritorio ancho sobra sitio para la
+     fila completa con las píldoras grandes (46px) y la velocidad
+     de siempre (58px), centrada y pegada abajo como en el
+     teléfono. Estado a la izquierda y lectura de velocidad sobre
+     sus botones, en la línea de encima; «Centrar» al centro de
+     esa línea. Los paneles se abren encima de todo eso; con un
+     panel de datos abierto, el de Naves/Minería se pega a la
+     derecha para taparlo lo menos posible. */
+  @media (min-width: 641px) and (max-width: 1023px) {
+    #dockRow { gap: 8px; padding: 0 14px 12px; }
+    #gameLauncher {
+      position: relative; left: auto; right: auto; bottom: auto;
+      transform: none; height: 46px; min-height: 46px;
+    }
+    #orbitBtn, #returnBtn {
+      position: relative; left: auto; right: auto; bottom: auto;
+      height: 46px; min-height: 46px;
+      padding: 0 18px; line-height: 44px; white-space: nowrap;
+    }
+    #bottombar {
+      bottom: calc(74px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+      padding: 0 14px; align-items: center;
+    }
+    #status { flex: none; max-width: calc(50vw - 70px); }
+    #centerBtn {
+      position: fixed; left: 50%; transform: translateX(-50%);
+      bottom: calc(72px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+      white-space: nowrap; background: rgba(10,20,38,.78);
+      box-shadow: 0 6px 20px rgba(0,0,10,.5);
+    }
+    #gamePanel {
+      right: auto; left: calc(50% - 169px);
+      bottom: calc(108px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+      max-height: calc(100dvh - 138px);
+    }
+    body.hasDeepPanel #gamePanel { left: auto; right: 14px; }
+    .deepPanel, body.hasOrbitBtn .deepPanel {
+      bottom: calc(108px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    }
+    #pulseIndicator {
+      bottom: calc(106px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    }
+    #sonicPrompt {
+      bottom: calc(108px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    }
+    #toast {
+      bottom: calc(106px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    }
+  }
+
   /* ---------- Escritorio ancho: Naves/Minería y órbita al centro ----------
      En la web sobra espacio en el centro inferior, así que la píldora
-     Naves/Minería y «Salir de órbita» (o «Orbitar …») bajan a la misma
-     fila que los botones de velocidad, centrados en pantalla: los de
-     velocidad miden 58px con la base a 14px (centro a 43px del borde)
-     y estas píldoras miden 46px con la base a 20px (mismo centro).
-     Sin botón de órbita, la píldora va centrada sola; cuando aparece,
-     órbita se apoya a la izquierda del centro y la píldora se corre a
-     la derecha, y el grupo entero queda centrado. El panel de
-     Naves/Minería se abre justo encima del grupo. La línea de estado
-     se acota para no meterse bajo las píldoras (se parte en dos líneas
-     si hace falta, sin recortar distancias) y «Centrar» pasa al hueco
-     libre sobre el acelerador, a la derecha. Solo desde 1024px: por
-     debajo no caben engranaje + estado + grupo + acelerador en una
-     fila; en el teléfono el mismo grupo va centrado en la fila de
-     encima del estado (ver los bloques móviles). */
+     Naves/Minería y «Salir de órbita» (o «Orbitar …», o «Sistema
+     solar» en un destino especial) bajan a la misma fila que los
+     botones de velocidad, centrados en pantalla: los de velocidad
+     miden 58px con la base a 14px (centro a 43px del borde) y estas
+     píldoras miden 46px con la base a 20px (mismo centro). Sin botón
+     vecino, la píldora va centrada sola; cuando aparece, se apoya a
+     la izquierda del centro y la píldora se corre a la derecha, y el
+     grupo entero queda centrado. El panel de Naves/Minería se abre
+     justo encima del grupo. Sin home ni engranaje abajo, el estado
+     arranca en el borde izquierdo y se acota para no meterse bajo
+     las píldoras (se parte en dos líneas si hace falta, sin recortar
+     distancias) y «Centrar» pasa al hueco libre sobre el
+     acelerador, a la derecha. Solo desde 1024px: por debajo no caben
+     estado + grupo + acelerador en una fila; en el teléfono y en
+     anchos intermedios la fila entera (órbita + Naves/Minería +
+     velocidad) va centrada y pegada abajo, con el estado y la
+     lectura de velocidad en la línea de encima (ver los bloques
+     anteriores). */
   @media (min-width: 1024px) {
     #gameLauncher {
       right: auto; left: 50%; height: 46px;
@@ -1298,8 +1414,9 @@
       transform: translateX(-50%);
       transition: transform .24s ease;
     }
-    body.hasOrbitBtn #gameLauncher { transform: translateX(6px); }
-    #orbitBtn {
+    body.hasOrbitBtn #gameLauncher,
+    body.hasReturnBtn #gameLauncher { transform: translateX(6px); }
+    #orbitBtn, #returnBtn {
       left: auto; right: calc(50% + 6px); height: 46px; min-height: 46px;
       bottom: calc(20px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
       padding: 0 18px; line-height: 44px;
@@ -1312,8 +1429,15 @@
     /* Con un panel de datos abierto a la izquierda, el de Naves/
        Minería se corre un poco a la derecha para no taparlo */
     body.hasDeepPanel #gamePanel { left: calc(50% - 118px); }
-    #status { max-width: calc(50vw - 240px); }
-    body.hasOrbitBtn #status { max-width: calc(50vw - 350px); }
+    /* La velocidad vuelve a su esquina: la fila flex solo manda
+       por debajo de 1024px */
+    #throttle {
+      position: fixed; right: 14px;
+      bottom: calc(14px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    }
+    #status { max-width: calc(50vw - 176px); }
+    body.hasOrbitBtn #status,
+    body.hasReturnBtn #status { max-width: calc(50vw - 286px); }
     #centerBtn {
       position: fixed; right: 14px;
       bottom: calc(104px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
@@ -1321,10 +1445,7 @@
       box-shadow: 0 6px 20px rgba(0,0,10,.5);
     }
   }
-  @media (min-width: 1024px) and (prefers-reduced-motion: reduce) {
-    #gameLauncher { transition: none; }
-  }
-  @media (max-width: 640px) and (prefers-reduced-motion: reduce) {
+  @media (prefers-reduced-motion: reduce) {
     #gameLauncher { transition: none; }
   }
 </style>
@@ -1364,6 +1485,46 @@
     <div id="elementRows"></div>
   </nav>
 </header>
+
+<div id="topTools">
+  <a id="homeBtn" href="https://miniuniverso1.netlify.app/" aria-label="Volver al inicio" title="Volver al inicio">
+    <svg class="homeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+         stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M4 11.2 12 4l8 7.2"/>
+      <path d="M6.2 9.6V20h11.6V9.6"/>
+    </svg>
+  </a>
+  <div id="settingsWrap">
+    <div id="settingsPanel" role="group" aria-label="Ajustes" aria-hidden="true">
+      <button id="soundBtn" type="button" aria-pressed="true">🔊 Sonido</button>
+      <button id="musicBtn" type="button" aria-pressed="true">🎵 Música</button>
+      <button id="vibrateBtn" type="button" aria-pressed="true">📳 Efectos</button>
+      <button id="vibrateTestBtn" type="button">📳 Probar</button>
+      <div id="vibrateTestMsg" aria-live="polite"></div>
+      <p id="controlsHint">🖐 Arrastra · pellizca · +/− · espacio</p>
+      <p id="texCredit">Texturas: <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a>
+        (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>) ·
+        Fotos: NASA/ESA · Mapas: Cassini/Galileo (NASA/JPL)</p>
+    </div>
+    <button id="gearBtn" type="button" aria-label="Ajustes" aria-haspopup="true"
+            aria-expanded="false" aria-controls="settingsPanel">
+      <svg class="gearIcon" viewBox="0 0 24 24" aria-hidden="true">
+        <g fill="currentColor">
+          <rect x="10.7" y="2.1" width="2.6" height="4.6" rx="0.8"/>
+          <rect x="10.7" y="2.1" width="2.6" height="4.6" rx="0.8" transform="rotate(45 12 12)"/>
+          <rect x="10.7" y="2.1" width="2.6" height="4.6" rx="0.8" transform="rotate(90 12 12)"/>
+          <rect x="10.7" y="2.1" width="2.6" height="4.6" rx="0.8" transform="rotate(135 12 12)"/>
+          <rect x="10.7" y="2.1" width="2.6" height="4.6" rx="0.8" transform="rotate(180 12 12)"/>
+          <rect x="10.7" y="2.1" width="2.6" height="4.6" rx="0.8" transform="rotate(225 12 12)"/>
+          <rect x="10.7" y="2.1" width="2.6" height="4.6" rx="0.8" transform="rotate(270 12 12)"/>
+          <rect x="10.7" y="2.1" width="2.6" height="4.6" rx="0.8" transform="rotate(315 12 12)"/>
+        </g>
+        <circle cx="12" cy="12" r="6.2" fill="none" stroke="currentColor" stroke-width="2.5"/>
+        <circle cx="12" cy="12" r="2.3" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      </svg>
+    </button>
+  </div>
+</div>
 
 <div id="toast">🌍 Tierra · ⛏ empieza en la Luna: ◆10</div>
 
@@ -1513,6 +1674,8 @@
 </section>
 <div id="pulseIndicator" aria-hidden="true"><span class="dotPulse">●</span> 1,337 s</div>
 <div id="orionLabels" aria-hidden="true"></div>
+<!-- Fila inferior: órbita / Sistema solar + Naves/Minería + velocidad -->
+<div id="dockRow">
 <button class="actionBtn" id="returnBtn" type="button">← Sistema solar</button>
 <button id="orbitBtn" type="button" aria-label="Salir de la órbita de la Tierra">⟳ Salir de órbita</button>
 
@@ -1534,6 +1697,16 @@
     <span id="gameReady"></span>
   </button>
   <span id="gameWallet" aria-hidden="true"><span id="gameRes">◆ 0</span></span>
+</div>
+
+<div id="throttle">
+  <div id="speedReadout"><span id="speedVal">0 km/s</span></div>
+  <div class="thrRow">
+    <button class="thrBtn" id="slowBtn" type="button" aria-label="Reducir velocidad">−</button>
+    <button class="thrBtn" id="stopBtn" type="button" aria-label="Parar">■</button>
+    <button class="thrBtn" id="fastBtn" type="button" aria-label="Aumentar velocidad">+</button>
+  </div>
+</div>
 </div>
 
 <section id="gamePanel" role="dialog" data-view="mining" aria-label="Minería" aria-hidden="true">
@@ -1581,55 +1754,10 @@
 </section>
 
 <footer id="bottombar">
-  <a id="homeBtn" href="https://miniuniverso1.netlify.app/" aria-label="Volver al inicio" title="Volver al inicio">
-    <svg class="homeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-         stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M4 11.2 12 4l8 7.2"/>
-      <path d="M6.2 9.6V20h11.6V9.6"/>
-    </svg>
-  </a>
-  <div id="settingsWrap">
-    <div id="settingsPanel" role="group" aria-label="Ajustes" aria-hidden="true">
-      <button id="soundBtn" type="button" aria-pressed="true">🔊 Sonido</button>
-      <button id="musicBtn" type="button" aria-pressed="true">🎵 Música</button>
-      <button id="vibrateBtn" type="button" aria-pressed="true">📳 Efectos</button>
-      <button id="vibrateTestBtn" type="button">📳 Probar</button>
-      <div id="vibrateTestMsg" aria-live="polite"></div>
-      <p id="controlsHint">🖐 Arrastra · pellizca · +/− · espacio</p>
-      <p id="texCredit">Texturas: <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a>
-        (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>) ·
-        Fotos: NASA/ESA · Mapas: Cassini/Galileo (NASA/JPL)</p>
-    </div>
-    <button id="gearBtn" type="button" aria-label="Ajustes" aria-haspopup="true"
-            aria-expanded="false" aria-controls="settingsPanel">
-      <svg class="gearIcon" viewBox="0 0 24 24" aria-hidden="true">
-        <g fill="currentColor">
-          <rect x="10.7" y="2.1" width="2.6" height="4.6" rx="0.8"/>
-          <rect x="10.7" y="2.1" width="2.6" height="4.6" rx="0.8" transform="rotate(45 12 12)"/>
-          <rect x="10.7" y="2.1" width="2.6" height="4.6" rx="0.8" transform="rotate(90 12 12)"/>
-          <rect x="10.7" y="2.1" width="2.6" height="4.6" rx="0.8" transform="rotate(135 12 12)"/>
-          <rect x="10.7" y="2.1" width="2.6" height="4.6" rx="0.8" transform="rotate(180 12 12)"/>
-          <rect x="10.7" y="2.1" width="2.6" height="4.6" rx="0.8" transform="rotate(225 12 12)"/>
-          <rect x="10.7" y="2.1" width="2.6" height="4.6" rx="0.8" transform="rotate(270 12 12)"/>
-          <rect x="10.7" y="2.1" width="2.6" height="4.6" rx="0.8" transform="rotate(315 12 12)"/>
-        </g>
-        <circle cx="12" cy="12" r="6.2" fill="none" stroke="currentColor" stroke-width="2.5"/>
-        <circle cx="12" cy="12" r="2.3" fill="none" stroke="currentColor" stroke-width="1.8"/>
-      </svg>
-    </button>
-  </div>
   <div id="status">
     <div id="distLine"></div>
   </div>
   <button id="centerBtn" type="button" aria-label="Centrar en el destino">◎ Centrar</button>
-  <div id="throttle">
-    <div id="speedReadout"><span id="speedVal">0 km/s</span></div>
-    <div class="thrRow">
-      <button class="thrBtn" id="slowBtn" type="button" aria-label="Reducir velocidad">−</button>
-      <button class="thrBtn" id="stopBtn" type="button" aria-label="Parar">■</button>
-      <button class="thrBtn" id="fastBtn" type="button" aria-label="Aumentar velocidad">+</button>
-    </div>
-  </div>
 </footer>
 
 <div id="err" role="alert"></div>
@@ -7270,9 +7398,12 @@
   var toast = document.getElementById('toast');
   var centerBtn = document.getElementById('centerBtn');
   /* ---------- Menú por categorías ----------
-     Fila superior: tipos de elemento. Fila inferior: los elementos del
-     tipo activo. Cada destino vive en una sola categoría; el orden de
-     `items` es el orden de los chips dentro de su fila. */
+     Fila superior: tipos de elemento, siempre visible. Los elementos
+     de un tipo solo se despliegan al tocar su categoría (tocarla otra
+     vez, elegir un destino o tocar fuera del menú los oculta), para
+     minimizar opciones y dar protagonismo al paisaje. Cada destino
+     vive en una sola categoría; el orden de `items` es el orden de
+     los chips dentro de su fila. */
   var CATEGORIES = [
     { id: 'planetas', label: 'Planetas', icon: '🪐', items: [
       'Mercurio', 'Venus', 'Tierra', 'Marte', 'Júpiter', 'Saturno',
@@ -7311,12 +7442,14 @@
     });
   });
 
+  var chipsNavEl = document.getElementById('chips');
   var categoryChipsEl = document.getElementById('categoryChips');
   var elementRowsEl = document.getElementById('elementRows');
   var chipBtns = {};
   var catBtns = {};
   var categoryRows = {};
-  var activeCategory = 'planetas';
+  /* Categoría con el submenú desplegado; null = solo se ven los tipos */
+  var activeCategory = null;
   var currentDestName = null;
 
   function scrollChipIntoRow(btn) {
@@ -7328,37 +7461,55 @@
   }
   function updateCategoryIndicator() {
     var hereCat = currentDestName ? categoryOf[currentDestName] : null;
+    elementRowsEl.classList.toggle('open', !!activeCategory);
     CATEGORIES.forEach(function (cat) {
       var btn = catBtns[cat.id];
       btn.classList.toggle('active', cat.id === activeCategory);
       btn.classList.toggle('hasCurrent', cat.id === hereCat);
       btn.setAttribute('aria-selected', cat.id === activeCategory ? 'true' : 'false');
+      btn.setAttribute('aria-expanded', cat.id === activeCategory ? 'true' : 'false');
       btn.setAttribute('aria-label', cat.label + ', ' + cat.items.length +
         (cat.items.length === 1 ? ' destino' : ' destinos') +
         (cat.id === hereCat ? ' · estás aquí' : ''));
       categoryRows[cat.id].classList.toggle('active', cat.id === activeCategory);
     });
   }
-  function selectCategory(id, scroll) {
-    activeCategory = id;
+  /* Tocar una categoría despliega sus destinos; tocarla otra vez los oculta */
+  function toggleCategory(id) {
+    activeCategory = activeCategory === id ? null : id;
     updateCategoryIndicator();
-    if (scroll !== false) scrollChipIntoRow(catBtns[id]);
+    if (activeCategory) scrollChipIntoRow(catBtns[id]);
   }
+  function closeCategoryMenu() {
+    if (!activeCategory) return;
+    activeCategory = null;
+    updateCategoryIndicator();
+  }
+  /* Tocar fuera del menú (escena, botones de abajo, home/engranaje…)
+     oculta el submenú. Solo escucha: no toca el gesto, así que el
+     arrastre y el pellizco siguen igual. */
+  document.addEventListener('pointerdown', function (ev) {
+    if (activeCategory && !chipsNavEl.contains(ev.target)) closeCategoryMenu();
+  }, { passive: true });
 
   CATEGORIES.forEach(function (cat) {
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'chip catChip';
     btn.setAttribute('role', 'tab');
+    btn.setAttribute('aria-expanded', 'false');
+    btn.setAttribute('aria-controls', 'elementRow-' + cat.id);
     btn.innerHTML = '<span aria-hidden="true">' + cat.icon + '</span>' + cat.label +
       '<span class="catCount" aria-hidden="true">' + cat.items.length + '</span>' +
+      '<span class="catChevron" aria-hidden="true">▾</span>' +
       '<span class="locDot" aria-hidden="true"></span>';
-    btn.addEventListener('click', function () { selectCategory(cat.id); });
+    btn.addEventListener('click', function () { toggleCategory(cat.id); });
     categoryChipsEl.appendChild(btn);
     catBtns[cat.id] = btn;
 
     var row = document.createElement('div');
     row.className = 'chipRow elementRow';
+    row.id = 'elementRow-' + cat.id;
     row.setAttribute('role', 'tabpanel');
     row.setAttribute('aria-label', cat.label);
     elementRowsEl.appendChild(row);
@@ -7376,11 +7527,15 @@
     btn.innerHTML = b.chipIcon
       ? '<span class="' + (b.chipIconClass || '') + '">' + b.chipIcon + '</span>' + (b.chipLabel || b.name)
       : '<span class="dot" style="background:' + b.dot + ';color:' + b.dot + '"></span>' + (b.chipLabel || b.name);
-    btn.addEventListener('click', function () { travelTo(b); });
+    /* Elegir destino oculta el submenú: queda solo la fila de tipos */
+    btn.addEventListener('click', function () {
+      closeCategoryMenu();
+      travelTo(b);
+    });
     categoryRows[categoryOf[b.name] || 'planetas'].appendChild(btn);
     chipBtns[b.name] = btn;
   });
-  selectCategory(activeCategory, false);
+  updateCategoryIndicator(); /* arranca con el submenú oculto */
 
   /* rueda del ratón sobre una fila: desplaza la fila, no la cámara */
   document.querySelectorAll('.chipRow').forEach(function (row) {
@@ -8426,7 +8581,10 @@
   bbChip.setAttribute('aria-label', 'Simulación del Big Bang');
   categoryRows.universo.insertBefore(bbChip, categoryRows.universo.firstChild);
   chipBtns['Big Bang'] = bbChip;
-  bbChip.addEventListener('click', enterBigBang);
+  bbChip.addEventListener('click', function () {
+    closeCategoryMenu(); /* elegir destino oculta el submenú, como el resto */
+    enterBigBang();
+  });
 
   function bbEraIndex(p) {
     var idx = 0;
@@ -11218,7 +11376,7 @@
       document.head.appendChild(el);
     });
   }
-  /* Si algo tarda  /* Si algo tarda muchísimo, la pantalla lo dice en vez de girar en
+  /* Si algo tarda muchísimo, la pantalla lo dice en vez de girar en
      silencio para siempre. */
   setTimeout(function () {
     if (!bootDone && !bootFailed) {
