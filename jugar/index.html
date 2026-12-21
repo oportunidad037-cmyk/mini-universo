@@ -1824,6 +1824,7 @@
       ⛏ Empieza en la <b>Luna</b>: viaje ◆10<br>
       ⚡ Compra el viaje de cada destino, o vuela a mano con <b>+</b> y toca <b>⟳ Orbitar</b><br>
       👥 Estando ahí: despliega, retira y recoge el mineral a tu 📦 bodega<br>
+      🏭 Al desplegar, su maquinaria trabaja en el mundo: taladros, humo y luces<br>
       🪨 Cada destino produce un recurso real —helio-3, hielo, metano…—<br>
       🏭 Refina aquí al <b>100 %</b> o canjea en la 🌍 Tierra con <b>+15 %</b><br>
       <span class="gameFine">◆ solo del juego · progreso guardado aquí · producen al volver (máx. 8 h)</span></p>
@@ -10562,6 +10563,616 @@
     return Math.round(45 * Math.pow(1.7, game.crewTotal - 3) / 5) * 5;
   }
 
+  /* ================= Maquinaria minera visible =================
+     Cuando un destino tiene tripulación desplegada, su mundo lo
+     muestra: tres sitios de extracción repartidos por la superficie
+     (así siempre hay alguno en la cara visible) con plataforma,
+     módulo refinería, torre con taladro futurista girando y
+     subiendo/bajando, brazo articulado, rover patrullando, panel
+     solar, antena con baliza, luces cálidas y una columna sutil de
+     humo/polvo (vapor en los mundos de hielo y en los gigantes).
+     En los gigantes sin superficie la planta flota sobre las nubes
+     con aerostatos e impulsores; en Saturno cosecha el hielo de los
+     anillos; en cometas y Bennu va anclada con patas y cables; en
+     TRAPPIST-1 hay un sitio en cada mundo habitable (e, f y g).
+     La maquinaria se crea solo al acercarse a un mundo minado, se
+     apaga lejos o sin tripulación y gira con la superficie, así que
+     entra y sale por el borde como una instalación de verdad. Más
+     tripulación = trabajo más intenso (taladro, humo, dron desde 3).
+     No toca producción, precios ni guardado: es solo la señal visual
+     de que ahí se está minando. */
+  var MINING_RIG_STYLE = {
+    luna:      { r: 4.6,  u: 0.40, kind: 'surface', plume: 0xc9c2b8 },
+    bennu:     { r: 5.3,  u: 0.44, kind: 'anchor',  plume: 0x9a8f80 },
+    marte:     { r: 11,   u: 0.64, kind: 'surface', plume: 0xd89a72 },
+    mercurio:  { r: 8,    u: 0.50, kind: 'surface', plume: 0xa89f92 },
+    venus:     { r: 14,   u: 0.82, kind: 'float',   plume: 0xe8c47a },
+    halley:    { r: 5.0,  u: 0.74, kind: 'anchor',  plume: 0xcfe4f2 },
+    jupiter:   { r: 38,   u: 2.15, kind: 'float',   plume: 0xe8d3ac },
+    cometa67p: { r: 6.5,  u: 0.66, kind: 'anchor',  plume: 0xcfe4f2 },
+    europa:    { r: 8,    u: 0.52, kind: 'ice',     plume: 0xeaf6ff },
+    saturno:   { r: 32,   u: 1.85, kind: 'ring',    plume: 0xf2e2bc },
+    urano:     { r: 22,   u: 1.28, kind: 'float',   plume: 0xbfe6ea },
+    titan:     { r: 9.5,  u: 0.58, kind: 'surface', plume: 0xf0a84e },
+    encelado:  { r: 5.5,  u: 0.42, kind: 'ice',     plume: 0xeaf6ff },
+    neptuno:   { r: 21,   u: 1.22, kind: 'float',   plume: 0x8fb6ff },
+    pluton:    { r: 6.5,  u: 0.46, kind: 'ice',     plume: 0xd8b48f },
+    proxima:   { r: 22,   u: 1.28, kind: 'surface', plume: 0x9fd8c8 },
+    pegasi51:  { r: 33,   u: 1.90, kind: 'float',   plume: 0xffbe78 },
+    hd189733:  { r: 34,   u: 1.95, kind: 'float',   plume: 0x8cc8ff },
+    trappist:  { r: 8.5,  u: 1.08, kind: 'surface', plume: 0xffb08a },
+    k218:      { r: 27,   u: 1.55, kind: 'float',   plume: 0x9fd8e8 },
+    kepler16:  { r: 30,   u: 1.72, kind: 'float',   plume: 0xffc98a },
+    kepler186: { r: 24,   u: 1.38, kind: 'surface', plume: 0xe8b05c }
+  };
+  var miningRigs = {};   /* id de destino -> maquinaria creada */
+  var miningTime = 0;
+  var _rigV1 = new THREE.Vector3(), _rigV2 = new THREE.Vector3(),
+      _rigV3 = new THREE.Vector3();
+  function miningBodyOf(pl) {
+    for (var i = 0; i < bodies.length; i++) {
+      if (bodies[i].name === pl.bodyName) return bodies[i];
+    }
+    return null;
+  }
+  function miningHash(id) {
+    var h = 2166136261;
+    for (var i = 0; i < id.length; i++) {
+      h ^= id.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+  /* Geometrías compartidas de unidad: cada pieza se escala, así los
+     tres sitios de un mundo no multiplican memoria ni carga. */
+  var RIG_GEO = null;
+  function rigGeo() {
+    if (!RIG_GEO) {
+      RIG_GEO = {
+        box: new THREE.BoxGeometry(1, 1, 1),
+        cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 20),
+        cyl8: new THREE.CylinderGeometry(0.5, 0.5, 1, 8),
+        sphere: new THREE.SphereGeometry(0.5, 20, 14),
+        cone: new THREE.ConeGeometry(0.5, 1, 20),
+        torus: new THREE.TorusGeometry(0.5, 0.055, 10, 40)
+      };
+    }
+    return RIG_GEO;
+  }
+  function rigPart(parent, geo, mat, sx, sy, sz, x, y, z, rx, ry, rz) {
+    var m = new THREE.Mesh(geo, mat);
+    m.scale.set(sx, sy, sz);
+    m.position.set(x, y, z);
+    m.rotation.set(rx || 0, ry || 0, rz || 0);
+    m.renderOrder = 4;
+    parent.add(m);
+    return m;
+  }
+  function rBox(p, m, w, h, d, x, y, z, rx, ry, rz) {
+    return rigPart(p, rigGeo().box, m, w, h, d, x, y, z, rx, ry, rz);
+  }
+  function rCyl(p, m, r, len, x, y, z, rx, ry, rz, seg8) {
+    return rigPart(p, seg8 ? rigGeo().cyl8 : rigGeo().cyl, m,
+      r * 2, len, r * 2, x, y, z, rx, ry, rz);
+  }
+  function rBall(p, m, r, x, y, z, sy) {
+    return rigPart(p, rigGeo().sphere, m, r * 2, r * 2 * (sy || 1), r * 2,
+      x, y, z);
+  }
+  function rCone(p, m, r, h, x, y, z, rx, ry, rz) {
+    return rigPart(p, rigGeo().cone, m, r * 2, h, r * 2, x, y, z, rx, ry, rz);
+  }
+  function rTorus(p, m, r, x, y, z, rx, ry, rz) {
+    var s = r * 2;
+    return rigPart(p, rigGeo().torus, m, s, s, s, x, y, z, rx, ry, rz);
+  }
+  function rStrut(p, m, ax, ay, az, bx, by, bz, r) {
+    var a = new THREE.Vector3(ax, ay, az), b = new THREE.Vector3(bx, by, bz);
+    var dir = b.clone().sub(a), len = dir.length();
+    var mesh = new THREE.Mesh(rigGeo().cyl8, m);
+    mesh.scale.set(r * 2, len, r * 2);
+    mesh.position.copy(a).add(b).multiplyScalar(0.5);
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0),
+      dir.normalize());
+    mesh.renderOrder = 4;
+    p.add(mesh);
+    return mesh;
+  }
+  function rigGlow(parent, color, scale, x, y, z, opacity, additive) {
+    var mat = new THREE.SpriteMaterial({
+      map: glowTex, color: color, transparent: true, opacity: 0,
+      blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+      depthWrite: false, depthTest: true
+    });
+    var s = new THREE.Sprite(mat);
+    s.scale.set(scale, scale, 1);
+    s.position.set(x, y, z);
+    s.renderOrder = additive ? 7 : 6;
+    s.userData.baseOpacity = opacity;
+    parent.add(s);
+    return s;
+  }
+  function miningMaterials(pl) {
+    var mats = {
+      hull: craftMat(0xd9e0e8, { mode: 2, spec: 0.5, emissive: 0.07 }),
+      dark: craftMat(0x39434e, { mode: 2, spec: 0.35, emissive: 0.04 }),
+      accent: craftMat(parseInt(pl.color.slice(1), 16),
+        { mode: 2, spec: 0.55, emissive: 0.30 }),
+      tank: craftMat(0xb9c4cf, { mode: 2, spec: 0.8, emissive: 0.05 }),
+      solar: craftMat(0x1e4484, { mode: 1, color2: 0x081a38, spec: 0.85,
+        emissive: 0.06, double: true }),
+      window: new THREE.MeshBasicMaterial({ color: 0x9fe8ff,
+        transparent: true, opacity: 0.95 }),
+      warm: new THREE.MeshBasicMaterial({ color: 0xffd98c,
+        transparent: true, opacity: 0.95 }),
+      beacon: new THREE.MeshBasicMaterial({ color: 0xff5a4d,
+        transparent: true, opacity: 1 })
+    };
+    mats.fadeList = [
+      { mat: mats.hull, kind: 'uFade', base: 1 },
+      { mat: mats.dark, kind: 'uFade', base: 1 },
+      { mat: mats.accent, kind: 'uFade', base: 1 },
+      { mat: mats.tank, kind: 'uFade', base: 1 },
+      { mat: mats.solar, kind: 'uFade', base: 1 },
+      { mat: mats.window, kind: 'opacity', base: 0.95 },
+      { mat: mats.warm, kind: 'opacity', base: 0.95 }
+    ];
+    return mats;
+  }
+  /* Un sitio de extracción, en unidades locales (la plataforma mide
+     ~3,1 de ancho y la torre ~2,7 de alto; el sitio se escala según
+     el mundo). variant 0 = planta completa con dron, 1 y 2 = torres
+     algo menores repartidas por el mundo. */
+  function buildMiningSite(pl, style, mats, variant, seed) {
+    var site = new THREE.Group();
+    var rand = mulberry(seed);
+    var anim = { phase: rand() * Math.PI * 2, smoke: [], sparks: [],
+                 thrusters: [], rotors: [], wheels: [] };
+    var floaty = style.kind === 'float', ringy = style.kind === 'ring',
+        anchory = style.kind === 'anchor', icy = style.kind === 'ice';
+
+    /* plataforma */
+    if (ringy) {
+      rBox(site, mats.dark, 3.2, 0.18, 1.8, 0, 0.09, 0);
+      rBox(site, mats.accent, 3.24, 0.07, 0.12, 0, 0.20, 0.86);
+      rBox(site, mats.accent, 3.24, 0.07, 0.12, 0, 0.20, -0.86);
+      /* embudo cosechador bajo la plataforma, metido en el anillo */
+      rCone(site, mats.tank, 0.85, 1.0, -0.6, -0.55, 0, Math.PI);
+      rStrut(site, mats.dark, -1.5, 0, 0.8, -2.1, -0.85, 1.25, 0.045);
+      rStrut(site, mats.dark, 1.5, 0, -0.8, 2.1, -0.85, -1.25, 0.045);
+    } else {
+      rCyl(site, mats.accent, 1.66, 0.08, 0, 0.04, 0, 0, 0, 0, true);
+      rCyl(site, mats.dark, 1.56, 0.18, 0, 0.12, 0, 0, 0, 0, true);
+      rTorus(site, mats.accent, 1.28, 0, 0.22, 0, Math.PI / 2);
+    }
+    if (anchory) { /* patas y cables de anclaje al núcleo */
+      [[-1.25, -1.25], [1.25, -1.25], [-1.25, 1.25], [1.25, 1.25]]
+        .forEach(function (c) {
+          rStrut(site, mats.dark, c[0] * 0.82, 0.12, c[1] * 0.82,
+            c[0] * 1.45, -0.92, c[1] * 1.45, 0.05);
+          rBall(site, mats.tank, 0.13, c[0] * 1.45, -0.95, c[1] * 1.45);
+        });
+      rStrut(site, mats.dark, 0.95, 2.45, 0.28, 2.25, -0.75, 1.55, 0.022);
+      rStrut(site, mats.dark, 0.95, 2.45, 0.28, -2.0, -0.75, -1.5, 0.022);
+    }
+    if (floaty) { /* impulsores y manguera de admisión a las nubes */
+      [[-1.0, -0.72], [1.0, -0.72], [-1.0, 0.72], [1.0, 0.72]]
+        .forEach(function (c) {
+          rCone(site, mats.dark, 0.24, 0.42, c[0], -0.22, c[1], Math.PI);
+          anim.thrusters.push(rigGlow(site, 0x8fe8ff, 0.8,
+            c[0], -0.62, c[1], 0.4, true));
+        });
+      rCyl(site, mats.tank, 0.17, 1.85, 0.95, -0.85, 0.28);
+      rTorus(site, mats.accent, 0.24, 0.95, -1.55, 0.28, Math.PI / 2);
+      /* aerostatos que sostienen la planta sobre las nubes */
+      [[-0.95, 3.2, -0.55, mats.hull], [1.05, 3.42, 0.3, mats.accent]]
+        .forEach(function (b) {
+          rBall(site, b[3], 0.58, b[0], b[1], b[2], 0.82);
+          rTorus(site, mats.dark, 0.59, b[0], b[1], b[2], Math.PI / 2);
+          rStrut(site, mats.dark, b[0], b[1] - 0.45, b[2],
+            b[0] * 0.72, 0.9, b[2] * 0.8, 0.025);
+        });
+    }
+    if (icy) { /* charco de deshielo brillante junto al taladro */
+      rCyl(site, mats.window, 0.88, 0.045, 0.95, 0.20, 0.28);
+      rCone(site, mats.hull, 0.16, 0.62, -1.72, 0.28, 0.95);
+      rCone(site, mats.hull, 0.12, 0.46, 1.78, 0.20, -0.72);
+      rCone(site, mats.hull, 0.13, 0.52, -0.55, 0.22, 1.82);
+    }
+    if (!floaty && !ringy) { /* rocas del entorno */
+      rBall(site, mats.dark, 0.34, -2.35, -0.10, -1.15, 0.62);
+      rBall(site, mats.dark, 0.24, 2.45, -0.08, -0.55, 0.6);
+      rBall(site, mats.dark, 0.20, -1.15, -0.06, -2.4, 0.6);
+    }
+
+    /* módulo refinería con techo curvo y ventanas */
+    rBox(site, mats.hull, 1.78, 0.78, 0.98, -0.78, 0.60, -0.48);
+    rCyl(site, mats.tank, 0.49, 1.78, -0.78, 0.97, -0.48, 0, 0, Math.PI / 2);
+    [-1.28, -0.78, -0.28].forEach(function (wx) {
+      rBox(site, mats.window, 0.30, 0.17, 0.05, wx, 0.68, 0.03);
+    });
+    rBox(site, mats.accent, 1.8, 0.09, 1.0, -0.78, 0.26, -0.48);
+    /* chimenea de la refinería: de aquí sale el humo */
+    rCyl(site, mats.dark, 0.13, 0.78, -0.32, 1.34, -0.72);
+    rCone(site, mats.accent, 0.21, 0.24, -0.32, 1.82, -0.72);
+    anim.emitter = new THREE.Vector3(-0.32, 1.98, -0.72);
+    /* tanque de mineral */
+    rCyl(site, mats.tank, 0.42, 1.3, 0.45, 0.55, -0.94, 0, 0, Math.PI / 2);
+    rTorus(site, mats.accent, 0.44, 0.07, 0.55, -0.94, 0, Math.PI / 2);
+    rTorus(site, mats.accent, 0.44, 0.83, 0.55, -0.94, 0, Math.PI / 2);
+    rStrut(site, mats.dark, 0, 0.30, -0.94, -0.13, 0.12, -1.18, 0.04);
+    rStrut(site, mats.dark, 0.9, 0.30, -0.94, 1.03, 0.12, -1.18, 0.04);
+    rCyl(site, mats.dark, 0.09, 0.42, 0.73, 1.08, -0.94);
+
+    /* cúpula habitable (no en el sitio menor) */
+    if (variant !== 2) {
+      rCyl(site, mats.dark, 0.62, 0.18, -1.05, 0.28, 0.55);
+      rBall(site, mats.hull, 0.58, -1.05, 0.34, 0.55, 0.74);
+      [-0.32, 0, 0.32].forEach(function (dx) {
+        rBall(site, mats.warm, 0.055, -1.05 + dx, 0.52,
+          0.55 + Math.sqrt(Math.max(0.05, 0.34 - dx * dx)) * 0.92);
+      });
+    }
+    /* panel solar */
+    if (variant !== 1) {
+      rCyl(site, mats.dark, 0.05, 0.95, -1.42, 0.62, -1.02);
+      var panel = new THREE.Group();
+      panel.position.set(-1.42, 1.18, -1.02);
+      panel.rotation.set(-0.55, 0.35, 0.16);
+      site.add(panel);
+      rBox(panel, mats.dark, 1.38, 0.05, 0.88, 0, 0, 0);
+      rBox(panel, mats.solar, 1.28, 0.07, 0.78, 0, 0.012, 0);
+    }
+    /* antena con baliza */
+    rCyl(site, mats.dark, 0.035, 1.4, -1.38, 1.72, -0.78);
+    rCone(site, mats.tank, 0.37, 0.26, -1.38, 2.24, -0.78, -1.12);
+    anim.beacon = rBall(site, mats.beacon, 0.09, -1.38, 2.48, -0.78);
+    anim.beaconGlow = rigGlow(site, 0xff6a55, 0.85, -1.38, 2.48, -0.78,
+      0.55, true);
+
+    /* torre del taladro futurista */
+    var dx = 0.95, dz = 0.28;
+    [[-0.46, -0.46], [0.46, -0.46], [-0.46, 0.46], [0.46, 0.46]]
+      .forEach(function (c) {
+        rStrut(site, mats.dark, dx + c[0], 0.18, dz + c[1],
+          dx + c[0] * 0.37, 2.34, dz + c[1] * 0.37, 0.045);
+      });
+    rStrut(site, mats.dark, dx - 0.33, 1.18, dz + 0.33,
+      dx + 0.33, 1.18, dz + 0.33, 0.032);
+    rStrut(site, mats.dark, dx - 0.33, 1.18, dz - 0.33,
+      dx + 0.33, 1.18, dz - 0.33, 0.032);
+    rBox(site, mats.hull, 0.64, 0.42, 0.64, dx, 2.52, dz);
+    rBox(site, mats.accent, 0.66, 0.10, 0.66, dx, 2.36, dz);
+    rCyl(site, mats.dark, 0.30, 0.58, dx, 2.06, dz);
+    rTorus(site, mats.accent, 0.32, dx, 1.84, dz, Math.PI / 2);
+    /* broca: gira y sube/baja perforando */
+    anim.drill = new THREE.Group();
+    anim.drill.position.set(dx, 0, dz);
+    site.add(anim.drill);
+    rCyl(anim.drill, mats.tank, 0.085, 2.1, 0, 1.06, 0);
+    for (var fi = 0; fi < 5; fi++) {
+      var fa = fi * 1.26;
+      rBox(anim.drill, mats.accent, 0.38, 0.055, 0.14,
+        Math.cos(fa) * 0.15, 0.44 + fi * 0.34, Math.sin(fa) * 0.15, 0, -fa, 0.35);
+    }
+    rCone(anim.drill, mats.dark, 0.24, 0.62, 0, 0.30, 0, Math.PI);
+    rigGlow(anim.drill, 0xffb35c, 0.6, 0, 0.14, 0, 0.65, true)
+      .userData.isDrillTip = true;
+    /* boca del pozo, polvo y chispas */
+    rCyl(site, mats.dark, 0.52, 0.07, dx, 0.22, dz);
+    rTorus(site, mats.accent, 0.37, dx, 0.27, dz, Math.PI / 2);
+    anim.dust = rigGlow(site, style.plume, 1.15, dx, 0.42, dz, 0.22, false);
+    for (var si = 0; si < 5; si++) {
+      anim.sparks.push(rigGlow(site, 0xffc98a, 0.2, dx, 0.3, dz, 0.8, true));
+    }
+
+    /* brazo articulado que carga mineral */
+    rCyl(site, mats.dark, 0.30, 0.58, -0.12, 0.48, 0.78);
+    rTorus(site, mats.accent, 0.31, -0.12, 0.76, 0.78, Math.PI / 2);
+    anim.arm = new THREE.Group();
+    anim.arm.position.set(-0.12, 0.84, 0.78);
+    site.add(anim.arm);
+    rBox(anim.arm, mats.hull, 1.58, 0.15, 0.17, 0.74, 0, 0);
+    rBox(anim.arm, mats.accent, 1.58, 0.06, 0.19, 0.74, 0.10, 0);
+    rBall(anim.arm, mats.dark, 0.18, 1.52, 0, 0);
+    var forearm = new THREE.Group();
+    forearm.position.set(1.52, 0, 0);
+    forearm.rotation.z = -1.02;
+    anim.arm.add(forearm);
+    rBox(forearm, mats.hull, 0.98, 0.12, 0.14, 0.44, 0, 0);
+    rCone(forearm, mats.dark, 0.21, 0.44, 0.98, 0, 0, 0, 0, -Math.PI / 2);
+    rBall(forearm, mats.warm, 0.06, 1.12, 0, 0);
+    anim.forearm = forearm;
+
+    /* contenedores: aparecen con 2+ tripulantes en el destino */
+    anim.extra = new THREE.Group();
+    site.add(anim.extra);
+    rBox(anim.extra, mats.accent, 0.52, 0.52, 0.52, 0.72, 0.47, 1.28, 0, 0.4);
+    rBox(anim.extra, mats.hull, 0.40, 0.40, 0.40, 1.18, 0.41, 1.02, 0, -0.3);
+    rBox(anim.extra, mats.tank, 0.44, 0.44, 0.44, 0.82, 0.95, 1.34, 0, 0.15);
+
+    /* rover patrullando alrededor de la plataforma */
+    anim.rover = new THREE.Group();
+    site.add(anim.rover);
+    rBox(anim.rover, mats.hull, 0.80, 0.30, 0.50, 0, 0.38, 0);
+    rBox(anim.rover, mats.dark, 0.44, 0.20, 0.36, -0.08, 0.62, 0);
+    rBox(anim.rover, mats.accent, 0.82, 0.07, 0.52, 0, 0.26, 0);
+    rCyl(anim.rover, mats.dark, 0.035, 0.58, 0.26, 0.88, 0);
+    rBox(anim.rover, mats.dark, 0.24, 0.15, 0.20, 0.26, 1.2, 0);
+    rBall(anim.rover, mats.warm, 0.06, 0.43, 0.44, 0.15);
+    rBall(anim.rover, mats.warm, 0.06, 0.43, 0.44, -0.15);
+    [[-0.30, 0.30], [0.30, 0.30], [-0.30, -0.30], [0.30, -0.30]]
+      .forEach(function (c) {
+        var wheel = rBall(anim.rover, mats.dark, 0.18, c[0], 0.18, c[1]);
+        wheel.scale.z = 0.22;
+        anim.wheels.push(wheel);
+        rStrut(anim.rover, mats.dark, c[0] * 0.55, 0.42, c[1] * 0.72,
+          c[0], 0.20, c[1], 0.032);
+      });
+    anim.roverOnDeck = floaty || ringy;
+
+    /* dron de reconocimiento (planta completa, desde 3 tripulantes) */
+    if (variant === 0) {
+      anim.drone = new THREE.Group();
+      site.add(anim.drone);
+      rBox(anim.drone, mats.dark, 0.48, 0.15, 0.48, 0, 0, 0);
+      rBall(anim.drone, mats.accent, 0.17, 0, 0.13, 0, 0.72);
+      rBall(anim.drone, mats.warm, 0.06, 0, -0.12, 0);
+      rigGlow(anim.drone, 0xffd98c, 0.75, 0, -0.22, 0, 0.5, true)
+        .userData.isDroneGlow = true;
+      [[-0.36, -0.36], [0.36, -0.36], [-0.36, 0.36], [0.36, 0.36]]
+        .forEach(function (c) {
+          rStrut(anim.drone, mats.dark, 0, 0.04, 0, c[0], 0.10, c[1], 0.03);
+          var rotor = new THREE.Group();
+          rotor.position.set(c[0], 0.13, c[1]);
+          anim.drone.add(rotor);
+          rBox(rotor, mats.tank, 0.42, 0.02, 0.08, 0, 0, 0);
+          rBox(rotor, mats.tank, 0.08, 0.02, 0.42, 0, 0, 0);
+          anim.rotors.push(rotor);
+        });
+    }
+
+    /* luces de la plataforma y su halo cálido */
+    [0.78, 2.36, 3.93, 5.5].forEach(function (a) {
+      rBall(site, mats.warm, 0.06, Math.cos(a) * 1.44, 0.28,
+        Math.sin(a) * 1.44);
+    });
+    anim.glow = rigGlow(site, 0xffd9a0, 2.7, 0, 0.85, 0, 0.10, true);
+
+    /* columna de humo/polvo de la refinería */
+    var smokeN = variant === 0 ? 8 : 6;
+    for (var pi = 0; pi < smokeN; pi++) {
+      var puff = rigGlow(site, style.plume, 0.7,
+        anim.emitter.x, anim.emitter.y, anim.emitter.z, 0.16, false);
+      puff.userData.offset = pi / smokeN;
+      anim.smoke.push(puff);
+    }
+    site.userData.anim = anim;
+    return site;
+  }
+  function createMiningRig(pl) {
+    var body = miningBodyOf(pl);
+    if (!body) return null;
+    var style = MINING_RIG_STYLE[pl.id] || {
+      r: body.radius, u: Math.max(0.4, body.radius * 0.058),
+      kind: 'surface', plume: 0xc9c2b8
+    };
+    var mats = miningMaterials(pl);
+    var rig = { pl: pl, body: body, style: style, mats: mats, sites: [] };
+    var hash = miningHash(pl.id);
+    var baseLon = (hash % 628) / 100;
+    var lats = [0.30, -0.24, 0.48];
+    var scales = [1, 0.86, 0.76];
+    /* 67P: un sitio en cada lóbulo y otro en el cuello */
+    var cometSpots = [
+      { pos: new THREE.Vector3(-4.6, 4.85, 0.4),
+        up: new THREE.Vector3(-0.28, 1, 0.12), s: 1 },
+      { pos: new THREE.Vector3(5.6, 5.05, -0.3),
+        up: new THREE.Vector3(0.22, 1, -0.10), s: 0.8 },
+      { pos: new THREE.Vector3(0.7, 3.15, 3.1),
+        up: new THREE.Vector3(0.05, 0.72, 0.68), s: 0.68 }
+    ];
+    var trapRadii = [8.5, 9.5, 10];
+    for (var i = 0; i < 3; i++) {
+      var site = buildMiningSite(pl, style, mats, i, hash + i * 7919);
+      var parent = body.mesh, pos = new THREE.Vector3(),
+          quat = new THREE.Quaternion(), scaleMul = scales[i];
+      if (pl.id === 'trappist' && body.hitMeshes && body.hitMeshes[4 + i]) {
+        parent = body.hitMeshes[4 + i]; /* mundos e, f y g */
+        var tLat = lats[i], tLon = baseLon + i * 2.2;
+        pos.set(Math.cos(tLat) * Math.cos(tLon), Math.sin(tLat),
+          Math.cos(tLat) * Math.sin(tLon))
+          .multiplyScalar(trapRadii[i] * 0.998);
+        quat.setFromUnitVectors(new THREE.Vector3(0, 1, 0),
+          pos.clone().normalize());
+      } else if (pl.id === 'cometa67p') {
+        pos.copy(cometSpots[i].pos);
+        quat.setFromUnitVectors(new THREE.Vector3(0, 1, 0),
+          cometSpots[i].up.clone().normalize());
+        scaleMul = cometSpots[i].s;
+      } else if (style.kind === 'ring') {
+        var lon = baseLon + i * 2.094;
+        var radial = new THREE.Vector3(Math.cos(lon), 0, Math.sin(lon));
+        var tangent = new THREE.Vector3(-Math.sin(lon), 0, Math.cos(lon));
+        pos.copy(radial).multiplyScalar(style.r * 1.78);
+        quat.setFromRotationMatrix(new THREE.Matrix4().makeBasis(
+          tangent, new THREE.Vector3(0, 1, 0), radial.clone().negate()));
+      } else {
+        var lat = lats[i], lon2 = baseLon + i * 2.094 +
+          ((hash >> (i * 5)) % 40) / 100;
+        var dir = new THREE.Vector3(
+          Math.cos(lat) * Math.cos(lon2), Math.sin(lat),
+          Math.cos(lat) * Math.sin(lon2));
+        var dist = style.r * (style.kind === 'float' ? 1.012 : 0.998) -
+          (style.kind === 'anchor' ? style.u * 0.12 : 0);
+        pos.copy(dir).multiplyScalar(dist);
+        quat.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+        quat.multiply(new THREE.Quaternion().setFromAxisAngle(
+          new THREE.Vector3(0, 1, 0), baseLon * 1.7 + i * 2.4));
+      }
+      site.position.copy(pos);
+      site.quaternion.copy(quat);
+      site.scale.setScalar(style.u * scaleMul);
+      site.visible = false;
+      site.userData.parent = parent;
+      parent.add(site);
+      rig.sites.push(site);
+    }
+    miningRigs[pl.id] = rig;
+    return rig;
+  }
+  function updateMiningSite(rig, site, t, dt, crew, activity, fade) {
+    var anim = site.userData.anim;
+    /* solo se dibuja el sitio de la cara visible (y el del borde,
+       asomando por el limbo); el de atrás lo tapa el propio mundo */
+    site.getWorldPosition(_rigV1);
+    site.userData.parent.getWorldPosition(_rigV2);
+    _rigV1.sub(_rigV2);
+    var len = _rigV1.length() || 1;
+    _rigV1.multiplyScalar(1 / len);
+    _rigV3.copy(camera.position).sub(_rigV2).normalize();
+    var facing = _rigV1.dot(_rigV3);
+    site.visible = fade > 0.01 &&
+      facing > (rig.style.kind === 'ring' ? -0.38 : -0.10);
+    if (!site.visible) return;
+    var ph = anim.phase;
+    var speed = reducedMotion ? 0.35 : 1;
+
+    /* taladro girando y perforando a golpes suaves */
+    anim.drill.rotation.y += dt * speed * (4.2 + activity * 3.4);
+    anim.drill.position.y =
+      Math.sin(t * (1.6 + activity * 0.9) + ph) * 0.11;
+    anim.drill.children.forEach(function (c) {
+      if (c.userData.isDrillTip) {
+        c.material.opacity =
+          (0.4 + 0.35 * Math.abs(Math.sin(t * 6 + ph))) * fade;
+      }
+    });
+    /* brazo cargando mineral al frente de la plataforma, sin cruzar
+       la torre del taladro */
+    anim.arm.rotation.y = -0.55 + Math.sin(t * 0.42 + ph) * 0.38;
+    anim.arm.rotation.z = 0.48 + Math.sin(t * 0.63 + ph * 1.7) * 0.09;
+    anim.forearm.rotation.z = -1.02 + Math.sin(t * 0.84 + ph) * 0.16;
+    /* rover patrullando */
+    if (anim.roverOnDeck) {
+      var rx = Math.sin(t * 0.30 + ph) * 1.08;
+      anim.rover.position.set(rx, 0.20, 0.58);
+      anim.rover.rotation.y = Math.cos(t * 0.30 + ph) >= 0 ? 0 : Math.PI;
+    } else {
+      var ra = 0.55 + Math.sin(t * 0.22 + ph) * 0.85;
+      var going = Math.cos(t * 0.22 + ph) >= 0;
+      anim.rover.position.set(Math.sin(ra) * 2.1, -0.05,
+        Math.cos(ra) * 2.1);
+      anim.rover.rotation.y = ra + (going ? 0 : Math.PI);
+    }
+    anim.wheels.forEach(function (w) {
+      w.rotation.z -= dt * speed * 1.6;
+    });
+    /* baliza parpadeando */
+    var pulse = reducedMotion ? 0.55 :
+      Math.pow(0.5 + 0.5 * Math.sin(t * 3.4 + ph * 3), 3);
+    var bs = 0.18 * (0.82 + 0.45 * pulse);
+    anim.beacon.scale.set(bs, bs, bs);
+    anim.beaconGlow.material.opacity = (0.06 + 0.38 * pulse) * fade;
+    var bg = 0.65 + 0.55 * pulse;
+    anim.beaconGlow.scale.set(bg, bg, 1);
+    /* humo/polvo subiendo de la refinería y disipándose */
+    anim.smoke.forEach(function (puff, i) {
+      var cyc = (t * (0.15 + activity * 0.055) + puff.userData.offset) % 1;
+      puff.position.set(
+        anim.emitter.x + cyc * cyc * 1.0 +
+          Math.sin(t * 0.9 + ph + i * 1.7) * 0.09 * cyc,
+        anim.emitter.y + cyc * 2.55,
+        anim.emitter.z + cyc * 0.34);
+      var sc = 0.5 + cyc * 1.9;
+      puff.scale.set(sc, sc, 1);
+      puff.material.opacity = Math.sin(Math.PI * cyc) * 0.14 *
+        Math.min(activity, 1.35) * fade;
+      puff.material.rotation += dt * speed * 0.14 * (i % 2 ? 1 : -1);
+    });
+    /* polvo en la boca del pozo y chispas del taladro */
+    var dustPulse = 0.5 + 0.5 * Math.sin(t * (2.1 + activity) + ph);
+    var ds = 0.95 + dustPulse * 0.6;
+    anim.dust.scale.set(ds, ds * 0.72, 1);
+    anim.dust.material.opacity = (0.09 + 0.14 * dustPulse) * fade;
+    anim.sparks.forEach(function (spark, i) {
+      var a = t * (5 + activity * 2.2) + ph + i * 1.72;
+      spark.position.set(0.95 + Math.cos(a) * 0.36,
+        0.30 + 0.17 * Math.sin(a * 2.3 + i),
+        0.28 + Math.sin(a) * 0.36);
+      spark.material.opacity =
+        (0.22 + 0.58 * Math.abs(Math.sin(a * 1.3))) * fade;
+      var ss = 0.15 + 0.09 * Math.sin(a * 3);
+      spark.scale.set(ss, ss, 1);
+    });
+    /* impulsores de las plantas flotantes */
+    anim.thrusters.forEach(function (glow, i) {
+      glow.material.opacity =
+        (0.26 + 0.17 * Math.sin(t * 11 + ph + i * 2.1)) * fade;
+      var ts = 0.72 + 0.18 * Math.sin(t * 9 + i * 1.6);
+      glow.scale.set(ts, ts * 1.4, 1);
+    });
+    /* contenedores y dron según la tripulación desplegada */
+    anim.extra.visible = crew >= 2;
+    if (anim.drone) {
+      anim.drone.visible = crew >= 3;
+      if (anim.drone.visible) {
+        var da = t * 0.55 + ph;
+        anim.drone.position.set(Math.cos(da) * 2.05,
+          2.85 + Math.sin(t * 1.3 + ph) * 0.22, Math.sin(da) * 2.05);
+        anim.drone.rotation.y = -da;
+        anim.drone.rotation.z = 0.18;
+        anim.rotors.forEach(function (rotor) {
+          rotor.rotation.y += dt * speed * 28;
+        });
+        anim.drone.children.forEach(function (c) {
+          if (c.userData.isDroneGlow) c.material.opacity = 0.45 * fade;
+        });
+      }
+    }
+    anim.glow.material.opacity =
+      0.09 * fade * (0.82 + 0.18 * Math.sin(t * 2 + ph));
+  }
+  function updateMiningRigs(dt) {
+    miningTime += dt * (reducedMotion ? 0.35 : 1);
+    var t = miningTime;
+    GAME_PLANETS.forEach(function (pl) {
+      var crew = game.crew[pl.id];
+      var rig = miningRigs[pl.id];
+      if (crew <= 0) {
+        if (rig) rig.sites.forEach(function (s) { s.visible = false; });
+        return;
+      }
+      var body = rig ? rig.body : miningBodyOf(pl);
+      if (!body) return;
+      var style = MINING_RIG_STYLE[pl.id] || { r: body.radius };
+      var viewDist = pl.id === 'trappist' ? 1900 :
+        Math.max((body.arrivalRadius || body.radius * 4.4) * 2.7,
+          style.r * 17);
+      var dist = camera.position.distanceTo(body.pos);
+      if (dist > viewDist) {
+        if (rig) rig.sites.forEach(function (s) { s.visible = false; });
+        return;
+      }
+      if (!rig) rig = createMiningRig(pl);
+      if (!rig) return;
+      var fade = THREE.MathUtils.clamp(
+        (viewDist - dist) / (viewDist * 0.32), 0, 1);
+      fade *= body.special ?
+        THREE.MathUtils.clamp((2700 - dist) / 1500, 0, 1) : solarFade;
+      if (state.bigbang || (!body.special && solarScale < 0.45)) fade = 0;
+      rig.mats.beacon.opacity = fade;
+      rig.mats.fadeList.forEach(function (f) {
+        if (f.kind === 'uFade') f.mat.uniforms.uFade.value = f.base * fade;
+        else f.mat.opacity = f.base * fade;
+      });
+      var activity = 0.55 + Math.min(crew, 7) * 0.16;
+      rig.sites.forEach(function (site) {
+        updateMiningSite(rig, site, t, dt, crew, activity, fade);
+      });
+    });
+  }
+
   var shipsBtn = document.getElementById('shipsBtn');
   var miningBtn = document.getElementById('miningBtn');
   var gamePanel = document.getElementById('gamePanel');
@@ -10792,10 +11403,15 @@
     });
     ui.plus.addEventListener('click', function () {
       if (!gameAtPlanet(pl)) return;
+      var firstCrew = game.crew[pl.id] === 0;
       if (gameCrewAssigned() < game.crewTotal) {
         game.crew[pl.id]++;
         vibratePattern(25);
         gameSave(); gameRender();
+        if (firstCrew) {
+          showToast('🏭 Maquinaria minera en ' + pl.name +
+            ' · mira el mundo', 3400);
+        }
         return;
       }
       /* Sin tripulantes libres (p. ej. todos minando en Marte) y con
@@ -10810,7 +11426,9 @@
       game.crew[pl.id]++;
       vibratePattern([45, 40, 70]);
       gameSave(); gameRender();
-      showToast('👥 +1 en ' + pl.name + ' · ◆ ' + fmt(game.res), 3000);
+      showToast(firstCrew
+        ? '🏭 Maquinaria minera en ' + pl.name + ' · mira el mundo'
+        : '👥 +1 en ' + pl.name + ' · ◆ ' + fmt(game.res), 3400);
     });
     ui.collect.addEventListener('click', function () {
       /* recoger es por destino y solo estando ahí: el mineral pasa
@@ -12220,6 +12838,8 @@
          cámara está en un destino lejano o viendo la galaxia desde
          fuera: está dentro de la Vía Láctea, no flotando detrás. */
       applySolarFade(solarFadeTarget());
+      /* maquinaria de los mundos con tripulación minando */
+      updateMiningRigs(dt);
 
       hudTimer += dt;
       if (hudTimer > 0.15 && !state.bigbang) {
