@@ -1776,7 +1776,7 @@
     <div class="stat statWallet"><span class="statVal" id="statWallet">◆ 25</span><span class="statLbl">cristales</span></div>
     <div class="stat"><span class="statVal" id="statCrew">👥 3/3</span><span class="statLbl">libres</span></div>
     <div class="stat statSonicBox"><span class="statVal" id="statSonic">⚡ 0/51</span><span class="statLbl">viajes</span></div>
-    <div class="stat statMotorBox"><span class="statVal" id="statMotor">⚙ Nv. 1</span><span class="statLbl" id="statMotorLbl">×1,0</span></div>
+    <div class="stat statMotorBox"><span class="statVal" id="statMotor">⚙ Nv. 1</span><span class="statLbl" id="statMotorLbl">×0,25</span></div>
   </div>
   <div id="miningView">
     <details id="gameHow">
@@ -8403,7 +8403,7 @@
     return (s < 0 ? '−' : '') + txt;
   }
   /* Pasos de velocidad manual con la nave inicial nerfeada: la
-     Exploradora con motor Nv. 1 (factor ×1) llega a ~50 u/s en el
+     Exploradora con motor Nv. 1 (×0,25) llega a ~50 u/s en el
      paso 8 (0,25 c en la escala del HUD), cuatro veces menos que
      antes (~199 u/s, casi c). De la Tierra a Marte hay ~2.460
      unidades: ~49 s de crucero a fondo, y a Júpiter ~1 min 45 s.
@@ -8478,8 +8478,8 @@
     var dist = camera.position.distanceTo(body.pos);
     /* Tu motor y tu nave acortan el viaje entre planetas, pero con
        la raíz del factor y un suelo de 1 s: con el factor de final
-       de partida (×15,5) dividir entero lo convertiría en un corte
-       sin cinemática ni rumble. Con la nave inicial (×1) dura lo
+       de partida (×3,87) dividir entero lo convertiría en un corte
+       sin cinemática ni rumble. Con la nave inicial (×0,25) dura lo
        mismo de siempre. */
     var dur = Math.max(1.0,
       THREE.MathUtils.clamp(1.6 + Math.log10(Math.max(dist, 10)) * 1.15, 2.2, 5.8)
@@ -10297,9 +10297,10 @@
      vista en primera persona, sin nave en pantalla. */
   /* Ocho modelos en escalera: precio, velocidad y plazas suben en
      cada peldaño. La Exploradora inicial es lenta a propósito
-     (×1 sobre la curva manual nerfeada) y cada nave siguiente da
-     un salto claro de velocidad, de un 18 a un 21 %, hasta el
-     Acorazado (×3,5): comprar nave se nota en el vuelo. Los
+     (×0,25 tras el nerfeo de la curva manual) y cada nave
+     siguiente da un salto claro de velocidad, de un 18 a un
+     21 %, hasta el Acorazado (×0,88): comprar nave se nota en
+     el vuelo. Los
      precios no cambian; quien ya tenía una nave la conserva. */
   var GAME_SHIPS = [
     { id: 'exploradora', name: 'Exploradora', price: 0,
@@ -10346,8 +10347,17 @@
     }
     return GAME_SHIPS[0];
   }
+  /* Escala de los valores mostrados tras el nerfeo: la curva manual
+     quedó en una cuarta parte (la Exploradora con motor Nv. 1 llega
+     a 0,25 c a fondo, no a ~1 c como antes), así que cada factor que
+     se enseña —fichas del garaje, aviso al elegir nave y total
+     motor × nave del panel— se multiplica por 0,25 para decir la
+     velocidad real: Exploradora ×0,25 … Acorazado ×0,88. Solo
+     cambia lo mostrado; la jugabilidad (shipSpeedFactor) no se toca. */
+  var GAME_SPEED_SCALE = 0.25;
   function fmtFactor(v) {
-    return '×' + v.toFixed(2).replace(/0$/, '').replace('.', ',');
+    return '×' + (v * GAME_SPEED_SCALE).toFixed(2)
+      .replace(/0$/, '').replace('.', ',');
   }
 
   function gameDefault() {
@@ -10795,9 +10805,10 @@
   function gameRender() {
     /* motor × nave: la velocidad total que acorta viajes y acelera
        el vuelo manual. Cada nivel de motor suma un +45 % compuesto
-       (×1 → ×1,45 → ×2,10 → ×3,05 → ×4,42), un salto que se nota
-       en cada compra; con el Acorazado (×3,5) el factor llega a
-       ×15,5 sobre la Exploradora inicial. */
+       (con la Exploradora se muestra ×0,25 → ×0,36 → ×0,53 →
+       ×0,76 → ×1,11), un salto que se nota en cada compra; con
+       el Acorazado (×0,88) y motor Nv. 5 el total mostrado
+       llega a ×3,87. */
     shipSpeedFactor = Math.pow(1.45, game.motor - 1) *
       gameShipDef(game.ship).speed;
     var free = game.crewTotal - gameCrewAssigned();
@@ -10832,8 +10843,7 @@
     statSonicEl.textContent = '⚡ ' + sonicUnlockedCount() + '/' +
       (GAME_PLANETS.length + Object.keys(SONIC_PRICES).length);
     statMotorEl.textContent = '⚙ Nv. ' + game.motor;
-    statMotorLblEl.textContent = '×' +
-      shipSpeedFactor.toFixed(2).replace(/0$/, '').replace('.', ',');
+    statMotorLblEl.textContent = fmtFactor(shipSpeedFactor);
     updateSonicChips();
     if (pendingSonic) sonicPromptRender();
     GAME_PLANETS.forEach(function (pl) {

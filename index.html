@@ -359,7 +359,7 @@ html.from-game.arrived #warp{opacity:0;transition:opacity 1.05s ease}
         <div><h3 id="shipName">Exploradora</h3><p id="shipDesc">Tu primera nave. Blanca, ligera y lista para despegar desde la Tierra.</p></div>
         <div class="ship-specs">
           <div><b id="shipPrice">Gratis</b><span>Precio</span></div>
-          <div><b id="shipSpeed">×1</b><span>Velocidad</span></div>
+          <div><b id="shipSpeed">×0,25</b><span>Velocidad</span></div>
           <div><b id="shipCrew">—</b><span>Tripulación extra</span></div>
         </div>
       </div>
@@ -447,14 +447,14 @@ document.querySelectorAll('.tab').forEach(function(t){
 });
 
 var SHIPS=[
-["Exploradora",0,"×1","—","nave-exploradora","Tu primera nave. Blanca, ligera y lista para despegar desde la Tierra."],
-["Prospectora",120,"×1,08","+1","nave-prospectora","Minera verde azulada y cobre, con tanques de mineral, brazos y taladro."],
-["Carguero",250,"×1,15","+2","nave-carguero","Industrial naranja, hecha para cargar contenedores y cristales."],
-["Corbeta",500,"×1,3","+3","nave-corbeta","Azul marino y plateada, alargada y elegante, con motores turquesa."],
-["Interceptor",800,"×1,45","+4","nave-interceptor","Negra y angular, con motores rojos. Pura velocidad."],
-["Crucero",1300,"×1,65","+5","nave-crucero","Grafito de doble proa, torre de mando y motores violeta."],
-["Arca estelar",2000,"×1,9","+6","nave-arca","Dorada, con anillo habitable y cúpula: una ciudad en órbita."],
-["Acorazado",3200,"×2,25","+7","nave-acorazado","Monumental, de titanio oscuro con luces esmeralda. La cima del garaje."]];
+["Exploradora",0,"×0,25","—","nave-exploradora","Tu primera nave. Blanca, ligera y lista para despegar desde la Tierra."],
+["Prospectora",120,"×0,295","+1","nave-prospectora","Minera verde azulada y cobre, con tanques de mineral, brazos y taladro."],
+["Carguero",250,"×0,35","+2","nave-carguero","Industrial naranja, hecha para cargar contenedores y cristales."],
+["Corbeta",500,"×0,42","+3","nave-corbeta","Azul marino y plateada, alargada y elegante, con motores turquesa."],
+["Interceptor",800,"×0,50","+4","nave-interceptor","Negra y angular, con motores rojos. Pura velocidad."],
+["Crucero",1300,"×0,60","+5","nave-crucero","Grafito de doble proa, torre de mando y motores violeta."],
+["Arca estelar",2000,"×0,725","+6","nave-arca","Dorada, con anillo habitable y cúpula: una ciudad en órbita."],
+["Acorazado",3200,"×0,875","+7","nave-acorazado","Monumental, de titanio oscuro con luces esmeralda. La cima del garaje."]];
 var row=document.getElementById('shipRow');
 function shipFallback(img){
   if(img.dataset.fb)return;img.dataset.fb='1';
