@@ -8,7 +8,7 @@
 <!-- Arranque progresivo: el motor 3D y la Tierra se descargan en
      paralelo mientras se parsea la página; el resto de texturas
      y las fotos de naves llegan después, en segundo plano. -->
-<link rel="preload" as="script" href="/assets/three.js" fetchpriority="high" />
+<link rel="preload" as="script" href="/assets/three.js" />
 <link rel="preload" as="script" href="/assets/tex2.js" />
 <!-- El home es la otra mitad de la experiencia: se precarga en
      segundo plano para que volver con el botón de casa no corte. -->
@@ -405,6 +405,28 @@
   .chip-pulsar.active {
     background: linear-gradient(120deg, rgba(14,84,138,.92), rgba(102,54,168,.86));
     border-color: #c8fbff; color: #fff;
+  }
+  /* Magnetar SGR 1806-20: violeta y magenta de campo extremo */
+  .chip-magnetar {
+    background: linear-gradient(120deg, rgba(52,16,96,.84), rgba(120,18,84,.72));
+    border-color: rgba(226,166,255,.82); color: #fdf0ff; font-weight: 700;
+    box-shadow: 0 0 14px rgba(196,110,255,.46), inset 0 0 10px rgba(255,110,200,.18);
+  }
+  .chip-magnetar:hover { background: linear-gradient(120deg, rgba(74,24,132,.9), rgba(156,26,106,.8)); }
+  .chip-magnetar.active {
+    background: linear-gradient(120deg, rgba(102,36,176,.94), rgba(196,40,138,.88));
+    border-color: #f3d2ff; color: #fff;
+  }
+  /* Más púlsares y magnetares: cada uno con el color de su escena */
+  .chip-vela { background: linear-gradient(120deg, rgba(4,64,54,.84), rgba(10,84,96,.72)); border-color: rgba(94,240,196,.8); color: #eafff7; font-weight: 700; box-shadow: 0 0 14px rgba(60,230,180,.42); }
+  .chip-doble { background: linear-gradient(120deg, rgba(8,52,92,.86), rgba(110,62,10,.78)); border-color: rgba(150,220,255,.8); color: #f2f9ff; font-weight: 700; box-shadow: 0 0 14px rgba(110,200,255,.4); }
+  .chip-viuda { background: linear-gradient(120deg, rgba(8,4,14,.94), rgba(104,10,44,.82)); border-color: rgba(255,92,150,.82); color: #ffeef5; font-weight: 700; box-shadow: 0 0 14px rgba(255,70,130,.44); }
+  .chip-swiftmag { background: linear-gradient(120deg, rgba(16,36,110,.86), rgba(64,24,128,.76)); border-color: rgba(168,196,255,.84); color: #eef3ff; font-weight: 700; box-shadow: 0 0 14px rgba(120,160,255,.46); }
+  .chip-sgr1900 { background: linear-gradient(120deg, rgba(104,28,6,.88), rgba(128,52,8,.76)); border-color: rgba(255,166,92,.84); color: #fff2e4; font-weight: 700; box-shadow: 0 0 14px rgba(255,120,50,.46); }
+  .chip-sgr0526 { background: linear-gradient(120deg, rgba(96,16,52,.86), rgba(110,66,12,.74)); border-color: rgba(255,170,196,.84); color: #fff0f4; font-weight: 700; box-shadow: 0 0 14px rgba(255,130,170,.44); }
+  .chip-vela.active, .chip-doble.active, .chip-viuda.active,
+  .chip-swiftmag.active, .chip-sgr1900.active, .chip-sgr0526.active {
+    border-color: #fff; color: #fff; filter: brightness(1.35);
   }
   /* Galaxia del Sombrero: ámbar cálido con la franja oscura de polvo */
   .chip-sombrero {
@@ -1753,7 +1775,7 @@
   <div id="gameStats">
     <div class="stat statWallet"><span class="statVal" id="statWallet">◆ 25</span><span class="statLbl">cristales</span></div>
     <div class="stat"><span class="statVal" id="statCrew">👥 3/3</span><span class="statLbl">libres</span></div>
-    <div class="stat statSonicBox"><span class="statVal" id="statSonic">⚡ 0/45</span><span class="statLbl">viajes</span></div>
+    <div class="stat statSonicBox"><span class="statVal" id="statSonic">⚡ 0/51</span><span class="statLbl">viajes</span></div>
     <div class="stat statMotorBox"><span class="statVal" id="statMotor">⚙ Nv. 1</span><span class="statLbl" id="statMotorLbl">×1,0</span></div>
   </div>
   <div id="miningView">
@@ -1805,7 +1827,7 @@
   'use strict';
 
   /* ================= Arranque progresivo =================
-     Antes, el motor 3D y la creación de TODA la escena (45 destinos,
+     Antes, el motor 3D y la creación de TODA la escena (52 destinos,
      partículas, paneles) se ejecutaban de un tirón antes del primer
      fotograma: en un PC modesto el navegador se quedaba congelado
      unos segundos sin mostrar nada.
@@ -5744,6 +5766,725 @@
     });
   })();
 
+  /* 6 · Magnetar SGR 1806-20: estrella de neutrones de no más de
+     20 km de diámetro con uno de los campos magnéticos más intensos
+     conocidos (más de 10^15 gauss). Gira despacio para su clase, una
+     vuelta cada 7,56 s, con el eje magnético inclinado y las líneas
+     de campo retorcidas —así se representan los magnetares— en
+     violeta y magenta. De vez en cuando una llamarada: destello y
+     anillo que se expande, como la gigante de 2004. Se apaga lejos
+     igual que el resto de destinos lejanos (newDeepScenes). */
+  yield [0.78, 'Cargando destinos lejanos…'];
+  var magnetarBody = (function () {
+    var d = deepGroupAt(new THREE.Vector3(0.72, 0.55, -0.42), 17200, false);
+    var fades = [];
+    var MAG_R = 14, MAG_PERIOD = 7.56;
+    var tiltGroup = new THREE.Group();
+    tiltGroup.rotation.z = 0.42;
+    tiltGroup.rotation.x = 0.18;
+    d.group.add(tiltGroup);
+    var spinGroup = new THREE.Group();
+    tiltGroup.add(spinGroup);
+    var MAG_FRAG = [
+      'precision highp float;',
+      'varying vec3 vObj; varying vec3 vWorldPos; varying vec3 vNormalW;',
+      'uniform float uTime;',
+      NOISE_GLSL,
+      'void main(){',
+      '  vec3 p = normalize(vObj);',
+      '  float crust = fbm(p * 6.5 + vec3(0.0, uTime * 0.012, 0.0));',
+      '  float fine = fbm(p * 17.0 - vec3(uTime * 0.016, 0.0, 0.0));',
+      '  vec3 col = mix(vec3(0.30, 0.10, 0.78), vec3(0.72, 0.34, 1.0), smoothstep(0.3, 0.68, crust));',
+      '  col = mix(col, vec3(1.0, 0.62, 0.95), smoothstep(0.62, 0.92, fine) * 0.7);',
+      '  float crack = smoothstep(0.47, 0.5, crust) * smoothstep(0.53, 0.5, crust);',
+      '  col += vec3(1.0, 0.85, 1.0) * crack * 0.85;', /* fracturas brillantes */
+      '  float cap = smoothstep(0.84, 0.995, abs(p.y));',
+      '  col += vec3(0.95, 0.80, 1.0) * cap * 1.0;', /* polos magnéticos */
+      '  vec3 N = normalize(vNormalW);',
+      '  vec3 V = normalize(cameraPosition - vWorldPos);',
+      '  float limb = 0.55 + 0.70 * pow(max(dot(N, V), 0.0), 0.6);',
+      '  float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0);',
+      '  gl_FragColor = vec4(col * limb * 2.0 + vec3(0.72, 0.30, 1.0) * rim * 0.95, 1.0);',
+      '  #include <tonemapping_fragment>',
+      '  #include <colorspace_fragment>',
+      '}'
+    ].join('\n');
+    var mesh = new THREE.Mesh(new THREE.SphereGeometry(MAG_R, 48, 36),
+      new THREE.ShaderMaterial({
+        vertexShader: PLANET_VERT, fragmentShader: MAG_FRAG,
+        transparent: false, depthWrite: true, depthTest: true,
+        uniforms: { uTime: timeUniform() }
+      }));
+    spinGroup.add(mesh);
+    /* Líneas de campo dipolares retorcidas: r = L·sin²θ, con la
+       longitud girando al bajar de un polo al otro */
+    var fieldGroup = new THREE.Group();
+    spinGroup.add(fieldGroup);
+    var fieldMats = [0xb46bff, 0xff5fd2, 0x7d8cff].map(function (color, i) {
+      var m = new THREE.MeshBasicMaterial({
+        color: color, transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, depthWrite: false, depthTest: true
+      });
+      fadeReg(fades, m, [0.55, 0.42, 0.48][i]);
+      return m;
+    });
+    [64, 104, 152, 208].forEach(function (L, li) {
+      var theta0 = Math.asin(Math.sqrt(MAG_R / L));
+      for (var az = 0; az < 8; az++) {
+        var pts = [];
+        for (var i = 0; i <= 40; i++) {
+          var theta = theta0 + (Math.PI - theta0 * 2) * i / 40;
+          var r = L * Math.pow(Math.sin(theta), 2);
+          var phi = az * Math.PI / 4 + 0.55 * Math.cos(theta);
+          pts.push(new THREE.Vector3(
+            r * Math.sin(theta) * Math.cos(phi),
+            r * Math.cos(theta),
+            r * Math.sin(theta) * Math.sin(phi)));
+        }
+        var tube = new THREE.Mesh(
+          new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),
+            72, 0.55 + li * 0.2, 5, false),
+          fieldMats[(li + az) % 3]);
+        tube.renderOrder = 5;
+        tube.frustumCulled = false;
+        fieldGroup.add(tube);
+      }
+    });
+    var coreGlow = glowSprite(d.group, fades, 130, 130, 0xe9ccff, 0.55, 0, 0, 0, 6);
+    glowSprite(d.group, fades, 460, 460, 0x8a3ffc, 0.26, 0, 0, 0, 3);
+    glowSprite(d.group, fades, 820, 820, 0xc2188a, 0.12, 0, 0, 0, 1);
+    /* destello de la llamarada: su opacidad la pone update, no fades */
+    var flareGlow = glowSprite(d.group, fades, 320, 320, 0xffe3ff, 0, 0, 0, 0, 7);
+    var flareRingMat = new THREE.MeshBasicMaterial({
+      color: 0xffa6f2, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false, depthTest: true,
+      side: THREE.DoubleSide
+    });
+    var flareRing = new THREE.Mesh(new THREE.RingGeometry(0.972, 1, 96), flareRingMat);
+    flareRing.renderOrder = 6;
+    flareRing.frustumCulled = false;
+    flareRing.visible = false;
+    d.group.add(flareRing);
+    /* estrellas de fondo tenues alrededor */
+    var rand = mulberry(1806);
+    var pos = [], colors = [], sizes = [], alphas = [];
+    var palette = [[1, 1, 1], [0.85, 0.72, 1], [1, 0.78, 0.95], [0.7, 0.82, 1]];
+    for (var i = 0; i < 700; i++) {
+      var v = new THREE.Vector3(rand() * 2 - 1, rand() * 2 - 1, rand() * 2 - 1);
+      if (v.lengthSq() > 1 || v.lengthSq() < 0.02) { i--; continue; }
+      v.normalize().multiplyScalar(540 + Math.pow(rand(), 1.3) * 1050);
+      pos.push(v.x, v.y * 0.82, v.z);
+      var c = palette[Math.floor(rand() * palette.length)];
+      var b = 0.22 + Math.pow(rand(), 2) * 0.85;
+      colors.push(c[0] * b, c[1] * b, c[2] * b);
+      sizes.push(1.1 + Math.pow(rand(), 2.2) * 2.8);
+      alphas.push(0.35 + rand() * 0.6);
+    }
+    pointsCloud(d.group, fades, pos, colors, sizes, alphas, 0.85, -7);
+    /* esfera invisible para tocarlo sin puntería de francotirador */
+    var hitMesh = new THREE.Mesh(new THREE.SphereGeometry(130, 16, 12),
+      new THREE.MeshBasicMaterial({
+        transparent: true, opacity: 0, depthWrite: false, colorWrite: false
+      }));
+    d.group.add(hitMesh);
+    var flareTimer = 6, flareAge = 99, magTime = 0;
+    return makeDeepBody({
+      name: 'Magnetar SGR 1806-20', chipLabel: 'SGR 1806-20',
+      type: 'Magnetar · estrella de neutrones',
+      radius: MAG_R, group: d.group, mesh: mesh,
+      hitMeshes: [hitMesh, mesh], fades: fades, pos: d.pos,
+      chipClass: 'chip-magnetar', chipIcon: '🧲', accent: '#e2a6ff',
+      lyMillions: 0.05, warpDur: 10.5, backDur: 7, panelId: 'magnetarPanel',
+      arrivalRadius: mobileArrival ? 820 : 640, minOrbit: 250,
+      viewLift: 0.30, camOrbitSpeed: 0.004,
+      warpTitle: 'Viajando al magnetar SGR 1806-20',
+      warpNote: 'Al otro lado de la Vía Láctea, en Sagitario',
+      distanceLabel: '≈50.000 años luz',
+      desc: 'Una estrella de neutrones diminuta con un campo magnético extremo: sus líneas de campo retorcidas pueden romperse y soltar llamaradas gigantescas.',
+      data: '≈50.000 años luz · Sagitario · giro cada 7,56 s · Ø ≤20 km',
+      panelTitle: 'Magnetar SGR 1806-20', panelSub: 'El imán más extremo',
+      panelItems: [
+        'Es una <b>estrella de neutrones</b> de no más de <b>20 km</b> de diámetro, al otro lado de la Vía Láctea, en <b>Sagitario</b>, a decenas de miles de años luz.',
+        'Su campo magnético supera los <b>10¹⁵ gauss</b>: unos <b>mil billones de veces</b> el de la Tierra, de los más intensos conocidos.',
+        'Gira una vez cada <b>7,56 segundos</b>, despacio para su clase, frenado por su propio magnetismo.',
+        'El <b>27 de diciembre de 2004</b> soltó una llamarada gigante: en <b>0,2 segundos</b> liberó tanta energía como el Sol en <b>250.000 años</b> e ionizó la alta atmósfera terrestre.'
+      ],
+      update: function (dt, fade) {
+        magTime += dt;
+        spinGroup.rotation.y += dt * Math.PI * 2 / MAG_PERIOD *
+          (reducedMotion ? 0.35 : 1);
+        fieldGroup.rotation.y = Math.sin(magTime * 0.22) * 0.06;
+        var pulse = 130 * (1 + Math.sin(magTime * 1.4) * 0.05);
+        coreGlow.scale.set(pulse, pulse, 1);
+        /* llamarada ocasional: destello + anillo, con el blip y la
+           vibración de siempre solo si estás en su órbita */
+        flareTimer -= dt;
+        if (flareTimer <= 0 && fade > 0.25) {
+          flareAge = 0;
+          flareTimer = 11;
+          if (state.orbiting && state.target === magnetarBody) {
+            vibratePattern(25);
+            playBlip();
+          }
+        }
+        flareAge += dt;
+        var flareAmt = flareAge < 1.8 ? Math.exp(-flareAge * 2.6) : 0;
+        var flareScale = 300 + flareAmt * 340;
+        flareGlow.scale.set(flareScale, flareScale, 1);
+        flareGlow.material.opacity = (0.05 + 0.6 * flareAmt) * fade;
+        if (flareAge < 1.8) {
+          var rr = 40 + flareAge * 360;
+          flareRing.visible = fade > 0.02;
+          flareRing.scale.set(rr, rr, 1);
+          flareRing.quaternion.copy(camera.quaternion);
+          flareRingMat.opacity =
+            0.5 * Math.pow(Math.max(0, 1 - flareAge / 1.8), 1.5) * fade;
+        } else {
+          flareRing.visible = false;
+        }
+      }
+    });
+  })();
+
+  /* 6b · Más púlsares y magnetares reales. Misma familia (estrellas
+     de neutrones) con visual propio para cada uno: Vela con su
+     remanente y su chorro, el Doble púlsar orbitando, la Viuda Negra
+     evaporando a su compañera, y tres magnetares con líneas de campo
+     retorcidas y llamaradas ocasionales (destello + anillo, con el
+     blip y la vibración de siempre solo en su órbita). Los giros
+     rapidísimos se representan más lentos para no estroboscopiar;
+     el dato real va en cada panel. Se apagan lejos igual que el
+     resto de destinos lejanos (newDeepScenes). */
+  yield [0.785, 'Cargando púlsares y magnetares…'];
+  var neutronBodies = (function () {
+    var NEUTRON_FRAG = [
+      'precision highp float;',
+      'varying vec3 vObj; varying vec3 vWorldPos; varying vec3 vNormalW;',
+      'uniform float uTime; uniform float uSeed; uniform float uCrack;',
+      'uniform vec3 uColA; uniform vec3 uColB; uniform vec3 uColC; uniform vec3 uRim;',
+      NOISE_GLSL,
+      'void main(){',
+      '  vec3 p = normalize(vObj);',
+      '  float crust = fbm(p * 6.2 + vec3(uSeed, uTime * 0.012, uSeed * 0.7));',
+      '  float fine = fbm(p * 16.0 - vec3(0.0, uTime * 0.014, uSeed));',
+      '  vec3 col = mix(uColA, uColB, smoothstep(0.3, 0.68, crust));',
+      '  col = mix(col, uColC, smoothstep(0.62, 0.92, fine) * 0.7);',
+      '  float crack = smoothstep(0.47, 0.5, crust) * smoothstep(0.53, 0.5, crust);',
+      '  col += vec3(1.0, 0.95, 1.0) * crack * uCrack;',
+      '  float cap = smoothstep(0.84, 0.995, abs(p.y));',
+      '  col += uColC * cap * 0.9;',
+      '  vec3 N = normalize(vNormalW);',
+      '  vec3 V = normalize(cameraPosition - vWorldPos);',
+      '  float limb = 0.55 + 0.70 * pow(max(dot(N, V), 0.0), 0.6);',
+      '  float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0);',
+      '  gl_FragColor = vec4(col * limb * 2.0 + uRim * rim * 0.9, 1.0);',
+      '  #include <tonemapping_fragment>',
+      '  #include <colorspace_fragment>',
+      '}'
+    ].join('\n');
+    function neutronMesh(R, cols, rim, seed, crack) {
+      return new THREE.Mesh(new THREE.SphereGeometry(R, 48, 36),
+        new THREE.ShaderMaterial({
+          vertexShader: PLANET_VERT, fragmentShader: NEUTRON_FRAG,
+          transparent: false, depthWrite: true, depthTest: true,
+          uniforms: { uTime: timeUniform(), uSeed: { value: seed },
+            uCrack: { value: crack },
+            uColA: { value: new THREE.Color(cols[0]) },
+            uColB: { value: new THREE.Color(cols[1]) },
+            uColC: { value: new THREE.Color(cols[2]) },
+            uRim: { value: new THREE.Color(rim) } }
+        }));
+    }
+    /* par de haces polares que se abren al alejarse, como un faro */
+    function beamPair(parent, len, wid, color, base, mats) {
+      [1, -1].forEach(function (sign) {
+        var mat = new THREE.MeshBasicMaterial({ color: color,
+          transparent: true, opacity: 0, blending: THREE.AdditiveBlending,
+          depthWrite: false, depthTest: true, side: THREE.DoubleSide });
+        mat.userData.base = base;
+        var beam = new THREE.Mesh(
+          new THREE.CylinderGeometry(wid, Math.max(1.6, wid * 0.08),
+            len, 24, 1, true), mat);
+        beam.position.y = sign * (len / 2 + 4);
+        if (sign < 0) beam.rotation.x = Math.PI;
+        beam.renderOrder = 5;
+        beam.frustumCulled = false;
+        parent.add(beam);
+        mats.push(mat);
+      });
+    }
+    /* líneas de campo dipolares retorcidas de un magnetar */
+    function fieldLines(parent, fades, R, colors, scale, twist) {
+      var mats = colors.map(function (color, i) {
+        var m = new THREE.MeshBasicMaterial({ color: color,
+          transparent: true, opacity: 0, blending: THREE.AdditiveBlending,
+          depthWrite: false, depthTest: true });
+        fadeReg(fades, m, [0.55, 0.42, 0.48][i % 3]);
+        return m;
+      });
+      [58, 96, 142].forEach(function (L0, li) {
+        var L = L0 * scale;
+        var theta0 = Math.asin(Math.sqrt(R / L));
+        for (var az = 0; az < 6; az++) {
+          var pts = [];
+          for (var i = 0; i <= 36; i++) {
+            var theta = theta0 + (Math.PI - theta0 * 2) * i / 36;
+            var r = L * Math.pow(Math.sin(theta), 2);
+            var phi = az * Math.PI / 3 + twist * Math.cos(theta);
+            pts.push(new THREE.Vector3(
+              r * Math.sin(theta) * Math.cos(phi), r * Math.cos(theta),
+              r * Math.sin(theta) * Math.sin(phi)));
+          }
+          var tube = new THREE.Mesh(
+            new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),
+              48, 0.55 + li * 0.18, 5, false), mats[(li + az) % mats.length]);
+          tube.renderOrder = 5;
+          tube.frustumCulled = false;
+          parent.add(tube);
+        }
+      });
+    }
+    function starField(group, fades, seed, palette, count) {
+      var rand = mulberry(seed);
+      var pos = [], colors = [], sizes = [], alphas = [];
+      for (var i = 0; i < count; i++) {
+        var v = new THREE.Vector3(rand() * 2 - 1, rand() * 2 - 1, rand() * 2 - 1);
+        if (v.lengthSq() > 1 || v.lengthSq() < 0.02) { i--; continue; }
+        v.normalize().multiplyScalar(540 + Math.pow(rand(), 1.3) * 1050);
+        pos.push(v.x, v.y * 0.82, v.z);
+        var c = palette[Math.floor(rand() * palette.length)];
+        var b = 0.22 + Math.pow(rand(), 2) * 0.85;
+        colors.push(c[0] * b, c[1] * b, c[2] * b);
+        sizes.push(1.1 + Math.pow(rand(), 2.2) * 2.8);
+        alphas.push(0.35 + rand() * 0.6);
+      }
+      pointsCloud(group, fades, pos, colors, sizes, alphas, 0.85, -7);
+    }
+    /* nube de restos de supernova alrededor de la estrella */
+    function remnantCloud(group, fades, cfg) {
+      var rand = mulberry(cfg.seed);
+      var pos = [], colors = [], sizes = [], alphas = [];
+      for (var i = 0; i < cfg.count; i++) {
+        var v = new THREE.Vector3(rand() * 2 - 1, rand() * 2 - 1, rand() * 2 - 1);
+        if (v.lengthSq() > 1 || v.lengthSq() < 0.02) { i--; continue; }
+        v.normalize().multiplyScalar(
+          cfg.radius * (0.5 + 0.5 * Math.pow(rand(), 0.7)));
+        pos.push(v.x, v.y * cfg.flatten, v.z);
+        var c = cfg.cols[Math.floor(rand() * cfg.cols.length)];
+        var b = 0.35 + rand() * 0.9;
+        colors.push(c[0] * b, c[1] * b, c[2] * b);
+        sizes.push(1.4 + Math.pow(rand(), 2) * 3.6);
+        alphas.push(0.3 + rand() * 0.55);
+      }
+      return pointsCloud(group, fades, pos, colors, sizes, alphas, cfg.base, 2);
+    }
+
+    function make(cfg) {
+      var d = deepGroupAt(cfg.dir, cfg.dist, false);
+      var fades = [];
+      var tilt = new THREE.Group();
+      tilt.rotation.z = cfg.tilt || 0.4;
+      tilt.rotation.x = cfg.tiltX || 0.15;
+      d.group.add(tilt);
+      var spinGroups = [];   /* {g, speed} */
+      var beamMats = [];
+      var mesh = null;
+      var extra = null;      /* function(dt, t, fade) */
+      var remnantPts = cfg.remnant ? remnantCloud(d.group, fades, cfg.remnant) : null;
+
+      if (cfg.double) {
+        /* dos púlsares orbitándose: A rápido cian, B lento ámbar */
+        var orbitTilt = new THREE.Group();
+        orbitTilt.rotation.x = 0.42;
+        d.group.add(orbitTilt);
+        var orbitSpin = new THREE.Group();
+        orbitTilt.add(orbitSpin);
+        var ringMat = new THREE.MeshBasicMaterial({ color: 0x9fd8ff,
+          transparent: true, opacity: 0, blending: THREE.AdditiveBlending,
+          depthWrite: false, depthTest: true });
+        fadeReg(fades, ringMat, 0.32);
+        var orbitRing = new THREE.Mesh(
+          new THREE.TorusGeometry(88, 0.7, 8, 96), ringMat);
+        orbitRing.rotation.x = Math.PI / 2;
+        orbitRing.renderOrder = 3;
+        orbitTilt.add(orbitRing);
+        [[-88, 13, [0x0a3a8c, 0x4db8ff, 0xeaf7ff], 0x35c8ff, 11.1, 6.0,
+          250, 34, 0x6fe0ff, 0.16],
+         [88, 12, [0x7a3408, 0xe08a2e, 0xffe9c4], 0xff9a3d, 22.2, 2.27,
+          195, 27, 0xffb35c, 0.13]].forEach(function (s) {
+          var holder = new THREE.Group();
+          holder.position.x = s[0];
+          orbitSpin.add(holder);
+          var spin = new THREE.Group();
+          holder.add(spin);
+          var m = neutronMesh(s[1], s[2], s[3], s[4], -0.35);
+          spin.add(m);
+          if (!mesh) mesh = m;
+          var mag = new THREE.Group();
+          mag.rotation.z = -0.5;
+          spin.add(mag);
+          beamPair(mag, s[6], s[7], s[8], s[9], beamMats);
+          glowSprite(holder, fades, 105, 105, s[8], 0.5, 0, 0, 0, 6);
+          spinGroups.push({ g: spin, speed: s[5] });
+        });
+        /* anillos de ondas gravitacionales que se expanden */
+        var gwRings = [0, 0.5].map(function (off) {
+          var gm = new THREE.MeshBasicMaterial({ color: 0x8fd4ff,
+            transparent: true, opacity: 0, blending: THREE.AdditiveBlending,
+            depthWrite: false, depthTest: true, side: THREE.DoubleSide });
+          var gr = new THREE.Mesh(new THREE.RingGeometry(0.972, 1, 96), gm);
+          gr.renderOrder = 4;
+          gr.frustumCulled = false;
+          gr.rotation.x = Math.PI / 2 + 0.42;
+          d.group.add(gr);
+          return { mesh: gr, mat: gm, off: off };
+        });
+        extra = function (dt, t, fade) {
+          orbitSpin.rotation.y += dt * 0.5 * (reducedMotion ? 0.35 : 1);
+          gwRings.forEach(function (r) {
+            var ph = (t / 3.2 + r.off) % 1;
+            var rr = 90 + ph * 330;
+            r.mesh.scale.set(rr, rr, 1);
+            r.mesh.visible = fade > 0.02;
+            r.mat.opacity = 0.3 * Math.pow(1 - ph, 1.6) * fade;
+          });
+        };
+      } else {
+        var spin = new THREE.Group();
+        tilt.add(spin);
+        mesh = neutronMesh(cfg.R, cfg.cols, cfg.rim, cfg.seed, cfg.crack);
+        spin.add(mesh);
+        spinGroups.push({ g: spin, speed: cfg.spinSpeed });
+        if (cfg.kind === 'magnetar') {
+          var fieldGroup = new THREE.Group();
+          spin.add(fieldGroup);
+          fieldLines(fieldGroup, fades, cfg.R, cfg.fieldColors,
+            cfg.fieldScale || 1, cfg.twist || 0.55);
+          extra = function (dt, t) {
+            fieldGroup.rotation.y = Math.sin(t * 0.22) * 0.06;
+          };
+        } else {
+          var mag2 = new THREE.Group();
+          mag2.rotation.z = -(cfg.magTilt || 0.55);
+          spin.add(mag2);
+          beamPair(mag2, cfg.beamLen, cfg.beamWid, cfg.beamColor,
+            cfg.beamBase || 0.15, beamMats);
+          if (cfg.jet) {
+            /* chorro de partículas por el eje de giro (Vela) */
+            var jetMat = new THREE.MeshBasicMaterial({ color: cfg.jet,
+              transparent: true, opacity: 0, blending: THREE.AdditiveBlending,
+              depthWrite: false, depthTest: true, side: THREE.DoubleSide });
+            jetMat.userData.base = 0.13;
+            var jet = new THREE.Mesh(
+              new THREE.CylinderGeometry(7, 1.8, 400, 16, 1, true), jetMat);
+            jet.position.y = 205;
+            jet.renderOrder = 5;
+            jet.frustumCulled = false;
+            tilt.add(jet);
+            beamMats.push(jetMat);
+          }
+        }
+        if (cfg.companion) {
+          /* compañera que el púlsar está evaporando (Viuda Negra) */
+          var compTilt = new THREE.Group();
+          compTilt.rotation.x = 0.38;
+          d.group.add(compTilt);
+          var compGroup = new THREE.Group();
+          compTilt.add(compGroup);
+          var compMesh = neutronMesh(30, [0x5e1a06, 0xc8541e, 0xffd9a0],
+            0xff8a4d, 66.6, 0.25);
+          compGroup.add(compMesh);
+          glowSprite(compGroup, fades, 150, 150, 0xff9a5c, 0.42, 0, 0, 0, 5);
+          /* cola de gas que escapa hacia fuera y hacia atrás */
+          var tailMat = new THREE.MeshBasicMaterial({ color: 0xff7a9c,
+            transparent: true, opacity: 0, blending: THREE.AdditiveBlending,
+            depthWrite: false, depthTest: true, side: THREE.DoubleSide });
+          fadeReg(fades, tailMat, 0.14);
+          var tail = new THREE.Mesh(
+            new THREE.CylinderGeometry(34, 4, 150, 20, 1, true), tailMat);
+          tail.position.set(38, 0, -44);
+          tail.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0),
+            new THREE.Vector3(0.55, 0, -0.83).normalize());
+          tail.renderOrder = 4;
+          tail.frustumCulled = false;
+          compGroup.add(tail);
+          var sRand = mulberry(1957);
+          var sPos = [], sCol = [], sSize = [], sAlpha = [];
+          for (var si = 0; si < 420; si++) {
+            var st = Math.pow(sRand(), 0.8);
+            sPos.push(18 + st * 95 + gaussOf(sRand) * 14 * st,
+              gaussOf(sRand) * 16 * st,
+              -st * 125 + gaussOf(sRand) * 14 * st);
+            var sb = 0.4 + sRand() * 0.9;
+            sCol.push(sb, sb * 0.52, sb * 0.62);
+            sSize.push(1.3 + Math.pow(sRand(), 2) * 3.2);
+            sAlpha.push((1 - st) * 0.75 + 0.1);
+          }
+          pointsCloud(compGroup, fades, sPos, sCol, sSize, sAlpha, 0.8, 4);
+          var compAngle = 0.8;
+          extra = function (dt) {
+            compAngle += dt * 0.55 * (reducedMotion ? 0.35 : 1);
+            compGroup.position.set(Math.cos(compAngle) * 155, 0,
+              Math.sin(compAngle) * 155);
+            compGroup.rotation.y = -compAngle;
+            compMesh.rotation.y += dt * 0.3;
+          };
+          extra(0);
+        }
+      }
+
+      var glowScale = cfg.glowScale || 125;
+      var coreGlow = glowSprite(d.group, fades, glowScale, glowScale,
+        cfg.glowColor, 0.55, 0, 0, 0, 6);
+      glowSprite(d.group, fades, 460, 460, cfg.haloColor, 0.24, 0, 0, 0, 3);
+      glowSprite(d.group, fades, 830, 830, cfg.haloColor, 0.11, 0, 0, 0, 1);
+      var flareGlow = null, flareRing = null, flareRingMat = null;
+      if (cfg.flareEvery) {
+        flareGlow = glowSprite(d.group, fades, 320, 320, 0xfff2e0, 0, 0, 0, 0, 7);
+        flareRingMat = new THREE.MeshBasicMaterial({ color: cfg.glowColor,
+          transparent: true, opacity: 0, blending: THREE.AdditiveBlending,
+          depthWrite: false, depthTest: true, side: THREE.DoubleSide });
+        flareRing = new THREE.Mesh(new THREE.RingGeometry(0.972, 1, 96),
+          flareRingMat);
+        flareRing.renderOrder = 6;
+        flareRing.frustumCulled = false;
+        flareRing.visible = false;
+        d.group.add(flareRing);
+      }
+      starField(d.group, fades, cfg.starSeed, cfg.starPalette,
+        cfg.starCount || 520);
+      var hitMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(cfg.hitR || 135, 16, 12),
+        new THREE.MeshBasicMaterial({ transparent: true, opacity: 0,
+          depthWrite: false, colorWrite: false }));
+      d.group.add(hitMesh);
+
+      var t = 0;
+      var flareTimer = cfg.flareEvery ? cfg.flareEvery * 0.55 : 9999;
+      var flareAge = 99;
+      var body = makeDeepBody({
+        name: cfg.name, chipLabel: cfg.chipLabel, type: cfg.type,
+        radius: cfg.R, group: d.group, mesh: mesh,
+        hitMeshes: [hitMesh, mesh], fades: fades, pos: d.pos,
+        chipClass: cfg.chipClass, chipIcon: cfg.chipIcon, accent: cfg.accent,
+        lyMillions: cfg.lyMillions, warpDur: cfg.warpDur, backDur: cfg.backDur,
+        panelId: cfg.panelId,
+        arrivalRadius: mobileArrival ? cfg.arrival + 180 : cfg.arrival,
+        minOrbit: cfg.minOrbit || 240, viewLift: 0.30, camOrbitSpeed: 0.004,
+        warpTitle: cfg.warpTitle, warpNote: cfg.warpNote,
+        distanceLabel: cfg.distanceLabel, desc: cfg.desc, data: cfg.data,
+        panelTitle: cfg.name, panelSub: cfg.panelSub,
+        panelItems: cfg.panelItems,
+        update: function (dt, fade) {
+          t += dt;
+          var m = reducedMotion ? 0.35 : 1;
+          spinGroups.forEach(function (s) { s.g.rotation.y += dt * s.speed * m; });
+          var pulse = 0.5 + 0.5 * Math.sin(t * Math.PI * 2 * cfg.pulseHz);
+          beamMats.forEach(function (bm) {
+            bm.opacity = bm.userData.base * (0.45 + 0.85 * pulse) * fade;
+          });
+          var cs = glowScale * (1 + (pulse - 0.5) * 0.18);
+          coreGlow.scale.set(cs, cs, 1);
+          if (remnantPts) remnantPts.rotation.y += dt * 0.008 * m;
+          if (extra) extra(dt, t, fade);
+          if (flareGlow) {
+            flareTimer -= dt;
+            if (flareTimer <= 0 && fade > 0.25) {
+              flareAge = 0;
+              flareTimer = cfg.flareEvery;
+              if (state.orbiting && state.target === body) {
+                vibratePattern(25);
+                playBlip();
+              }
+            }
+            flareAge += dt;
+            var flareAmt = flareAge < 1.8 ? Math.exp(-flareAge * 2.6) : 0;
+            var fs = 300 + flareAmt * 340;
+            flareGlow.scale.set(fs, fs, 1);
+            flareGlow.material.opacity = (0.05 + 0.6 * flareAmt) * fade;
+            if (flareAge < 1.8) {
+              var rr = 40 + flareAge * 360;
+              flareRing.visible = fade > 0.02;
+              flareRing.scale.set(rr, rr, 1);
+              flareRing.quaternion.copy(camera.quaternion);
+              flareRingMat.opacity =
+                0.5 * Math.pow(Math.max(0, 1 - flareAge / 1.8), 1.5) * fade;
+            } else {
+              flareRing.visible = false;
+            }
+          }
+        }
+      });
+      return body;
+    }
+
+    return [
+      make({
+        name: 'Púlsar de Vela', chipLabel: 'Vela',
+        type: 'Púlsar · estrella de neutrones',
+        dir: new THREE.Vector3(-0.17, 0.34, 0.93), dist: 15400,
+        kind: 'pulsar', R: 12, seed: 8.3, crack: -0.35,
+        cols: [0x043a34, 0x12b894, 0xd8fff2], rim: 0x2ee6b8,
+        tilt: 0.38, spinSpeed: 3.6, pulseHz: 1.6, magTilt: 0.62,
+        beamLen: 340, beamWid: 40, beamColor: 0x4df0c8, beamBase: 0.15,
+        jet: 0x7dfce0, glowColor: 0xb8ffe9, haloColor: 0x0e8a72,
+        remnant: { seed: 11400, radius: 330, flatten: 0.45, count: 1500,
+          base: 0.5, cols: [[0.2, 0.95, 0.8], [0.25, 0.6, 0.95], [0.95, 0.6, 0.3]] },
+        starSeed: 833, starPalette: [[1, 1, 1], [0.75, 1, 0.92], [1, 0.9, 0.75]],
+        chipClass: 'chip-vela', chipIcon: '✺', accent: '#5ef0c4',
+        lyMillions: 0.000936, warpDur: 8, backDur: 5.5, panelId: 'velaPanel',
+        arrival: 600, minOrbit: 240,
+        warpTitle: 'Viajando al púlsar de Vela',
+        warpNote: 'A 936 años luz, en la constelación de Vela',
+        distanceLabel: '936 años luz',
+        desc: 'El corazón de una supernova de hace unos 11.400 años: gira 11 veces por segundo dentro de su remanente verde azulado.',
+        data: '936 años luz · constelación de Vela · giro cada 89 ms',
+        panelSub: 'El corazón de una supernova',
+        panelItems: [
+          'Está a unos <b>936 años luz</b>, en la constelación austral de <b>Vela</b>, dentro de los restos de la supernova que lo creó hace unos <b>11.400 años</b>.',
+          'Gira una vez cada <b>89 milisegundos</b>: unas <b>11 vueltas por segundo</b>.',
+          'Lanza un <b>chorro de partículas</b> a cerca del <b>70 % de la velocidad de la luz</b>.',
+          'De vez en cuando sufre «<b>glitches</b>»: acelerones bruscos de su giro, cada pocos años.'
+        ]
+      }),
+      make({
+        name: 'Doble púlsar J0737-3039', chipLabel: 'Doble púlsar',
+        type: 'Dos púlsares orbitándose',
+        dir: new THREE.Vector3(0.34, -0.71, 0.62), dist: 15800,
+        kind: 'pulsar', R: 13, double: true, pulseHz: 1.1,
+        glowScale: 90, glowColor: 0xcfe9ff, haloColor: 0x2a5a9c, hitR: 175,
+        starSeed: 737, starPalette: [[1, 1, 1], [0.75, 0.88, 1], [1, 0.88, 0.7]],
+        chipClass: 'chip-doble', chipIcon: '✺✺', accent: '#96dcff',
+        lyMillions: 0.00163, warpDur: 8.5, backDur: 5.5, panelId: 'doblePanel',
+        arrival: 700, minOrbit: 300,
+        warpTitle: 'Viajando al doble púlsar J0737-3039',
+        warpNote: 'Dos estrellas de neutrones a unos 1.630 años luz, en Puppis',
+        distanceLabel: '≈1.630 años luz',
+        desc: 'El único sistema conocido con dos púlsares: se orbitan en solo 2,4 horas y emiten ondas gravitacionales.',
+        data: '≈1.630 años luz · Puppis · órbita de 2,4 h · giros de 22,7 ms y 2,77 s',
+        panelSub: 'Dos faros en un mismo baile',
+        panelItems: [
+          'A unos <b>1.630 años luz</b>, en <b>Puppis</b>: es el único sistema conocido donde <b>las dos</b> estrellas de neutrones son púlsares.',
+          'El púlsar A gira cada <b>22,7 milisegundos</b>; el B, cada <b>2,77 segundos</b>.',
+          'Se orbitan en solo <b>2,4 horas</b>, separados por apenas unas veces la distancia Tierra–Luna.',
+          'Pierden energía en <b>ondas gravitacionales</b> y se acercan <b>7 milímetros al día</b>: se fusionarán dentro de unos <b>85 millones de años</b>. Es un laboratorio perfecto para probar la relatividad de Einstein.'
+        ]
+      }),
+      make({
+        name: 'Púlsar Viuda Negra', chipLabel: 'Viuda Negra',
+        type: 'Púlsar de milisegundos · B1957+20',
+        dir: new THREE.Vector3(0.75, -0.63, -0.22), dist: 16200,
+        kind: 'pulsar', R: 11, seed: 19.57, crack: -0.3, companion: true,
+        cols: [0x2a0a3a, 0x9c2a7a, 0xffe3f2], rim: 0xff5c96,
+        tilt: 0.3, spinSpeed: 5.0, pulseHz: 2.0, magTilt: 0.48,
+        beamLen: 300, beamWid: 32, beamColor: 0xff7ab0, beamBase: 0.15,
+        glowColor: 0xffc4dc, haloColor: 0x7a1440, hitR: 215,
+        starSeed: 1957, starPalette: [[1, 1, 1], [1, 0.8, 0.9], [0.8, 0.85, 1]],
+        chipClass: 'chip-viuda', chipIcon: '🕷', accent: '#ff5c96',
+        lyMillions: 0.0065, warpDur: 9, backDur: 6, panelId: 'viudaPanel',
+        arrival: 660, minOrbit: 280,
+        warpTitle: 'Viajando al púlsar Viuda Negra',
+        warpNote: 'A 6.500 años luz: está evaporando a su compañera',
+        distanceLabel: '6.500 años luz',
+        desc: 'Gira más de 600 veces por segundo y su radiación está evaporando a la enana marrón que lo orbita, como la araña viuda negra.',
+        data: '6.500 años luz · más de 600 giros/s · compañera en órbita de 9 h',
+        panelSub: 'La que devora a su compañera',
+        panelItems: [
+          'El púlsar <b>B1957+20</b>, a unos <b>6.500 años luz</b>, gira <b>más de 600 veces por segundo</b>.',
+          'Su compañera, una <b>enana marrón</b>, lo orbita en apenas <b>9 horas</b>, a unos dos millones de kilómetros.',
+          'La radiación del púlsar calienta la cara que mira hacia él hasta unos <b>6.000 °C</b>, como la superficie del Sol, y le arranca gas en una <b>cola</b> parecida a la de un cometa.',
+          'Con el tiempo puede <b>evaporarla del todo</b>: por eso estos sistemas se llaman «<b>viudas negras</b>».'
+        ]
+      }),
+      make({
+        name: 'Magnetar Swift J1818.0-1607', chipLabel: 'Swift J1818',
+        type: 'Magnetar · el más joven conocido',
+        dir: new THREE.Vector3(-0.01, 0.91, 0.41), dist: 16600,
+        kind: 'magnetar', R: 14, seed: 18.18, crack: 0.7,
+        cols: [0x0a1e6e, 0x3a6ae0, 0xe8f2ff], rim: 0x6a9cff,
+        tilt: 0.34, tiltX: 0.2, spinSpeed: Math.PI * 2 / 1.36, pulseHz: 0.735,
+        fieldColors: [0x6ab0ff, 0xb46bff, 0x7df3ff], fieldScale: 0.92,
+        twist: 0.7, flareEvery: 9,
+        glowColor: 0xd6e6ff, haloColor: 0x2a4ad8,
+        remnant: { seed: 240, radius: 300, flatten: 0.85, count: 900,
+          base: 0.4, cols: [[0.45, 0.65, 1], [0.7, 0.55, 1], [0.9, 0.95, 1]] },
+        starSeed: 1818, starPalette: [[1, 1, 1], [0.8, 0.88, 1], [0.9, 0.82, 1]],
+        chipClass: 'chip-swiftmag', chipIcon: '🧲', accent: '#a8c4ff',
+        lyMillions: 0.015, warpDur: 9.5, backDur: 6, panelId: 'swiftPanel',
+        arrival: 640, minOrbit: 250,
+        warpTitle: 'Viajando al magnetar Swift J1818.0-1607',
+        warpNote: 'El magnetar bebé: unos 240 años, en Sagitario',
+        distanceLabel: '≈15.000 años luz',
+        desc: 'El púlsar más joven conocido: nació hace unos 240 años y es un magnetar que gira cada 1,36 segundos.',
+        data: '≈15.000 años luz · Sagitario · edad ≈240 años · giro cada 1,36 s',
+        panelSub: 'El magnetar bebé',
+        panelItems: [
+          'Descubierto en <b>2020</b> por el observatorio Swift, a unos <b>15.000 años luz</b> en <b>Sagitario</b>.',
+          'Es el púlsar <b>más joven</b> conocido: su supernova pudo verse desde la Tierra hace solo unos <b>240 años</b>.',
+          'Gira cada <b>1,36 segundos</b>, de los magnetares más rápidos, con la masa de <b>dos soles</b> en unos <b>25 km</b> de diámetro.',
+          'Es de los pocos magnetares que también emiten <b>ondas de radio</b>, como un púlsar normal.'
+        ]
+      }),
+      make({
+        name: 'Magnetar SGR 1900+14', chipLabel: 'SGR 1900+14',
+        type: 'Magnetar · estrella de neutrones',
+        dir: new THREE.Vector3(-0.44, 0.71, -0.55), dist: 17000,
+        kind: 'magnetar', R: 14, seed: 19.0, crack: 0.9,
+        cols: [0x6e1604, 0xd8541e, 0xffe0b8], rim: 0xff7a3d,
+        tilt: 0.46, tiltX: 0.12, spinSpeed: Math.PI * 2 / 5.16, pulseHz: 0.194,
+        fieldColors: [0xff8a3d, 0xffc46b, 0xff5c4d], fieldScale: 1.05,
+        twist: 0.45, flareEvery: 11,
+        glowColor: 0xffd9b0, haloColor: 0xb83a0e,
+        starSeed: 1900, starPalette: [[1, 1, 1], [1, 0.88, 0.72], [0.85, 0.9, 1]],
+        chipClass: 'chip-sgr1900', chipIcon: '🧲', accent: '#ffa65c',
+        lyMillions: 0.02, warpDur: 10, backDur: 6.5, panelId: 'sgr1900Panel',
+        arrival: 640, minOrbit: 250,
+        warpTitle: 'Viajando al magnetar SGR 1900+14',
+        warpNote: 'A 20.000 años luz, en el Águila',
+        distanceLabel: '20.000 años luz',
+        desc: 'Un magnetar de fuego anaranjado: su llamarada gigante de 1998 se notó en la atmósfera de la Tierra.',
+        data: '20.000 años luz · Águila · giro cada 5,16 s · llamarada gigante en 1998',
+        panelSub: 'El que sacudió la atmósfera terrestre',
+        panelItems: [
+          'Está a unos <b>20.000 años luz</b>, en la constelación del <b>Águila</b>, y gira una vez cada <b>5,16 segundos</b>.',
+          'Su campo magnético ronda los <b>10¹⁵ gauss</b>, unos mil billones de veces el terrestre.',
+          'El <b>27 de agosto de 1998</b> soltó una <b>llamarada gigante</b> de rayos gamma que <b>ionizó la alta atmósfera</b> de la Tierra, como si fuera de día en plena noche.',
+          'Esa llamarada ayudó a confirmar que estos objetos son <b>magnetares</b>: estrellas de neutrones con el magnetismo más extremo del universo.'
+        ]
+      }),
+      make({
+        name: 'Magnetar SGR 0526-66', chipLabel: 'SGR 0526-66',
+        type: 'Magnetar · Gran Nube de Magallanes',
+        dir: new THREE.Vector3(-0.1, -0.96, -0.26), dist: 17800,
+        kind: 'magnetar', R: 14, seed: 5.26, crack: 0.8,
+        cols: [0x5e0a34, 0xc22a6e, 0xffe3ee], rim: 0xff7ab0,
+        tilt: 0.4, tiltX: 0.22, spinSpeed: Math.PI * 2 / 8, pulseHz: 0.125,
+        fieldColors: [0xff7ab0, 0xffc46b, 0xff5fd2], fieldScale: 1.12,
+        twist: 0.6, flareEvery: 12,
+        glowColor: 0xffd2e4, haloColor: 0xa81e5e,
+        remnant: { seed: 49, radius: 350, flatten: 0.8, count: 1600,
+          base: 0.5, cols: [[1, 0.45, 0.65], [0.35, 0.85, 0.8], [1, 0.75, 0.45]] },
+        starSeed: 526, starCount: 800,
+        starPalette: [[1, 1, 1], [1, 0.9, 0.78], [0.82, 0.95, 1]],
+        chipClass: 'chip-sgr0526', chipIcon: '🧲', accent: '#ffaac4',
+        lyMillions: 0.163, warpDur: 11.5, backDur: 7.5, panelId: 'sgr0526Panel',
+        arrival: 720, minOrbit: 280,
+        warpTitle: 'Viajando al magnetar SGR 0526-66',
+        warpNote: 'A otra galaxia: la Gran Nube de Magallanes',
+        distanceLabel: '≈160.000 años luz',
+        desc: 'Un magnetar en otra galaxia, dentro del remanente N49: su llamarada de 1979 fue la primera jamás registrada.',
+        data: '≈160.000 años luz · Gran Nube de Magallanes · remanente N49 · giro cada 8 s',
+        panelSub: 'El de la primera llamarada',
+        panelItems: [
+          'Vive en el remanente de supernova <b>N49</b>, en la <b>Gran Nube de Magallanes</b>, a unos <b>160.000 años luz</b>: en otra galaxia.',
+          'Gira despacio, una vez cada <b>8 segundos</b>, frenado por su campo magnético extremo.',
+          'El <b>5 de marzo de 1979</b> soltó la <b>primera llamarada gigante</b> de un magnetar jamás registrada: aun desde otra galaxia, <b>ionizó la atmósfera</b> terrestre.',
+          'Aquella explosión desconcertó a los astrónomos durante casi veinte años, hasta que se entendió qué es un <b>magnetar</b>.'
+        ]
+      })
+    ];
+  })();
+
   /* 7 · El borde del universo observable: se llega a un punto y se
      mira hacia el frente, donde todo es oscuridad total: ni
      resplandor ni galaxias. Al girar la vista hacia atrás no hay
@@ -7489,8 +8230,11 @@
       'Sol', 'Earendel', 'Betelgeuse', 'Cinturón de Orión'] },
     { id: 'cumulos', label: 'Cúmulos', icon: '✦', items: [
       'Omega Centauri'] },
-    { id: 'pulsares', label: 'Púlsares', icon: '✺', items: [
-      'Púlsar B1919+21'] },
+    { id: 'pulsares', label: 'Púlsares y magnetares', icon: '✺', items: [
+      'Púlsar B1919+21', 'Púlsar de Vela', 'Doble púlsar J0737-3039',
+      'Púlsar Viuda Negra', 'Magnetar SGR 1806-20',
+      'Magnetar Swift J1818.0-1607', 'Magnetar SGR 1900+14',
+      'Magnetar SGR 0526-66'] },
     { id: 'cometas', label: 'Cometas y asteroides', icon: '☄', items: [
       'Cometa Halley', 'Cometa 67P', 'Asteroide Bennu'] },
     { id: 'galaxias', label: 'Galaxias', icon: '🌌', items: [
@@ -7658,16 +8402,20 @@
                           : fmt(kms) + ' km/s';
     return (s < 0 ? '−' : '') + txt;
   }
-  /* Pasos de velocidad manual pensados para unas distancias enormes:
-     de la Tierra a Marte hay ~2.460 unidades, así que ni a nivel 6
-     (~56 u/s) se llega en menos de ~45 s de vuelo; el máximo
-     (~199 u/s, casi la velocidad de la luz en la escala del HUD)
-     tarda más de un minuto en cruzar el sistema solar entero.
-     Viajar lleva su tiempo: esa es la sensación buscada. */
+  /* Pasos de velocidad manual con la nave inicial nerfeada: la
+     Exploradora con motor Nv. 1 (factor ×1) llega a ~50 u/s en el
+     paso 8 (0,25 c en la escala del HUD), cuatro veces menos que
+     antes (~199 u/s, casi c). De la Tierra a Marte hay ~2.460
+     unidades: ~49 s de crucero a fondo, y a Júpiter ~1 min 45 s.
+     Llegar a un planeta a mano exige esfuerzo; la velocidad de
+     verdad se gana mejorando el motor (+45 % por nivel) y comprando
+     naves mejores (saltos de ~20 %), que multiplican esta curva
+     vía shipSpeedFactor. La Luna, tu primera mina, sigue a unos
+     segundos: el nerf castiga la distancia, no el arranque. */
   function targetSpeed() {
     var lvl = state.speedLevel;
     if (!lvl) return 0;
-    return Math.sign(lvl) * 2.4 * Math.pow(1.88, Math.abs(lvl) - 1) * shipSpeedFactor;
+    return Math.sign(lvl) * Math.pow(1.75, Math.abs(lvl) - 1) * shipSpeedFactor;
   }
   /* Intensidad 0..1 del vuelo manual, para rumble, sacudida y polvo */
   function manualIntensity() {
@@ -7728,8 +8476,14 @@
     if (body.heartUniform) body.heartUniform.value.copy(arrivalOffsetDir(body));
     state.speedLevel = 0;
     var dist = camera.position.distanceTo(body.pos);
-    var dur = THREE.MathUtils.clamp(1.6 + Math.log10(Math.max(dist, 10)) * 1.15, 2.2, 5.8)
-      / shipSpeedFactor; /* tu motor acorta el viaje entre planetas */
+    /* Tu motor y tu nave acortan el viaje entre planetas, pero con
+       la raíz del factor y un suelo de 1 s: con el factor de final
+       de partida (×15,5) dividir entero lo convertiría en un corte
+       sin cinemática ni rumble. Con la nave inicial (×1) dura lo
+       mismo de siempre. */
+    var dur = Math.max(1.0,
+      THREE.MathUtils.clamp(1.6 + Math.log10(Math.max(dist, 10)) * 1.15, 2.2, 5.8)
+      / Math.sqrt(shipSpeedFactor));
     if (reducedMotion) dur *= 0.6;
     state.travel = {
       body: body, t: 0, dur: dur,
@@ -9496,11 +10250,19 @@
     'Telescopio James Webb': 50,
     'Sol': 90,
     'Voyager 1': 420,
-    /* estrellas, nebulosas, cúmulos y púlsar */
+    /* estrellas, nebulosas, cúmulos, púlsar y magnetar */
     'Betelgeuse': 750,
     'Nebulosa de la Hélice': 800,
     'Cinturón de Orión': 950,
+    /* púlsares y magnetares: sube con la distancia y la rareza */
+    'Púlsar de Vela': 900,
     'Púlsar B1919+21': 1050,
+    'Doble púlsar J0737-3039': 1150,
+    'Púlsar Viuda Negra': 1250,
+    'Magnetar Swift J1818.0-1607': 1350,
+    'Magnetar SGR 1900+14': 1400,
+    'Magnetar SGR 1806-20': 1450,
+    'Magnetar SGR 0526-66': 1750,
     'Omega Centauri': 1300,
     'Pilares de la Creación': 1400,
     'Nebulosa del Cangrejo': 1400,
@@ -9534,41 +10296,42 @@
      números breves: el vuelo y la órbita mantienen siempre la
      vista en primera persona, sin nave en pantalla. */
   /* Ocho modelos en escalera: precio, velocidad y plazas suben en
-     cada peldaño. Los cuatro originales conservan su precio y su
-     velocidad; Interceptor y Arca ganan una plaza para que la
-     capacidad también suba peldaño a peldaño sin quitarle nada a
-     quien ya los tenía. */
+     cada peldaño. La Exploradora inicial es lenta a propósito
+     (×1 sobre la curva manual nerfeada) y cada nave siguiente da
+     un salto claro de velocidad, de un 18 a un 21 %, hasta el
+     Acorazado (×3,5): comprar nave se nota en el vuelo. Los
+     precios no cambian; quien ya tenía una nave la conserva. */
   var GAME_SHIPS = [
     { id: 'exploradora', name: 'Exploradora', price: 0,
       speed: 1, crewBonus: 0, color: '#7dd8ff',
       img: __TEX[25],
       alt: 'Nave Exploradora blanca y plateada con motores azules en el espacio' },
     { id: 'prospectora', name: 'Prospectora', price: 120,
-      speed: 1.08, crewBonus: 1, color: '#5fbfae',
+      speed: 1.18, crewBonus: 1, color: '#5fbfae',
       img: __TEX[26],
       alt: 'Nave Prospectora minera verde azulada y cobre con tanques de mineral, brazos y taladro en el espacio' },
     { id: 'carguero', name: 'Carguero', price: 250,
-      speed: 1.15, crewBonus: 2, color: '#f0a84e',
+      speed: 1.40, crewBonus: 2, color: '#f0a84e',
       img: __TEX[27],
       alt: 'Nave Carguero industrial naranja con contenedores en el espacio' },
     { id: 'corbeta', name: 'Corbeta', price: 500,
-      speed: 1.3, crewBonus: 3, color: '#5c8dff',
+      speed: 1.68, crewBonus: 3, color: '#5c8dff',
       img: __TEX[28],
       alt: 'Nave Corbeta azul marino y plateada, alargada y elegante, con motores turquesa en el espacio' },
     { id: 'interceptor', name: 'Interceptor', price: 800,
-      speed: 1.45, crewBonus: 4, color: '#ff6a5c',
+      speed: 2.00, crewBonus: 4, color: '#ff6a5c',
       img: __TEX[29],
       alt: 'Nave Interceptor negra angular con motores rojos en el espacio' },
     { id: 'crucero', name: 'Crucero', price: 1300,
-      speed: 1.65, crewBonus: 5, color: '#b18cff',
+      speed: 2.40, crewBonus: 5, color: '#b18cff',
       img: __TEX[30],
       alt: 'Nave Crucero gris grafito de doble proa con torre de mando y motores violeta en el espacio' },
     { id: 'arca', name: 'Arca estelar', price: 2000,
-      speed: 1.9, crewBonus: 6, color: '#ffd98c',
+      speed: 2.90, crewBonus: 6, color: '#ffd98c',
       img: __TEX[31],
       alt: 'Arca estelar dorada con anillo habitable y cúpula en el espacio' },
     { id: 'acorazado', name: 'Acorazado', price: 3200,
-      speed: 2.25, crewBonus: 7, color: '#4fe0a8',
+      speed: 3.50, crewBonus: 7, color: '#4fe0a8',
       img: __TEX[32],
       alt: 'Nave Acorazado monumental de titanio oscuro con luces esmeralda y motores azul blanco en el espacio' }
   ];
@@ -10006,7 +10769,7 @@
       }
       game.ship = sh.id;
       gameSave(); gameRender();
-      showToast('🛸 ' + sh.name + ' en uso', 3200);
+      showToast('🛸 ' + sh.name + ' en uso · ⚡ ' + fmtFactor(sh.speed), 3200);
     });
   });
 
@@ -10031,8 +10794,11 @@
 
   function gameRender() {
     /* motor × nave: la velocidad total que acorta viajes y acelera
-       el vuelo manual */
-    shipSpeedFactor = (1 + (game.motor - 1) * 0.35) *
+       el vuelo manual. Cada nivel de motor suma un +45 % compuesto
+       (×1 → ×1,45 → ×2,10 → ×3,05 → ×4,42), un salto que se nota
+       en cada compra; con el Acorazado (×3,5) el factor llega a
+       ×15,5 sobre la Exploradora inicial. */
+    shipSpeedFactor = Math.pow(1.45, game.motor - 1) *
       gameShipDef(game.ship).speed;
     var free = game.crewTotal - gameCrewAssigned();
     var crewCost = gameCrewCost();
@@ -10148,7 +10914,7 @@
     var mCost = gameMotorCost();
     upgradeMotorBtn.querySelector('.upCost').textContent = mCost === null
       ? 'MÁX'
-      : 'Nv. ' + (game.motor + 1) + ' · ◆ ' + fmt(mCost);
+      : '+45 % velocidad · Nv. ' + (game.motor + 1) + ' · ◆ ' + fmt(mCost);
     upgradeMotorBtn.disabled = mCost === null || game.res < mCost;
     var cCost = crewCost;
     upgradeCrewBtn.querySelector('.upCost').textContent = cCost === null
@@ -10202,7 +10968,7 @@
     game.motor++;
     vibratePattern([45, 40, 70]);
     gameSave(); gameRender();
-    showToast('⚙ Motor Nv. ' + game.motor, 2800);
+    showToast('⚙ Motor Nv. ' + game.motor + ' · +45 % velocidad', 2800);
   });
   upgradeCrewBtn.addEventListener('click', function () {
     var cost = gameCrewCost();
