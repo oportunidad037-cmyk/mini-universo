@@ -2190,6 +2190,8 @@
     'uniform sampler2D uNightMap; uniform float uNightMix;',
     'uniform sampler2D uRingMap; uniform float uRingShadow; uniform vec2 uRingRange;',
     'uniform float uBump; uniform float uMicro; uniform float uLimb;',
+    'uniform float uClarity;',
+    'uniform float uBumpLod;',
     NOISE_GLSL,
     'vec3 hash33(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973));',
     '  p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }',
@@ -2219,6 +2221,20 @@
     '  vec3 texCol = vec3(0.0); float oceanMask = 0.0;',
     '  if (uTexMix > 0.001) {',
     '    texCol = texture2D(uMap, vUv).rgb;',
+    '    if (uClarity > 0.001) {',
+    '      float clarityFade = clamp(0.012 / max(length(dFdx(p)), 0.00001), 0.0, 1.0);',
+    '      vec3 blurCol = textureLod(uMap, vUv, 1.6).rgb;',
+    '      texCol = clamp(texCol + (texCol - blurCol) * uClarity * clarityFade, 0.0, 1.0);',
+    '      float contrast = 1.0 + uClarity * 0.16 * clarityFade;',
+    '      texCol = clamp((texCol - 0.40) * contrast + 0.40, 0.0, 1.0);',
+    '    }',
+    /* nitidez suave solo donde se pide (la Luna): máscara de enfoque
+       contra un mip difuminado, que define cráteres y mares sin
+       inventar detalle. Se apaga cuando el cuerpo se ve pequeño,
+       para que de lejos no produzca aliasing ni titileo. Nada de
+       relieve por normales aquí: perturbar la normal con el albedo
+       moteaba la superficie de puntos blancos y negros que además
+       vibraban al moverse la cámara. */
     /* océano terrestre: donde el azul domina sobre rojo y verde */
     '    oceanMask = smoothstep(0.015, 0.09, texCol.b - max(texCol.r, texCol.g) * 1.15);',
     '  }',
@@ -2228,7 +2244,7 @@
        la textura se volvería un puntito de ruido al acercarse */
     '    float hgt = 0.0;',
     '    if (uTexMix > 0.001) {',
-    '      vec3 hcol = textureLod(uMap, vUv, 1.7).rgb;',
+    '      vec3 hcol = textureLod(uMap, vUv, uBumpLod).rgb;',
     '      hgt = dot(hcol, vec3(0.299, 0.587, 0.114));',
     '    }',
     '    if (uMode == 0) hgt *= 1.0 - oceanMask; /* el océano es plano */',
@@ -2469,7 +2485,7 @@
     '  }',
     /* la Tierra recibe menos luz y menos tintes: su color natural
        sale de la textura, no de la sobreexposición (ver arriba) */
-    '  float earthK = uMode == 0 ? 0.78 : 1.0;',
+    '  float earthK = uMode == 0 ? 0.78 : (uMode == 1 ? 0.92 : 1.0);',
     '  float tintK = uMode == 0 ? 0.60 : 1.0;',
     '  vec3 finalCol = col * light * earthK * ringShade;',
     /* oscurecimiento del limbo, como en las fotos de las sondas */
@@ -2485,7 +2501,8 @@
     '  float spec = pow(max(dot(N, H), 0.0), 110.0) * specMask * day;',
     '  finalCol += vec3(1.0, 0.96, 0.88) * spec * 1.05 * tintK;',
     '  float sunset = pow(1.0 - abs(ndl), 8.0) * smoothstep(-0.22, 0.12, ndl);',
-    '  finalCol += vec3(0.92, 0.36, 0.10) * sunset * 0.12 * tintK;',
+    '  finalCol += vec3(0.92, 0.36, 0.10) * sunset * 0.12',
+    '    * (uMode == 1 ? 0.30 : tintK);', /* sin atmósfera no hay atardecer naranja */
     /* borde cristalino: la atmósfera transparente brilla en el limbo */
     '  float fres = pow(1.0 - max(dot(Ng, V), 0.0), 3.4);',
     '  finalCol += uAtmo * fres * (0.22 + 0.78 * day) * 0.42 * (uMode == 0 ? 0.85 : 1.0);',
@@ -2938,7 +2955,9 @@
         uRingRange: { value: new THREE.Vector2(cfg.ringInner || 1.35, cfg.ringOuterFactor || 2.45) },
         uBump: { value: cfg.bump == null ? (MODE_BUMP[cfg.mode] || 0) : cfg.bump },
         uMicro: { value: cfg.micro == null ? (MODE_MICRO[cfg.mode] || 0) : cfg.micro },
-        uLimb: { value: cfg.limb == null ? (MODE_LIMB[cfg.mode] || 0) : cfg.limb }
+        uLimb: { value: cfg.limb == null ? (MODE_LIMB[cfg.mode] || 0) : cfg.limb },
+        uBumpLod: { value: cfg.bumpLod == null ? 1.7 : cfg.bumpLod },
+        uClarity: { value: cfg.clarity || 0 }
       }
     });
     if (cfg.tex) queueTexture(cfg.tex, mat.uniforms.uMap, mat.uniforms.uTexMix, 1, cfg.texPrio);
@@ -6789,8 +6808,15 @@
     var earth = bodies[3];
     var group = new THREE.Group();
     scene.add(group);
-    var mesh = new THREE.Mesh(sphereGeo(4.6, 48), planetMaterial({
-      mode: 1, seed: 19.6, sea: 0.5, freq: 3.0, ice: 2, tex: __TEX[20], texPrio: 3, bump: 0.45,
+    /* textura lunar 4096×2048 (desde la 8k de Solar System Scope,
+       CC BY 4.0, vía Wikimedia Commons): mares oscuros y cráteres ya
+       sombreados en la propia textura. Sin relieve por normales
+       (bump 0) ni micro-ruido: eso la moteaba de puntos blancos y
+       negros y la superficie parecía palpitar/vibrar en órbita. En
+       su lugar, una nitidez suave (clarity) define los cráteres
+       reales de la textura sin inventar grano. */
+    var mesh = new THREE.Mesh(sphereGeo(4.6, 96), planetMaterial({
+      mode: 1, seed: 19.6, sea: 0.5, freq: 3.0, ice: 2, tex: __TEX[20], texPrio: 3, bump: 0, micro: 0, clarity: 0.5,
       deep: 0x3d3a36, shallow: 0x9d978e, coast: 0xb8b2a8, low: 0x6e6a62,
       high: 0xcac4b8, rock: 0x23211e, snow: 0xd8d2c8, atmo: 0x000000
     }));
@@ -10580,7 +10606,10 @@
      entra y sale por el borde como una instalación de verdad. Más
      tripulación = trabajo más intenso (taladro, humo, dron desde 3).
      No toca producción, precios ni guardado: es solo la señal visual
-     de que ahí se está minando. */
+     de que ahí se está minando. Encima de las máquinas sube además
+     un pico dorado minimalista cada vez que se extrae mineral (al
+     ritmo de producción del destino: más tripulación o un destino
+     más rico, más seguido; si el almacén se llena, se detiene). */
   var MINING_RIG_STYLE = {
     luna:      { r: 4.6,  u: 0.40, kind: 'surface', plume: 0xc9c2b8 },
     bennu:     { r: 5.3,  u: 0.44, kind: 'anchor',  plume: 0x9a8f80 },
@@ -10692,6 +10721,56 @@
     parent.add(s);
     return s;
   }
+  /* Pico ⛏ minimalista de extracción, como el del botón Minería:
+     mismo dorado y halo suave que tenía el «+», dibujado una vez y
+     compartido por todos los sitios mineros. Cabeza apenas curva
+     (arco suave y abierto, puntas casi a la misma altura) y mango
+     diagonal que la cruza cerca del centro. */
+  var miningPlusTex = (function () {
+    var c = document.createElement('canvas'); c.width = c.height = 128;
+    var g = c.getContext('2d');
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    function drawPick(style, width) {
+      g.strokeStyle = style; g.lineWidth = width;
+      g.beginPath();
+      g.moveTo(18, 48);
+      g.quadraticCurveTo(64, 16, 110, 56);
+      g.stroke();
+      g.beginPath();
+      g.moveTo(67, 32); g.lineTo(41, 108);
+      g.stroke();
+    }
+    g.shadowColor = 'rgba(255, 186, 84, 0.95)';
+    g.shadowBlur = 13;
+    drawPick('#ffd98c', 11);
+    g.shadowBlur = 0;
+    drawPick('#fff6dd', 4.5);
+    var tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  })();
+  /* hace aparecer un pico sobre un sitio visible de la cara que mira
+     a la cámara (rotando entre sitios); false si ninguno se ve */
+  function spawnMiningPlus(rig) {
+    var candidates = rig.sites.filter(function (site) {
+      return site.visible && site.userData.facing > 0.18;
+    });
+    if (!candidates.length) return false;
+    var site = candidates[rig.plusSiteIdx++ % candidates.length];
+    var pluses = site.userData.anim.pluses;
+    var plu = null;
+    for (var i = 0; i < pluses.length; i++) {
+      if (pluses[i].t > 1.7) { plu = pluses[i]; break; }
+    }
+    if (!plu) plu = pluses[0];
+    rig.plusCount++;
+    plu.t = 0;
+    /* leve variación de posición para que no suba siempre del mismo
+       punto exacto de la planta */
+    plu.x = 0.45 + ((rig.plusCount * 37) % 11 - 5) * 0.05;
+    plu.z = 0.15 + ((rig.plusCount * 53) % 9 - 4) * 0.05;
+    return true;
+  }
   function miningMaterials(pl) {
     var mats = {
       hull: craftMat(0xd9e0e8, { mode: 2, spec: 0.5, emissive: 0.07 }),
@@ -10727,7 +10806,8 @@
     var site = new THREE.Group();
     var rand = mulberry(seed);
     var anim = { phase: rand() * Math.PI * 2, smoke: [], sparks: [],
-                 thrusters: [], rotors: [], wheels: [] };
+                 thrusters: [], rotors: [], wheels: [], pluses: [],
+                 fade: 0 };
     var floaty = style.kind === 'float', ringy = style.kind === 'ring',
         anchory = style.kind === 'anchor', icy = style.kind === 'ice';
 
@@ -10947,6 +11027,19 @@
       puff.userData.offset = pi / smokeN;
       anim.smoke.push(puff);
     }
+    /* reserva de picos de extracción que suben sobre las máquinas */
+    for (var qi = 0; qi < 4; qi++) {
+      var plusSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: miningPlusTex, transparent: true, opacity: 0,
+        depthWrite: false, depthTest: true
+      }));
+      plusSprite.position.set(0.45, 3.18, 0.15);
+      plusSprite.scale.set(1.08, 1.08, 1);
+      plusSprite.renderOrder = 8;
+      plusSprite.visible = false;
+      site.add(plusSprite);
+      anim.pluses.push({ sprite: plusSprite, t: 99, x: 0.45, z: 0.15 });
+    }
     site.userData.anim = anim;
     return site;
   }
@@ -10958,7 +11051,8 @@
       kind: 'surface', plume: 0xc9c2b8
     };
     var mats = miningMaterials(pl);
-    var rig = { pl: pl, body: body, style: style, mats: mats, sites: [] };
+    var rig = { pl: pl, body: body, style: style, mats: mats, sites: [],
+      plusTimer: 0.55, plusSiteIdx: 0, plusCount: 0 };
     var hash = miningHash(pl.id);
     var baseLon = (hash % 628) / 100;
     var lats = [0.30, -0.24, 0.48];
@@ -11034,6 +11128,8 @@
     var facing = _rigV1.dot(_rigV3);
     site.visible = fade > 0.01 &&
       facing > (rig.style.kind === 'ring' ? -0.38 : -0.10);
+    site.userData.facing = facing;
+    anim.fade = fade;
     if (!site.visible) return;
     var ph = anim.phase;
     var speed = reducedMotion ? 0.35 : 1;
@@ -11132,6 +11228,22 @@
     }
     anim.glow.material.opacity =
       0.09 * fade * (0.82 + 0.18 * Math.sin(t * 2 + ph));
+    /* pico de extracción: aparece sobre la planta, sube despacio y
+       se desvanece (con movimiento reducido sube menos) */
+    anim.pluses.forEach(function (plu) {
+      if (plu.t > 1.7) { plu.sprite.visible = false; return; }
+      plu.t += dt;
+      var k = plu.t / 1.7;
+      if (k >= 1) { plu.sprite.visible = false; return; }
+      plu.sprite.visible = true;
+      plu.sprite.position.set(plu.x,
+        3.18 + k * (reducedMotion ? 0.55 : 1.15), plu.z);
+      var psc = 1.0 + 0.26 * Math.sin(Math.min(k * 1.15, 1) * Math.PI);
+      plu.sprite.scale.set(psc, psc, 1);
+      var pa = Math.min(k / 0.16, 1) *
+        (1 - Math.max(0, (k - 0.55) / 0.45));
+      plu.sprite.material.opacity = pa * 0.95 * fade;
+    });
   }
   function updateMiningRigs(dt) {
     miningTime += dt * (reducedMotion ? 0.35 : 1);
@@ -11170,6 +11282,22 @@
       rig.sites.forEach(function (site) {
         updateMiningSite(rig, site, t, dt, crew, activity, fade);
       });
+      /* un pico cada extracción: el intervalo sigue al ritmo real de
+         producción (rate × tripulación), acotado para que en la Luna
+         se vea cada pocos segundos y en los destinos ricos no sea
+         una lluvia; con el almacén lleno no se extrae nada y el
+         símbolo se detiene hasta recoger */
+      if (fade > 0.3 && game.stored[pl.id] < pl.cap - 0.001) {
+        rig.plusTimer -= dt;
+        if (rig.plusTimer <= 0) {
+          var spawned = spawnMiningPlus(rig);
+          rig.plusTimer = spawned
+            ? THREE.MathUtils.clamp(15 / (pl.rate * crew), 1.4, 3.8)
+            : 0.35;
+        }
+      } else {
+        rig.plusTimer = Math.min(rig.plusTimer, 0.5);
+      }
     });
   }
 
@@ -12509,6 +12637,12 @@
       if (texFades.length) updateTextureFades(dt);
 
       updateBodyPositions(dt);
+      /* La Luna, las demás lunas, la ISS, etc. se mueven ANTES de
+         colocar la cámara: si se movían después (como antes), en
+         órbita la cámara apuntaba a la posición del fotograma
+         anterior y el cuerpo saltaba/vibraba un fotograma por
+         detrás, sobre todo con dt irregular. */
+      solarAnimated.forEach(function (fn) { fn(dt); });
       sunMesh.rotation.y += dt * 0.004;
       var pulse = 1 + Math.sin(elapsed * 0.7) * 0.02;
       sunGlow1.scale.set(SUN_R * 7.5 * pulse, SUN_R * 7.5 * pulse, 1);
@@ -12830,7 +12964,6 @@
         });
         if (s.update) s.update(dt, fadeNew);
       });
-      solarAnimated.forEach(function (fn) { fn(dt); });
       /* durante el zoom, el sistema solar encogido se reaplica tras las
          actualizaciones de posición de cada fotograma */
       if (solarScale !== 1) applySolarScale(solarScale);
@@ -13002,10 +13135,14 @@
     bootSetProgress(0.14, 'Preparando el motor 3D…');
     /* Despliegue dividido: motor y texturas viven en assets/ y se
        descargan en paralelo tras la pantalla de carga, sin bloquear
-       el primer pintado. */
+       el primer pintado. La textura lunar 4K va en tex8–tex12 y se
+       ensambla aquí, tras cargar todo, para que ningún archivo
+       anterior la sobrescriba. */
     var files = ['/assets/three.js', '/assets/tex1.js', '/assets/tex2.js',
       '/assets/tex3.js', '/assets/tex4.js', '/assets/tex5.js',
-      '/assets/tex6.js', '/assets/tex7.js'];
+      '/assets/tex6.js', '/assets/tex7.js', '/assets/tex8.js',
+      '/assets/tex9.js', '/assets/tex10.js', '/assets/tex11.js',
+      '/assets/tex12.js'];
     var pending = files.length, failed = false;
     files.forEach(function (src) {
       var el = document.createElement('script');
@@ -13021,6 +13158,10 @@
             bootFail('No se pudo cargar el motor 3D. Recarga la página.');
             return;
           }
+          window.__TEX = window.__TEX || [];
+          __TEX[20] = 'data:image/webp;base64,' + window.__MOON0 +
+            window.__MOON1 + window.__MOON2 + window.__MOON3 +
+            window.__MOON4;
           bootSetProgress(0.2, 'Creando el sistema solar…');
           bootSchedule();
         }
