@@ -1015,6 +1015,26 @@
     background: rgba(74,52,18,.5); font-variant-numeric: tabular-nums;
   }
   .gameGoBtn.locked.cantAfford { opacity: .55; }
+  /* Fuera de turno en la ruta secuencial: precio visible pero apagado
+     y con borde discontinuo; solo el siguiente destino se enciende */
+  .gameGoBtn.locked.seqLocked {
+    opacity: .48; border-style: dashed; border-color: rgba(150,190,230,.4);
+    color: #a9c2dc; background: rgba(8,14,26,.55);
+  }
+  .planetRow.nextSonic .pName { color: #ffe3a8; }
+  .planetRow.nextSonic .gameGoBtn.locked {
+    box-shadow: 0 0 0 1px rgba(255,214,140,.35), 0 4px 14px rgba(230,140,40,.22);
+  }
+  .gameResetBtn {
+    appearance: none; cursor: pointer; font: inherit; margin-top: 8px;
+    border: 1px solid rgba(255,150,130,.45); background: rgba(66,24,20,.5);
+    color: #ffc9bd; border-radius: 999px; padding: 7px 12px;
+    font-size: 12px; font-weight: 650; min-height: 34px;
+  }
+  .gameResetBtn.armed {
+    border-color: rgba(255,150,130,.9); color: #fff;
+    background: rgba(150,44,32,.75);
+  }
   .planetRow .pSonic { color: #ffe3a8; font-weight: 650; }
   .gameUpgrade {
     appearance: none; cursor: pointer; font: inherit; text-align: left;
@@ -1086,6 +1106,11 @@
     border-color: rgba(255,214,140,.75); color: #ffe3a8; background: rgba(74,52,18,.55);
   }
   .shipRow.cantAfford .shipAction { opacity: .55; }
+  /* Nave fuera de turno: la escalera se compra peldaño a peldaño */
+  .shipRow.seqLocked .shipPhoto { filter: grayscale(.65) brightness(.62); }
+  .shipRow.seqLocked .shipAction {
+    opacity: .6; border-style: dashed; color: #a9c2dc;
+  }
   @media (max-width: 640px) {
     /* La píldora va en la fila inferior flex, entre órbita y la
        velocidad, con el mismo alto (44px) y compacta: si los
@@ -1813,7 +1838,7 @@
   </div>
   <div id="miningView">
     <div id="cargoBox">
-      <div id="cargoLine">📦 Bodega ◆ 0/200</div>
+      <div id="cargoLine">📦 Bodega ◆ 0/80</div>
       <div id="cargoBar" aria-hidden="true"><span id="cargoFill"></span></div>
       <button class="gameSmallBtn" id="cargoAction" type="button"></button>
       <div id="cargoHint"></div>
@@ -1822,12 +1847,14 @@
       <summary>¿Cómo se juega?</summary>
       <p>🌍 Empiezas en la Tierra · volver: gratis<br>
       ⛏ Empieza en la <b>Luna</b>: viaje ◆10<br>
-      ⚡ Compra el viaje de cada destino, o vuela a mano con <b>+</b> y toca <b>⟳ Orbitar</b><br>
+      ⚡ Los viajes se desbloquean <b>en orden, sin saltos</b>: solo el siguiente de la ruta se puede comprar<br>
+      🧭 Volar a mano con <b>+</b> y <b>⟳ Orbitar</b> sirve para visitar; para minar, primero su viaje<br>
       👥 Estando ahí: despliega, retira y recoge el mineral a tu 📦 bodega<br>
       🏭 Al desplegar, su maquinaria trabaja en el mundo: taladros, humo y luces<br>
       🪨 Cada destino produce un recurso real —helio-3, hielo, metano…—<br>
       🏭 Refina aquí al <b>100 %</b> o canjea en la 🌍 Tierra con <b>+15 %</b><br>
-      <span class="gameFine">◆ solo del juego · progreso guardado aquí · producen al volver (máx. 8 h)</span></p>
+      <span class="gameFine">◆ solo del juego · progreso guardado aquí · producen al volver (máx. 8 h)</span><br>
+      <button class="gameResetBtn" id="gameReset" type="button">↺ Reiniciar partida desde cero</button></p>
     </details>
     <div id="gamePlanets"></div>
     <button class="gameUpgrade" id="upgradeCrew" type="button">
@@ -10493,73 +10520,85 @@
      el viaje rápido y automático («Ir», y también los chips, el
      toque y las teclas) a TODO lo demás —los 22 destinos de arriba,
      el resto de planetas, elementos y galaxias, y el Big Bang— se
-     desbloquea comprando su «Viaje supersónico» con cristales (más
-     caro cuanto más lejos o raro; ver SONIC_PRICES); sin comprarlo,
-     solo se llega volando manualmente y parando cerca para entrar
-     en órbita. Al tocar un destino bloqueado sale el aviso de compra.
-     La Luna es la primera mina: su viaje cuesta un precio simbólico
-     de ◆10, pagable con los ◆25 iniciales, para que el jugador nuevo
-     viaje, despliegue su tripulación, produzca y recoja sus primeros
-     cristales sin quedar bloqueado. */
-  /* De menor a mayor producción por tripulante; el Viaje supersónico
-     sube con la lejanía y la producción. Los precios de los destinos
-     que antes solo viajaban (Mercurio, Urano, Neptuno, Plutón,
-     Encélado, Bennu, los cometas y los exoplanetas) son los mismos
-     que ya tenían: quien ya los compró los conserva (ver la carga
-     del guardado). group: 'exo' marca los exoplanetas, tras el
-     sistema solar, para los viajes intergalácticos rápidos. */
+     desbloquea comprando su «Viaje supersónico» con cristales, en
+     una única ruta secuencial de 51 pasos (SONIC_CHAIN): solo el
+     siguiente destino de la ruta se puede comprar, sin saltar
+     elementos. Sin comprarlo, solo se llega volando manualmente y
+     parando cerca para entrar en órbita: visitar sí, pero minar no
+     —desplegar tripulación exige tener su viaje, para que volar a
+     mano no se salte la progresión—. Al tocar un destino bloqueado
+     sale el aviso de compra, o el aviso de orden si aún no es su
+     turno. La Luna es la primera mina y el paso 1: su viaje cuesta
+     un precio simbólico de ◆10, pagable con los ◆25 iniciales, para
+     que el jugador nuevo viaje, despliegue su tripulación, produzca
+     y recoja sus primeros cristales sin quedar bloqueado.
+     Dificultad (rebalanceo): la producción es por hora y por
+     tripulante (antes por minuto: se completaba en unas horas),
+     cada almacén guarda unas 4 h de un tripulante, la bodega es
+     más pequeña y los precios suben peldaño a peldaño —rápido al
+     principio, ~7 % por paso en el tramo profundo sin minas, para
+     que ningún destino final cueste semanas él solo—. Simulado:
+     completar todo lleva unas 5-8 semanas jugando a diario
+     (recoger 2-3 veces al día), no unas horas. Quien ya tenía
+     destinos, naves o tripulación comprados los conserva: la ruta
+     solo ordena lo que aún no es tuyo. */
+  /* De menor a mayor producción por tripulante y por hora; el Viaje
+     supersónico sube con la lejanía y la producción, y el almacén
+     (cap) guarda unas 4 h de producción de un tripulante: volver
+     dos o tres veces al día rinde, dejarlo una semana no acumula
+     de más. group: 'exo' marca los exoplanetas, tras el sistema
+     solar, para los viajes intergalácticos rápidos. */
   var GAME_PLANETS = [
     { id: 'luna',     name: 'Luna',                     bodyName: 'Luna',
-      rate: 4,  cap: 60,  sonic: 10,  color: '#c9c2b8', starter: true },
+      rate: 16,  cap: 64,   sonic: 10,    color: '#c9c2b8', starter: true },
     { id: 'bennu',    name: 'Bennu · asteroide',        bodyName: 'Asteroide Bennu',
-      rate: 5,  cap: 75,  sonic: 55,  color: '#8d857a' },
+      rate: 20,  cap: 80,   sonic: 100,   color: '#8d857a' },
     { id: 'marte',    name: 'Marte',                    bodyName: 'Marte',
-      rate: 6,  cap: 90,  sonic: 60,  color: '#e07a4a' },
+      rate: 24,  cap: 96,   sonic: 130,   color: '#e07a4a' },
     { id: 'mercurio', name: 'Mercurio',                 bodyName: 'Mercurio',
-      rate: 7,  cap: 100, sonic: 75,  color: '#b0a89c' },
+      rate: 29,  cap: 116,  sonic: 225,   color: '#b0a89c' },
     { id: 'venus',    name: 'Venus',                    bodyName: 'Venus',
-      rate: 8,  cap: 110, sonic: 85,  color: '#e8c47a' },
+      rate: 36,  cap: 144,  sonic: 300,   color: '#e8c47a' },
     { id: 'halley',   name: 'Halley · cometa',          bodyName: 'Cometa Halley',
-      rate: 9,  cap: 125, sonic: 100, color: '#bfe8ff' },
+      rate: 44,  cap: 176,  sonic: 525,   color: '#bfe8ff' },
     { id: 'jupiter',  name: 'Júpiter',                  bodyName: 'Júpiter',
-      rate: 11, cap: 140, sonic: 120, color: '#d8b48a' },
-    { id: 'cometa67p', name: '67P · cometa',            bodyName: 'Cometa 67P',
-      rate: 13, cap: 155, sonic: 130, color: '#c9bda9' },
+      rate: 53,  cap: 212,  sonic: 675,   color: '#d8b48a' },
     { id: 'europa',   name: 'Europa · luna de Júpiter', bodyName: 'Europa',
-      rate: 14, cap: 170, sonic: 160, color: '#ecd9c2' },
+      rate: 64,  cap: 256,  sonic: 825,   color: '#ecd9c2' },
+    { id: 'cometa67p', name: '67P · cometa',            bodyName: 'Cometa 67P',
+      rate: 75,  cap: 300,  sonic: 1000,  color: '#c9bda9' },
     { id: 'saturno',  name: 'Saturno',                  bodyName: 'Saturno',
-      rate: 17, cap: 200, sonic: 210, color: '#e8d9a8' },
-    { id: 'urano',    name: 'Urano',                    bodyName: 'Urano',
-      rate: 19, cap: 220, sonic: 260, color: '#9fe0e8' },
+      rate: 88,  cap: 352,  sonic: 1225,  color: '#e8d9a8' },
     { id: 'titan',    name: 'Titán · luna de Saturno',  bodyName: 'Titán',
-      rate: 20, cap: 240, sonic: 270, color: '#f0a84e' },
+      rate: 104, cap: 416,  sonic: 1500,  color: '#f0a84e' },
     { id: 'encelado', name: 'Encélado · luna de Saturno', bodyName: 'Encélado',
-      rate: 21, cap: 260, sonic: 285, color: '#cfeaf8' },
+      rate: 120, cap: 480,  sonic: 1825,  color: '#cfeaf8' },
+    { id: 'urano',    name: 'Urano',                    bodyName: 'Urano',
+      rate: 140, cap: 560,  sonic: 2200,  color: '#9fe0e8' },
     { id: 'neptuno',  name: 'Neptuno',                  bodyName: 'Neptuno',
-      rate: 23, cap: 295, sonic: 330, color: '#4d8cff' },
+      rate: 163, cap: 652,  sonic: 2700,  color: '#4d8cff' },
     { id: 'pluton',   name: 'Plutón · planeta enano',   bodyName: 'Plutón',
-      rate: 25, cap: 320, sonic: 380, color: '#d8b48f' },
+      rate: 189, cap: 756,  sonic: 3300,  color: '#d8b48f' },
     { id: 'proxima',  name: 'Próxima b · exoplaneta',   bodyName: 'Próxima Centauri b',
-      rate: 26, cap: 340, sonic: 380, color: '#5fd8c8', group: 'exo' },
+      rate: 220, cap: 880,  sonic: 4700,  color: '#5fd8c8', group: 'exo' },
     { id: 'pegasi51', name: '51 Pegasi b · exoplaneta', bodyName: '51 Pegasi b',
-      rate: 30, cap: 400, sonic: 460, color: '#ffbe78', group: 'exo' },
+      rate: 256, cap: 1024, sonic: 5500,  color: '#ffbe78', group: 'exo' },
     { id: 'hd189733', name: 'HD 189733 b · exoplaneta', bodyName: 'HD 189733 b',
-      rate: 34, cap: 460, sonic: 500, color: '#8cc8ff', group: 'exo' },
+      rate: 296, cap: 1184, sonic: 6500,  color: '#8cc8ff', group: 'exo' },
     { id: 'trappist', name: 'TRAPPIST-1 · siete mundos', bodyName: 'TRAPPIST-1',
-      rate: 38, cap: 520, sonic: 580, color: '#ff9a5c', group: 'exo' },
+      rate: 341, cap: 1364, sonic: 7700,  color: '#ff9a5c', group: 'exo' },
     { id: 'k218',     name: 'K2-18 b · exoplaneta',     bodyName: 'K2-18 b',
-      rate: 43, cap: 590, sonic: 700, color: '#5fc8e8', group: 'exo' },
+      rate: 393, cap: 1572, sonic: 9100,  color: '#5fc8e8', group: 'exo' },
     { id: 'kepler16', name: 'Kepler-16 b · exoplaneta', bodyName: 'Kepler-16 b',
-      rate: 48, cap: 660, sonic: 800, color: '#ffbe8c', group: 'exo' },
+      rate: 453, cap: 1812, sonic: 10700, color: '#ffbe8c', group: 'exo' },
     { id: 'kepler186', name: 'Kepler-186 f · exoplaneta', bodyName: 'Kepler-186 f',
-      rate: 54, cap: 740, sonic: 920, color: '#e8b05c', group: 'exo' }
+      rate: 520, cap: 2080, sonic: 12600, color: '#e8b05c', group: 'exo' }
   ];
   /* Recurso real plausible de cada destino minable + dato educativo
      breve, para el panel de Minería: la tripulación lo extrae, lo
      cargas en la bodega y lo conviertes en ◆ cristales —refinando
      en el destino al 100 % o canjeando en la Tierra con +15 %—,
-     que siguen siendo la única moneda (la producción, los almacenes
-     y los precios no cambian; el único extra es el bono de Tierra,
+     que siguen siendo la única moneda (el único extra es el bono de Tierra,
      limitado por la bodega y pagado con el viaje de vuelta). En los
      exoplanetas la composición no se conoce de cerca: el dato lo
      dice («posible», «hipótesis») en vez de afirmarlo. */
@@ -10588,50 +10627,73 @@
     kepler186: ['Roca y hierro', 'posible: mundo de tamaño terrestre en zona habitable; su composición aún no se conoce']
   };
   /* Precio del Viaje supersónico de cada destino que no es minable
-     (los 22 de «Mi nave» llevan su precio en GAME_PLANETS), por nombre
-     del cuerpo en el simulador: cerca y común, barato; lejos o
-     raro, caro. La Tierra no está: empiezas ahí y volver es gratis.
-     El Big Bang, el viaje más lejano, es el más caro de todos. */
+     (los 22 minables llevan su precio en GAME_PLANETS), por nombre
+     del cuerpo en el simulador. La Tierra no está: empiezas ahí y
+     volver es gratis. El Big Bang, el paso 51, es el más caro. */
   var SONIC_PRICES = {
     /* sistema solar: el Sol y las naves no se minan, solo se visitan */
-    'Estación Espacial Internacional': 35,
-    'Telescopio James Webb': 50,
-    'Sol': 90,
-    'Voyager 1': 420,
-    /* estrellas, nebulosas, cúmulos, púlsar y magnetar */
-    'Betelgeuse': 750,
-    'Nebulosa de la Hélice': 800,
-    'Cinturón de Orión': 950,
-    /* púlsares y magnetares: sube con la distancia y la rareza */
-    'Púlsar de Vela': 900,
-    'Púlsar B1919+21': 1050,
-    'Doble púlsar J0737-3039': 1150,
-    'Púlsar Viuda Negra': 1250,
-    'Magnetar Swift J1818.0-1607': 1350,
-    'Magnetar SGR 1900+14': 1400,
-    'Magnetar SGR 1806-20': 1450,
-    'Magnetar SGR 0526-66': 1750,
-    'Omega Centauri': 1300,
-    'Pilares de la Creación': 1400,
-    'Nebulosa del Cangrejo': 1400,
-    /* agujeros negros */
-    'Gaia BH1': 850,
-    'Sagitario A*': 1200,
-    'M87*': 2300,
-    'TON 618': 2800,
-    /* galaxias y el confín */
-    'La Vía Láctea': 1500,
-    'Galaxia de Andrómeda': 1800,
-    'Galaxia del Triángulo': 1900,
-    'Galaxia del Sombrero': 2100,
-    'Earendel': 3000,
-    'El borde del universo observable': 3400,
-    'Big Bang': 3800
+    'Estación Espacial Internacional': 75,
+    'Telescopio James Webb': 170,
+    'Sol': 400,
+    'Voyager 1': 4000,
+    /* estrellas, nebulosas, cúmulos, púlsares y magnetares */
+    'Betelgeuse': 13500,
+    'Nebulosa de la Hélice': 14400,
+    'Púlsar de Vela': 15400,
+    'Cinturón de Orión': 16500,
+    'Gaia BH1': 17700,
+    'Púlsar B1919+21': 18900,
+    'Pilares de la Creación': 20000,
+    'Doble púlsar J0737-3039': 21500,
+    'Púlsar Viuda Negra': 23000,
+    'Nebulosa del Cangrejo': 24500,
+    'Magnetar Swift J1818.0-1607': 26000,
+    'Magnetar SGR 1900+14': 28000,
+    'Magnetar SGR 1806-20': 30000,
+    'Omega Centauri': 32000,
+    'Magnetar SGR 0526-66': 34000,
+    /* galaxias, agujeros negros y el confín */
+    'La Vía Láctea': 36500,
+    'Sagitario A*': 39000,
+    'Galaxia de Andrómeda': 41500,
+    'Galaxia del Triángulo': 44500,
+    'Galaxia del Sombrero': 47500,
+    'M87*': 51000,
+    'TON 618': 54500,
+    'Earendel': 58500,
+    'El borde del universo observable': 62500,
+    'Big Bang': 67000
   };
+  /* La ruta supersónica: los 51 destinos en orden, sin saltos.
+     Cada entrada es la clave de guardado (id de la mina o nombre
+     del cuerpo) y, si hace falta, la etiqueta corta para decir
+     «primero desbloquea X». El orden sale del sistema solar hacia
+     afuera —minas y visitas entrelazadas, para que cada tramo
+     pague el siguiente— y termina en el Big Bang. Solo el primer
+     destino aún no comprado de esta lista se puede comprar. */
+  var SONIC_CHAIN = [
+    ['luna'], ['Estación Espacial Internacional', 'la ISS'], ['bennu'],
+    ['marte'], ['Telescopio James Webb', 'el James Webb'], ['mercurio'],
+    ['venus'], ['Sol'], ['halley'], ['jupiter'], ['europa'],
+    ['cometa67p'], ['saturno'], ['titan'], ['encelado'], ['urano'],
+    ['neptuno'], ['pluton'], ['Voyager 1'], ['proxima'], ['pegasi51'],
+    ['hd189733'], ['trappist'], ['k218'], ['kepler16'], ['kepler186'],
+    ['Betelgeuse'], ['Nebulosa de la Hélice'], ['Púlsar de Vela'],
+    ['Cinturón de Orión'], ['Gaia BH1'], ['Púlsar B1919+21'],
+    ['Pilares de la Creación'], ['Doble púlsar J0737-3039'],
+    ['Púlsar Viuda Negra'], ['Nebulosa del Cangrejo'],
+    ['Magnetar Swift J1818.0-1607', 'el magnetar Swift J1818'],
+    ['Magnetar SGR 1900+14'], ['Magnetar SGR 1806-20'],
+    ['Omega Centauri'], ['Magnetar SGR 0526-66'], ['La Vía Láctea'],
+    ['Sagitario A*'], ['Galaxia de Andrómeda'], ['Galaxia del Triángulo'],
+    ['Galaxia del Sombrero'], ['M87*'], ['TON 618'], ['Earendel'],
+    ['El borde del universo observable', 'el borde del universo'],
+    ['Big Bang']
+  ];
   var GAME_KEY = 'miniUniversoJuegoV1';
   var GAME_OFFLINE_CAP_MS = 8 * 60 * 60 * 1000; /* producción al volver: máx. 8 h */
   var GAME_MOTOR_MAX = 5, GAME_CREW_MAX = 8;
-  var GAME_MOTOR_COSTS = [60, 110, 200, 360]; /* subir a Nv. 2, 3, 4 y 5 */
+  var GAME_MOTOR_COSTS = [400, 1200, 3600, 10000]; /* subir a Nv. 2, 3, 4 y 5 */
 
   /* Garaje: naves visuales comprables con cristales. La Exploradora
      es la inicial (ya es tuya); cada nave siguiente cuesta más, vuela
@@ -10649,38 +10711,42 @@
      (×0,25 tras el nerfeo de la curva manual) y cada nave
      siguiente da un salto claro de velocidad, de un 18 a un
      21 %, hasta el Acorazado (×0,88): comprar nave se nota en
-     el vuelo. Los
-     precios no cambian; quien ya tenía una nave la conserva. */
+     el vuelo. La escalera también va en orden: cada nave exige
+     tener la anterior, sin saltar peldaños (quien ya tenía una
+     nave la conserva). La bodega es más ajustada que antes
+     (◆80 → ◆950 frente a ◆200 → ◆2.000): recoger de un almacén
+     lleno lleva varias cargas, y el bono de la Tierra se paga
+     con más viajes de vuelta. */
   var GAME_SHIPS = [
-    { id: 'exploradora', cargoCap: 200, name: 'Exploradora', price: 0,
+    { id: 'exploradora', cargoCap: 80, name: 'Exploradora', price: 0,
       speed: 1, crewBonus: 0, color: '#7dd8ff',
       img: __TEX[25],
       alt: 'Nave Exploradora blanca y plateada con motores azules en el espacio' },
-    { id: 'prospectora', cargoCap: 300, name: 'Prospectora', price: 120,
+    { id: 'prospectora', cargoCap: 120, name: 'Prospectora', price: 450,
       speed: 1.18, crewBonus: 1, color: '#5fbfae',
       img: __TEX[26],
       alt: 'Nave Prospectora minera verde azulada y cobre con tanques de mineral, brazos y taladro en el espacio' },
-    { id: 'carguero', cargoCap: 500, name: 'Carguero', price: 250,
+    { id: 'carguero', cargoCap: 180, name: 'Carguero', price: 1100,
       speed: 1.40, crewBonus: 2, color: '#f0a84e',
       img: __TEX[27],
       alt: 'Nave Carguero industrial naranja con contenedores en el espacio' },
-    { id: 'corbeta', cargoCap: 650, name: 'Corbeta', price: 500,
+    { id: 'corbeta', cargoCap: 260, name: 'Corbeta', price: 2600,
       speed: 1.68, crewBonus: 3, color: '#5c8dff',
       img: __TEX[28],
       alt: 'Nave Corbeta azul marino y plateada, alargada y elegante, con motores turquesa en el espacio' },
-    { id: 'interceptor', cargoCap: 800, name: 'Interceptor', price: 800,
+    { id: 'interceptor', cargoCap: 360, name: 'Interceptor', price: 5800,
       speed: 2.00, crewBonus: 4, color: '#ff6a5c',
       img: __TEX[29],
       alt: 'Nave Interceptor negra angular con motores rojos en el espacio' },
-    { id: 'crucero', cargoCap: 1100, name: 'Crucero', price: 1300,
+    { id: 'crucero', cargoCap: 500, name: 'Crucero', price: 12500,
       speed: 2.40, crewBonus: 5, color: '#b18cff',
       img: __TEX[30],
       alt: 'Nave Crucero gris grafito de doble proa con torre de mando y motores violeta en el espacio' },
-    { id: 'arca', cargoCap: 1500, name: 'Arca estelar', price: 2000,
+    { id: 'arca', cargoCap: 700, name: 'Arca estelar', price: 26000,
       speed: 2.90, crewBonus: 6, color: '#ffd98c',
       img: __TEX[31],
       alt: 'Arca estelar dorada con anillo habitable y cúpula en el espacio' },
-    { id: 'acorazado', cargoCap: 2000, name: 'Acorazado', price: 3200,
+    { id: 'acorazado', cargoCap: 950, name: 'Acorazado', price: 52000,
       speed: 3.50, crewBonus: 7, color: '#4fe0a8',
       img: __TEX[32],
       alt: 'Nave Acorazado monumental de titanio oscuro con luces esmeralda y motores azul blanco en el espacio' }
@@ -10731,7 +10797,8 @@
       gameIsNew = false;
       game.res = Math.floor(gameNum(savedGame.res, 0, 1e9, 25));
       /* bodega: un guardado anterior no la trae y empieza vacía; el
-         techo es la bodega mayor (Acorazado) para no perder mineral */
+         techo al cargar sigue siendo el antiguo (◆2.000) para no
+         perder mineral ya recogido con la bodega mayor de antes */
       game.cargo = Math.floor(gameNum(savedGame.cargo, 0, 2000, 0));
       game.motor = Math.floor(gameNum(savedGame.motor, 1, GAME_MOTOR_MAX, 1));
       /* el techo incluye las plazas extra de la nave mayor (+7):
@@ -10778,7 +10845,7 @@
       /* cada destino tiene su almacén: al llenarse deja de acumular
          hasta que recoges, así volver tras horas premia sin que una
          sola noche compre todas las mejoras de golpe */
-      var add = Math.min(pl.rate * game.crew[pl.id] * capped / 60000,
+      var add = Math.min(pl.rate * game.crew[pl.id] * capped / 3600000,
                          Math.max(0, pl.cap - game.stored[pl.id]));
       game.stored[pl.id] += add;
       gained += add;
@@ -10828,7 +10895,7 @@
   function gameEarthPayout() { return Math.round(game.cargo * 1.15); }
   function gameCrewCost() {
     if (game.crewTotal >= gameCrewMax()) return null;
-    return Math.round(45 * Math.pow(1.7, game.crewTotal - 3) / 5) * 5;
+    return Math.round(180 * Math.pow(1.45, game.crewTotal - 3) / 10) * 10;
   }
 
   /* ================= Maquinaria minera visible =================
@@ -11581,27 +11648,65 @@
     return gameOrbiting() && state.target.name === 'Tierra';
   }
 
-  /* El Viaje supersónico de un destino: clave de guardado, precio y
-     si ya es tuyo. La Tierra devuelve null: empiezas ahí y volver a
-     casa siempre es gratis. Los 22 de «Mi nave» guardan por su id
-     (como hasta ahora); el resto, por nombre del cuerpo. */
+  /* El Viaje supersónico de un destino: clave de guardado, precio,
+     si ya es tuyo y si es su turno en la ruta secuencial. La Tierra
+     devuelve null: empiezas ahí y volver a casa siempre es gratis.
+     Los 22 minables guardan por su id (como hasta ahora); el resto,
+     por nombre del cuerpo. */
+  function sonicPlanetOf(key) {
+    for (var i = 0; i < GAME_PLANETS.length; i++) {
+      if (GAME_PLANETS[i].id === key) return GAME_PLANETS[i];
+    }
+    return null;
+  }
+  function sonicPriceOf(key) {
+    var pl = sonicPlanetOf(key);
+    return pl ? pl.sonic : (SONIC_PRICES[key] || 0);
+  }
+  function sonicLabelOf(entry) {
+    if (entry[1]) return entry[1];
+    var pl = sonicPlanetOf(entry[0]);
+    return pl ? pl.bodyName : entry[0];
+  }
+  /* El siguiente paso de la ruta: el primer destino aún no comprado.
+     Es el único comprable; todo lo demás espera su turno. Quien ya
+     tenía destinos comprados fuera de orden los conserva, y la ruta
+     sigue por el primero que le falte. */
+  function sonicNext() {
+    for (var i = 0; i < SONIC_CHAIN.length; i++) {
+      var key = SONIC_CHAIN[i][0];
+      if (!game.sonic[key]) {
+        return { key: key, name: sonicLabelOf(SONIC_CHAIN[i]),
+                 price: sonicPriceOf(key), step: i + 1 };
+      }
+    }
+    return null;
+  }
+  function sonicStepOf(key) {
+    for (var i = 0; i < SONIC_CHAIN.length; i++) {
+      if (SONIC_CHAIN[i][0] === key) return i + 1;
+    }
+    return 0;
+  }
+  function sonicInfo(key, name, body, bigbang) {
+    var next = sonicNext();
+    return { key: key, name: name, price: sonicPriceOf(key),
+             body: body || null, bigbang: !!bigbang,
+             owned: !!game.sonic[key],
+             step: sonicStepOf(key), total: SONIC_CHAIN.length,
+             buyable: !!next && next.key === key,
+             next: next };
+  }
   function sonicInfoForBody(body) {
     if (!body || body.name === 'Tierra') return null;
     for (var i = 0; i < GAME_PLANETS.length; i++) {
       var pl = GAME_PLANETS[i];
-      if (pl.bodyName === body.name) {
-        return { key: pl.id, name: body.name, price: pl.sonic,
-                 body: body, owned: !!game.sonic[pl.id] };
-      }
+      if (pl.bodyName === body.name) return sonicInfo(pl.id, body.name, body);
     }
-    return { key: body.name, name: body.name,
-             price: SONIC_PRICES[body.name] || (body.special ? 900 : 150),
-             body: body, owned: !!game.sonic[body.name] };
+    return sonicInfo(body.name, body.name, body);
   }
   function sonicInfoBigBang() {
-    return { key: 'Big Bang', name: 'Big Bang',
-             price: SONIC_PRICES['Big Bang'], bigbang: true,
-             owned: !!game.sonic['Big Bang'] };
+    return sonicInfo('Big Bang', 'Big Bang', null, true);
   }
   /* Qué destinos tienen el viaje automático bloqueado: travelTo y
      enterBigBang lo consultan para chips, toque, teclas e «Ir» por
@@ -11633,9 +11738,15 @@
         ? b.name + ' · tu casa, viaje gratis'
         : info.owned
           ? b.name + ' · Viaje supersónico activo'
-          : b.name + ' · Viaje supersónico bloqueado, cuesta ' +
-            fmt(info.price) + ' cristales' +
-            (b.name === 'Luna' ? ' · tu primera mina, precio simbólico' : ''));
+          : info.buyable
+            ? b.name + ' · siguiente en la ruta supersónica, paso ' +
+              info.step + ' de ' + info.total + ', cuesta ' +
+              fmt(info.price) + ' cristales' +
+              (b.name === 'Luna' ? ' · tu primera mina, precio simbólico' : '')
+            : b.name + ' · paso ' + info.step + ' de ' + info.total +
+              ' de la ruta supersónica, bloqueado en orden: primero ' +
+              'desbloquea ' + (info.next ? info.next.name : '') +
+              ' por ' + fmt(info.next ? info.next.price : 0) + ' cristales');
     });
     var bbBtn = chipBtns['Big Bang'];
     if (bbBtn) {
@@ -11643,8 +11754,13 @@
       bbBtn.classList.toggle('lockedChip', !bbInfo.owned);
       bbBtn.setAttribute('aria-label', bbInfo.owned
         ? 'Simulación del Big Bang · Viaje supersónico activo'
-        : 'Simulación del Big Bang · Viaje supersónico bloqueado, cuesta ' +
-          fmt(bbInfo.price) + ' cristales');
+        : bbInfo.buyable
+          ? 'Simulación del Big Bang · último paso de la ruta ' +
+            'supersónica, cuesta ' + fmt(bbInfo.price) + ' cristales'
+          : 'Simulación del Big Bang · paso ' + bbInfo.step + ' de ' +
+            bbInfo.total + ' de la ruta supersónica, bloqueado en ' +
+            'orden: primero desbloquea ' +
+            (bbInfo.next ? bbInfo.next.name : ''));
     }
   }
 
@@ -11658,18 +11774,28 @@
   var pendingSonic = null;
   function sonicPromptRender() {
     if (!pendingSonic) return;
+    /* el turno puede haber cambiado desde que se abrió el aviso */
+    pendingSonic = pendingSonic.bigbang ? sonicInfoBigBang()
+      : sonicInfoForBody(pendingSonic.body);
     sonicTitleEl.textContent = '🔒 ' + pendingSonic.name;
     sonicPriceEl.textContent = '⚡ ◆ ' + fmt(pendingSonic.price) +
-      ' · tienes ◆ ' + fmt(game.res);
-    sonicTextEl.textContent = pendingSonic.bigbang
-      ? 'El viaje más lejano de todos.'
-      : pendingSonic.key === 'luna' ? '⛏ Tu primera mina.' : '';
+      ' · tienes ◆ ' + fmt(game.res) +
+      ' · paso ' + pendingSonic.step + '/' + pendingSonic.total;
+    sonicTextEl.textContent = !pendingSonic.buyable
+      ? '🔒 En orden, sin saltos: primero desbloquea ' +
+        (pendingSonic.next ? pendingSonic.next.name : '') +
+        ' (◆ ' + fmt(pendingSonic.next ? pendingSonic.next.price : 0) + ').'
+      : pendingSonic.bigbang
+        ? 'El viaje más lejano de todos: el último paso de la ruta.'
+        : pendingSonic.key === 'luna' ? '⛏ Tu primera mina.' : '';
     sonicTextEl.style.display = sonicTextEl.textContent ? '' : 'none';
-    var afford = game.res >= pendingSonic.price;
+    var afford = pendingSonic.buyable && game.res >= pendingSonic.price;
     sonicBuyBtn.disabled = !afford;
-    sonicBuyBtn.textContent = afford
-      ? '⚡ Comprar ◆ ' + fmt(pendingSonic.price)
-      : 'Te faltan ◆ ' + fmt(pendingSonic.price - game.res);
+    sonicBuyBtn.textContent = !pendingSonic.buyable
+      ? '🔒 Bloqueado en orden'
+      : afford
+        ? '⚡ Comprar ◆ ' + fmt(pendingSonic.price)
+        : 'Te faltan ◆ ' + fmt(pendingSonic.price - game.res);
     sonicManualBtn.textContent = pendingSonic.bigbang
       ? 'Seguir' : '🧭 Volar a mano';
   }
@@ -11688,7 +11814,8 @@
   sonicBuyBtn.addEventListener('click', function () {
     if (!pendingSonic) return;
     gameCatchUp();
-    if (game.res < pendingSonic.price) { sonicPromptRender(); return; }
+    sonicPromptRender(); /* refresca turno y precio antes de cobrar */
+    if (!pendingSonic.buyable || game.res < pendingSonic.price) return;
     var dest = pendingSonic;
     game.res -= dest.price;
     game.sonic[dest.key] = true;
@@ -11696,7 +11823,10 @@
     hideSonicPrompt();
     gameSetPanel(false);
     gameSave(); gameRender();
-    showToast('⚡ ' + dest.name + ' desbloqueado', 3200);
+    var after = sonicNext();
+    showToast('⚡ ' + dest.name + ' desbloqueado' +
+      (after ? ' · siguiente: ' + after.name + ' ◆ ' + fmt(after.price)
+             : ' · ruta completa 🏆'), 3800);
     if (dest.bigbang) enterBigBang();
     else travelTo(dest.body);
   });
@@ -11773,6 +11903,9 @@
     });
     ui.plus.addEventListener('click', function () {
       if (!gameAtPlanet(pl)) return;
+      /* minar exige tener su viaje: llegar a mano es visitar, no
+         saltarse la ruta secuencial desplegando tripulación */
+      if (!game.sonic[pl.id]) { gameRender(); return; }
       var firstCrew = game.crew[pl.id] === 0;
       if (gameCrewAssigned() < game.crewTotal) {
         game.crew[pl.id]++;
@@ -11819,8 +11952,17 @@
     });
     ui.go.addEventListener('click', function () {
       if (!game.sonic[pl.id]) {
-        /* comprar el Viaje supersónico de este destino */
+        /* comprar el Viaje supersónico de este destino, solo si es
+           su turno en la ruta: sin saltar elementos */
         gameCatchUp();
+        var next = sonicNext();
+        if (!next || next.key !== pl.id) {
+          vibratePattern(35);
+          showToast('🔒 En orden: primero ' +
+            (next ? next.name + ' ◆ ' + fmt(next.price) : ''), 3600);
+          gameRender();
+          return;
+        }
         if (game.res < pl.sonic) {
           vibratePattern(35);
           showToast('Te faltan ◆ ' + fmt(pl.sonic - game.res), 3200);
@@ -11831,7 +11973,10 @@
         game.sonic[pl.id] = true;
         vibratePattern([45, 40, 70]);
         gameSave(); gameRender();
-        showToast('⚡ ' + pl.name + ' · toca «Ir»', 3200);
+        var after = sonicNext();
+        showToast('⚡ ' + pl.name + ' · toca «Ir»' +
+          (after ? ' · siguiente: ' + after.name : ' · ruta completa 🏆'),
+          3600);
         return;
       }
       var body = null;
@@ -11863,6 +12008,17 @@
     gameShipUi[sh.id] = { row: row, action: row.querySelector('.shipAction') };
     row.addEventListener('click', function () {
       gameCatchUp();
+      /* la escalera va en orden: sin la nave anterior, esta no se
+         compra aunque sobren cristales */
+      var shipIdx = GAME_SHIPS.indexOf(sh);
+      if (!game.ships[sh.id] && shipIdx > 0 &&
+          !game.ships[GAME_SHIPS[shipIdx - 1].id]) {
+        vibratePattern(35);
+        showToast('🔒 Antes compra ' + GAME_SHIPS[shipIdx - 1].name +
+          ' ◆ ' + fmt(GAME_SHIPS[shipIdx - 1].price), 3600);
+        gameRender();
+        return;
+      }
       /* la carga no se pierde al cambiar de nave: si no cabe en la
          bodega menor, primero refina o canjea en la Tierra */
       if (game.ship !== sh.id && game.cargo > sh.cargoCap) {
@@ -11966,22 +12122,32 @@
         'Viaja a la Tierra para canjear la bodega con 15 % de bono, o refina al orbitar un destino');
       cargoHintEl.textContent = 'Refina al orbitar · o canjea en 🌍';
     }
-    GAME_SHIPS.forEach(function (sh) {
+    GAME_SHIPS.forEach(function (sh, shipIdx) {
       var ui = gameShipUi[sh.id];
       var owned = !!game.ships[sh.id];
       var selected = game.ship === sh.id;
+      var prev = shipIdx > 0 ? GAME_SHIPS[shipIdx - 1] : null;
+      var seqLocked = !owned && prev && !game.ships[prev.id];
       ui.row.classList.toggle('selected', selected);
-      ui.row.classList.toggle('canBuy', !owned && game.res >= sh.price);
-      ui.row.classList.toggle('cantAfford', !owned && game.res < sh.price);
+      ui.row.classList.toggle('seqLocked', !!seqLocked);
+      ui.row.classList.toggle('canBuy',
+        !owned && !seqLocked && game.res >= sh.price);
+      ui.row.classList.toggle('cantAfford',
+        !owned && !seqLocked && game.res < sh.price);
       ui.action.textContent = selected ? '✓ En uso'
-        : owned ? 'Usar' : '◆ ' + fmt(sh.price);
+        : owned ? 'Usar'
+        : seqLocked ? '🔒 ◆ ' + fmt(sh.price)
+        : '◆ ' + fmt(sh.price);
       ui.row.setAttribute('aria-label', sh.name +
         ' · velocidad ' + fmtFactor(sh.speed) +
         ' · tripulación máxima ' + (GAME_CREW_MAX + sh.crewBonus) +
         ' · bodega ◆ ' + fmt(sh.cargoCap) +
         (selected ? ' · en uso'
           : owned ? ' · toca para usarla'
-          : ' · comprar por ' + fmt(sh.price) + ' cristales'));
+          : seqLocked
+            ? ' · bloqueada en orden: antes compra ' + prev.name +
+              ' por ' + fmt(prev.price) + ' cristales'
+            : ' · comprar por ' + fmt(sh.price) + ' cristales'));
     });
     statWalletEl.textContent = '◆ ' + fmt(game.res);
     statCrewEl.textContent = '👥 ' + free + '/' + game.crewTotal;
@@ -11997,11 +12163,18 @@
       ui.crewN.textContent = '👥 ' + crew;
       ui.crewN.setAttribute('aria-label',
         crew + (crew === 1 ? ' tripulante en ' : ' tripulantes en ') + pl.name);
-      ui.meta.innerHTML = '⛏ ' + pl.rate + ' ◆/min' +
+      var sonicOnRow = !!game.sonic[pl.id];
+      var nextSonic = sonicNext();
+      var isNext = !sonicOnRow && nextSonic && nextSonic.key === pl.id;
+      ui.row.classList.toggle('nextSonic', isNext);
+      ui.meta.innerHTML = '⛏ ' + fmt(pl.rate) + ' ◆/h' +
         (crew > 0 ? ' · 👥 ' + crew : '') +
         ' · <span class="pStored">◆ ' + fmt(Math.floor(game.stored[pl.id])) +
-        '/' + pl.cap + '</span>' +
-        (game.stored[pl.id] >= pl.cap ? ' · lleno' : '');
+        '/' + fmt(pl.cap) + '</span>' +
+        (game.stored[pl.id] >= pl.cap ? ' · lleno' : '') +
+        (sonicOnRow ? ''
+          : isNext ? ' · ⚡ siguiente en la ruta'
+          : ' · 🔒 paso ' + sonicStepOf(pl.id) + '/' + SONIC_CHAIN.length);
       var here = gameAtPlanet(pl);
       ui.row.classList.toggle('here', here);
       ui.minus.disabled = !here || crew <= 0;
@@ -12014,13 +12187,15 @@
          en vez de decir «viaja aquí» estando ya al lado. */
       var near = !here && !!orbitCandidate &&
         orbitCandidate.name === pl.bodyName;
-      var canBuyCrew = here && free <= 0 && crewCost !== null &&
+      var canMine = !!game.sonic[pl.id];
+      var canBuyCrew = here && canMine && free <= 0 && crewCost !== null &&
         game.res >= crewCost;
-      ui.plus.disabled = !here || (free <= 0 && !canBuyCrew);
+      ui.plus.disabled = !here || !canMine || (free <= 0 && !canBuyCrew);
       ui.plus.classList.toggle('away', !here);
-      ui.plus.classList.toggle('wrap', here && free <= 0);
+      ui.plus.classList.toggle('wrap', here && (free <= 0 || !canMine));
       ui.plus.classList.toggle('buyCrew', canBuyCrew);
-      ui.plus.textContent = free > 0 ? '+'
+      ui.plus.textContent = here && !canMine ? '🔒 Ruta'
+        : free > 0 ? '+'
         : crewCost === null ? '👥✕'
         : '👥+ ◆ ' + fmt(crewCost);
       ui.plus.setAttribute('aria-label', !here
@@ -12028,14 +12203,22 @@
           ? 'Estás cerca de ' + pl.name +
             ': toca Quedar orbitando para poder desplegar tripulación'
           : 'Viaja a ' + pl.name + ' para desplegar tripulación')
-        : free > 0 ? 'Desplegar un tripulante en ' + pl.name
+        : !canMine
+          ? 'Para minar en ' + pl.name + ' desbloquea primero su Viaje ' +
+            'supersónico en orden; siguiente en la ruta: ' +
+            (nextSonic ? nextSonic.name : '')
+          : free > 0 ? 'Desplegar un tripulante en ' + pl.name
         : crewCost === null
           ? 'Sin tripulación libre para desplegar en ' + pl.name
           : 'Comprar un tripulante por ' + fmt(crewCost) +
             ' cristales y desplegarlo en ' + pl.name);
       var hintText = near
         ? '⟳ Toca «Orbitar ' + pl.name + '» para desplegar aquí.'
-        : (here && free <= 0)
+        : (here && !canMine)
+          ? '🔒 Visita libre, minería no: desbloquea su viaje en orden' +
+            (nextSonic ? ' · siguiente: ' + nextSonic.name +
+              ' ◆ ' + fmt(nextSonic.price) : '') + '.'
+          : (here && free <= 0)
           ? (crewCost === null
             ? '👥 Completa · retira uno de otro destino.'
             : canBuyCrew
@@ -12067,14 +12250,22 @@
               (loadable < storedReady
                 ? '; el resto queda guardado en ' + pl.name : '')
             : 'Sin mineral para recoger en ' + pl.name);
-      var sonicOn = !!game.sonic[pl.id];
+      var sonicOn = sonicOnRow;
       ui.go.classList.toggle('locked', !sonicOn);
-      ui.go.classList.toggle('cantAfford', !sonicOn && game.res < pl.sonic);
+      ui.go.classList.toggle('seqLocked', !sonicOn && !isNext);
+      ui.go.classList.toggle('cantAfford',
+        !sonicOn && isNext && game.res < pl.sonic);
       ui.go.textContent = sonicOn ? 'Ir ⚡' : '🔒 ◆ ' + fmt(pl.sonic);
       ui.go.setAttribute('aria-label', sonicOn
         ? 'Viaje supersónico a ' + pl.name
-        : 'Comprar el Viaje supersónico a ' + pl.name +
-          ' por ' + fmt(pl.sonic) + ' cristales');
+        : isNext
+          ? 'Comprar el Viaje supersónico a ' + pl.name + ' por ' +
+            fmt(pl.sonic) + ' cristales · siguiente en la ruta, paso ' +
+            sonicStepOf(pl.id) + ' de ' + SONIC_CHAIN.length
+          : 'Viaje supersónico a ' + pl.name + ' bloqueado en orden, ' +
+            'paso ' + sonicStepOf(pl.id) + ' de ' + SONIC_CHAIN.length +
+            ': primero desbloquea ' +
+            (nextSonic ? nextSonic.name : ''));
       ui.go.disabled = sonicOn && !!(state.warp || state.zoom || state.bigbang);
     });
     var mCost = gameMotorCost();
@@ -12150,6 +12341,41 @@
   });
   window.addEventListener('keydown', function (ev) {
     if (ev.key === 'Escape' && gamePanel.classList.contains('show')) gameSetPanel(false);
+  });
+
+  /* Reiniciar desde cero, en dos toques: el primero arma el botón
+     y avisa, el segundo borra la partida guardada. Sirve para
+     probar la dificultad nueva sin arrastrar una partida ya
+     completada con la economía anterior. */
+  var gameResetBtn = document.getElementById('gameReset');
+  var gameResetArmed = false, gameResetTimer = null;
+  gameResetBtn.addEventListener('click', function () {
+    if (!gameResetArmed) {
+      gameResetArmed = true;
+      gameResetBtn.classList.add('armed');
+      gameResetBtn.textContent =
+        '⚠ Toca otra vez: se borra tu partida actual';
+      clearTimeout(gameResetTimer);
+      gameResetTimer = setTimeout(function () {
+        gameResetArmed = false;
+        gameResetBtn.classList.remove('armed');
+        gameResetBtn.textContent = '↺ Reiniciar partida desde cero';
+      }, 6000);
+      return;
+    }
+    clearTimeout(gameResetTimer);
+    gameResetArmed = false;
+    gameResetBtn.classList.remove('armed');
+    gameResetBtn.textContent = '↺ Reiniciar partida desde cero';
+    try { window.localStorage.removeItem(GAME_KEY); } catch (e) {}
+    game = gameDefault();
+    gameIsNew = true;
+    gameLastTick = Date.now();
+    if (hideSonicPrompt) hideSonicPrompt();
+    gameSave(); gameRender();
+    vibratePattern([45, 40, 70]);
+    showToast('↺ Partida nueva · 🌍 Tierra · ⛏ empieza en la Luna: ◆10',
+      4600);
   });
 
   upgradeMotorBtn.addEventListener('click', function () {
