@@ -8,7 +8,7 @@
 <!-- Arranque progresivo: el motor 3D y la Tierra se descargan en
      paralelo mientras se parsea la página; el resto de texturas
      y las fotos de naves llegan después, en segundo plano. -->
-<link rel="preload" as="script" href="/assets/three.js" />
+<link rel="preload" as="script" href="/assets/three.js" fetchpriority="high" />
 <link rel="preload" as="script" href="/assets/tex2.js" />
 <!-- El home es la otra mitad de la experiencia: se precarga en
      segundo plano para que volver con el botón de casa no corte. -->
@@ -2157,6 +2157,7 @@
   var PLANET_VERT = [
     'varying vec3 vObj; varying vec3 vWorldPos; varying vec3 vNormalW;',
     'varying vec2 vUv; varying vec3 vLightObj;',
+    'varying vec3 vTangentW; varying vec3 vBitangentW;',
     'uniform vec3 uLightDir;',
     'void main(){',
     '  vObj = normalize(position);',
@@ -2164,6 +2165,13 @@
     '  vec4 wp = modelMatrix * vec4(position, 1.0);',
     '  vWorldPos = wp.xyz;',
     '  vNormalW = normalize(mat3(modelMatrix) * normal);',
+    /* marco este/norte de la esfera: orienta el mapa de normales
+       terrestre (cordilleras) sin depender de tangentes del modelo */
+    '  vec3 eastObj = normalize(cross(vec3(0.0, 1.0, 0.0), vObj)',
+    '    + vec3(0.0001, 0.0, 0.0));',
+    '  vec3 northObj = normalize(cross(vObj, eastObj));',
+    '  vTangentW = normalize(mat3(modelMatrix) * eastObj);',
+    '  vBitangentW = normalize(mat3(modelMatrix) * northObj);',
     /* dirección hacia la luz en espacio del objeto: sirve para
        proyectar la sombra de los anillos sobre el planeta */
     '  vec3 centerW = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;',
@@ -2179,6 +2187,7 @@
     'precision highp float;',
     'varying vec3 vObj; varying vec3 vWorldPos; varying vec3 vNormalW;',
     'varying vec2 vUv; varying vec3 vLightObj;',
+    'varying vec3 vTangentW; varying vec3 vBitangentW;',
     'uniform int uMode; uniform float uSeed; uniform float uSea; uniform float uFreq;',
     'uniform float uIce; uniform float uTime; uniform float uSpot; uniform float uBand;',
     'uniform vec3 uDeep; uniform vec3 uShallow; uniform vec3 uCoast;',
@@ -2188,9 +2197,15 @@
     /* textura real (cuando carga, sustituye a la procedural) + relieve */
     'uniform sampler2D uMap; uniform float uTexMix;',
     'uniform sampler2D uNightMap; uniform float uNightMix;',
+    /* Tierra: máscara real de océanos, relieve de cordilleras y la
+       misma capa de nubes para proyectar su sombra sobre el suelo */
+    'uniform sampler2D uSpecMap; uniform float uSpecMix;',
+    'uniform sampler2D uNormalMap; uniform float uNormalMix;',
+    'uniform sampler2D uCloudMap; uniform float uCloudMix;',
+    'uniform float uCloudOffset;',
     'uniform sampler2D uRingMap; uniform float uRingShadow; uniform vec2 uRingRange;',
     'uniform float uBump; uniform float uMicro; uniform float uLimb;',
-    'uniform float uClarity;',
+    'uniform float uClarity; uniform float uSpecAmt;',
     'uniform float uBumpLod;',
     NOISE_GLSL,
     'vec3 hash33(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973));',
@@ -2219,11 +2234,19 @@
     /* el sol está en el origen; los exoplanetas traen su propia luz */
     '  vec3 L = dot(uLightDir, uLightDir) > 0.5 ? normalize(uLightDir) : normalize(-vWorldPos);',
     '  vec3 texCol = vec3(0.0); float oceanMask = 0.0;',
+    /* flujo atmosférico real: los chorros zonales de Júpiter/Saturno y',
+       la superrotación de Venus desplazan la textura por latitud, muy',
+       despacio; la superficie rocosa no se mueve ni un téxel */
+    '  vec2 texUv = vUv;',
+    '  if (uMode == 3) texUv.x += (sin(p.y * 13.0 + uSeed) * 0.6',
+    '    + sin(p.y * 5.0) * 0.4) * uTime * 0.00016;',
+    '  else if (uMode == 4) texUv.x += (1.0 - p.y * p.y) * uTime * 0.00030;',
+    '  else if (uMode == 5) texUv.x += sin(p.y * 7.0 + uSeed) * uTime * 0.00020;',
     '  if (uTexMix > 0.001) {',
-    '    texCol = texture2D(uMap, vUv).rgb;',
+    '    texCol = texture2D(uMap, texUv).rgb;',
     '    if (uClarity > 0.001) {',
     '      float clarityFade = clamp(0.012 / max(length(dFdx(p)), 0.00001), 0.0, 1.0);',
-    '      vec3 blurCol = textureLod(uMap, vUv, 1.6).rgb;',
+    '      vec3 blurCol = textureLod(uMap, texUv, 1.6).rgb;',
     '      texCol = clamp(texCol + (texCol - blurCol) * uClarity * clarityFade, 0.0, 1.0);',
     '      float contrast = 1.0 + uClarity * 0.16 * clarityFade;',
     '      texCol = clamp((texCol - 0.40) * contrast + 0.40, 0.0, 1.0);',
@@ -2238,13 +2261,19 @@
     /* océano terrestre: donde el azul domina sobre rojo y verde */
     '    oceanMask = smoothstep(0.015, 0.09, texCol.b - max(texCol.r, texCol.g) * 1.15);',
     '  }',
+    '  float specSharp = 0.0; float specBlur = 0.0;',
+    '  if (uSpecMix > 0.001) {',
+    '    specSharp = texture2D(uSpecMap, vUv).r;',
+    '    specBlur = textureLod(uSpecMap, vUv, 3.0).r;',
+    '    oceanMask = mix(oceanMask, smoothstep(0.35, 0.65, specSharp), uSpecMix);',
+    '  }',
     '  if (uBump > 0.001) {',
     /* altura desde un mip difuminado de la textura: el relieve sigue a
        los cráteres grandes; si saliera del téxel exacto, cada píxel de
        la textura se volvería un puntito de ruido al acercarse */
     '    float hgt = 0.0;',
     '    if (uTexMix > 0.001) {',
-    '      vec3 hcol = textureLod(uMap, vUv, uBumpLod).rgb;',
+    '      vec3 hcol = textureLod(uMap, texUv, uBumpLod).rgb;',
     '      hgt = dot(hcol, vec3(0.299, 0.587, 0.114));',
     '    }',
     '    if (uMode == 0) hgt *= 1.0 - oceanMask; /* el océano es plano */',
@@ -2254,14 +2283,42 @@
        se lee como moteado), para que no tiemble ni brille raro */
     '    float bumpScale = uBump * smoothstep(0.02, 0.38, dot(Ng, V))',
     '      * clamp(0.006 / max(length(dFdx(p)), 0.00001), 0.0, 1.0)',
-    '      * (0.30 + 0.70 * smoothstep(-0.05, 0.45, dot(Ng, L)));',
+    '      * (0.30 + 0.70 * smoothstep(-0.05, 0.45, dot(Ng, L)))',
+    '      * (1.0 - uNormalMix * 0.85);',
     '    N = perturbNormal(Ng, vWorldPos, hgt, bumpScale);',
+    '  }',
+    /* relieve terrestre real: el mapa de normales solo inclina la luz
+       en cordilleras y mesetas; se apaga de lejos, en el limbo, en los
+       polos y sobre el océano para que nunca motee ni vibre */
+    '  if (uNormalMix > 0.001) {',
+    '    vec3 nTex = texture2D(uNormalMap, vUv).rgb * 2.0 - 1.0;',
+    '    float reliefFade = uNormalMix * (1.0 - oceanMask)',
+    '      * smoothstep(0.05, 0.42, dot(Ng, V))',
+    '      * clamp(0.010 / max(length(dFdx(p)), 0.00001), 0.0, 1.0)',
+    '      * (1.0 - smoothstep(0.90, 0.995, abs(p.y)))',
+    '      * (0.35 + 0.65 * smoothstep(-0.05, 0.45, dot(Ng, L)));',
+    '    vec3 nMapped = normalize(vTangentW * nTex.x * 2.4',
+    '      + vBitangentW * nTex.y * 2.4 + Ng * max(nTex.z, 0.25));',
+    '    N = normalize(mix(N, nMapped, reliefFade));',
     '  }',
     '  float ndl = dot(N, L);',
     '  float diffuse = max(ndl, 0.0);',
-    '  float day = smoothstep(-0.07, 0.20, ndl);',
-    /* macizo: terminador marcado y noche profunda casi negra azulada */
-    '  float light = 0.012 + day * (0.06 + 1.18 * pow(diffuse, 0.9));',
+    /* terminador físico por tipo de mundo: cuchillo en los cuerpos sin
+       atmósfera (Mercurio/Luna), suave en Venus donde la niebla reparte
+       la luz, intermedio en gigantes y exoplanetas */
+    '  float termHalf = uMode == 1 ? 0.028',
+    '    : (uMode == 2 || uMode == 6) ? 0.052',
+    '    : uMode == 4 ? 0.17',
+    '    : (uMode == 3 || uMode == 5) ? 0.105',
+    '    : uMode == 8 ? 0.068 : 0.045;',
+    '  float day = uMode == 0 ? smoothstep(-0.045, 0.12, ndl)',
+    '                         : smoothstep(-termHalf, termHalf * 1.7, ndl);',
+    /* noche profunda casi negra; solo un resto de luz de planeta vecino */
+    '  float nightFloor = (uMode == 1 || uMode == 2 || uMode == 6) ? 0.0035',
+    '    : (uMode == 3 || uMode == 5 || uMode == 4) ? 0.0075 : 0.0055;',
+    '  float light = uMode == 0',
+    '    ? 0.006 + day * (0.035 + 1.16 * pow(diffuse, 0.95))',
+    '    : nightFloor + day * (0.022 + 1.21 * pow(diffuse, 0.92));',
     '  vec3 col = vec3(0.0); float specMask = 0.0; vec3 emissive = vec3(0.0);',
     /* con la textura real cargada se salta todo el ruido procedural:
        el planeta se ve mejor y cuesta menos GPU que antes */
@@ -2459,13 +2516,38 @@
        océanos azules y continentes se vean como en la textura real. */
     '  if (uMode == 0) {',
     '    float earthLuma = dot(col, vec3(0.299, 0.587, 0.114));',
-    '    col = max(mix(vec3(earthLuma), col, 1.16), vec3(0.0));',
+    '    col = max(mix(vec3(earthLuma), col, 1.05), vec3(0.0));',
+    /* océano profundo, no azul plano de mapa: se oscurece el agua
+       abierta y la plataforma costera (máscara especular difuminada)
+       aclara a turquesa solo junto a las costas e islas */
+    '    vec3 deepOcean = col * vec3(0.62, 0.78, 0.94);',
+    '    float shallow = oceanMask * smoothstep(0.98, 0.55, specBlur) * uSpecMix;',
+    '    deepOcean = mix(deepOcean, vec3(0.004, 0.085, 0.115), shallow * 0.55);',
+    '    float tropics = 1.0 - smoothstep(0.15, 0.75, abs(p.y));',
+    '    deepOcean += vec3(0.0, 0.012, 0.020) * tropics;',
+    '    col = mix(col * 0.97, deepOcean, oceanMask);',
+    '  } else if (uTexMix > 0.001) {',
+    /* mismo criterio que la Tierra: devolver la saturación que el ACES',
+       quita y bajar la exposición donde la textura quemaba (Venus,',
+       Júpiter); Mercurio/Luna quedan grises y oscuros, como son */
+    '    float sat = uMode == 1 ? 0.92 : uMode == 2 ? 1.09',
+    '      : uMode == 3 ? 1.08 : uMode == 4 ? 1.03',
+    '      : uMode == 5 ? 1.11 : uMode == 6 ? 1.05 : 1.05;',
+    '    float gain = uMode == 1 ? 0.90 : uMode == 4 ? 0.93',
+    '      : uMode == 3 ? 0.95 : uMode == 5 ? 0.97 : 1.0;',
+    '    float luma = dot(col, vec3(0.299, 0.587, 0.114));',
+    '    col = max(mix(vec3(luma), col, mix(1.0, sat, uTexMix)), vec3(0.0))',
+    '      * mix(1.0, gain, uTexMix);',
     '  }',
+    /* hielo liso (Europa, Encélado, Plutón) y lagos de Titán: reflejo',
+       especular del Sol aunque no haya océano */
+    '  specMask = max(specMask, uSpecAmt * uTexMix);',
     /* luces de ciudades reales en el lado nocturno de la Tierra */
+    '  float nightAmt = uMode == 0 ? smoothstep(0.10, -0.16, ndl) : 1.0 - day;',
     '  if (uNightMix > 0.001) {',
     '    vec3 night = texture2D(uNightMap, vUv).rgb;',
-    '    emissive += pow(night, vec3(1.7)) * vec3(1.0, 0.82, 0.58)',
-    '      * (1.0 - day) * uNightMix * 2.6;',
+    '    emissive += pow(night, vec3(1.55)) * vec3(1.0, 0.80, 0.52)',
+    '      * nightAmt * uNightMix * 3.1;',
     '  }',
     /* sombra de los anillos proyectada sobre el planeta (Saturno) */
     '  float ringShade = 1.0;',
@@ -2483,29 +2565,67 @@
     '      }',
     '    }',
     '  }',
+    /* sombra de las nubes sobre la superficie: se muestrea la misma
+       capa desplazada hacia el Sol (la nube está por encima del suelo)
+       y corregida por cuánto ha girado la capa respecto al planeta */
+    '  float cloudShadow = 0.0;',
+    '  if (uCloudMix > 0.001) {',
+    '    vec3 Lo2 = normalize(vLightObj);',
+    '    vec3 shadowDir = normalize(p + (Lo2 - p * dot(Lo2, p)) * 0.018);',
+    '    vec2 cloudUv = vec2(atan(shadowDir.z, -shadowDir.x) / 6.2831853',
+    '      - uCloudOffset / 6.2831853,',
+    '      1.0 - acos(clamp(shadowDir.y, -1.0, 1.0)) / 3.1415927);',
+    '    float cloudDensity = texture2D(uCloudMap, cloudUv).r;',
+    '    cloudShadow = pow(smoothstep(0.10, 0.80, cloudDensity), 1.1)',
+    '      * uCloudMix * day;',
+    '  }',
     /* la Tierra recibe menos luz y menos tintes: su color natural
        sale de la textura, no de la sobreexposición (ver arriba) */
-    '  float earthK = uMode == 0 ? 0.78 : (uMode == 1 ? 0.92 : 1.0);',
+    '  float earthK = uMode == 0 ? 0.74 : (uMode == 1 ? 0.92 : 1.0);',
     '  float tintK = uMode == 0 ? 0.60 : 1.0;',
     '  vec3 finalCol = col * light * earthK * ringShade;',
+    '  finalCol *= 1.0 - cloudShadow * 0.30;',
     /* oscurecimiento del limbo, como en las fotos de las sondas */
     '  finalCol *= 1.0 - uLimb * (1.0 - pow(max(dot(Ng, V), 0.0), 0.65));',
-    /* La Tierra no queda negra de noche: un relleno ambiental suave
-       (como el brillo terrestre y la luz dispersa) deja ver océanos
-       azules y continentes en penumbra, con las luces de ciudades
-       encima; de día no suma nada y el color sigue natural. */
-    '  if (uMode == 0) finalCol += col * 0.34 * (1.0 - day);',
-    '  finalCol += col * (uMode == 0 ? vec3(0.020, 0.045, 0.100)',
-    '                                : vec3(0.010, 0.020, 0.045)) * (1.0 - day);',
+    /* Noche terrestre profunda: apenas un rastro azulado del brillo
+       terrestre; las luces de ciudades llevan el lado nocturno. */
+    '  if (uMode == 0) finalCol += col * 0.055 * nightAmt;',
+    '  float nightGlowK = uMode == 1 || uMode == 6 ? 0.22',
+    '    : uMode == 2 ? 0.38 : (uMode == 3 || uMode == 5) ? 0.65 : 1.0;',
+    '  finalCol += col * (uMode == 0 ? vec3(0.004, 0.010, 0.028)',
+    '                                : vec3(0.010, 0.020, 0.045) * nightGlowK)',
+    '    * (uMode == 0 ? nightAmt : 1.0 - day);',
     '  vec3 H = normalize(L + V);',
-    '  float spec = pow(max(dot(N, H), 0.0), 110.0) * specMask * day;',
+    /* reflejo del Sol en el océano: núcleo brillante + halo ancho,
+       apagado bajo las nubes; en tierra firme no hay brillo */
+    '  float spec = uMode == 0',
+    '    ? (pow(max(dot(N, H), 0.0), 240.0) * 1.15',
+    '       + pow(max(dot(N, H), 0.0), 42.0) * 0.20) * specMask * day',
+    '      * (1.0 - cloudShadow * 0.75)',
+    '    : pow(max(dot(N, H), 0.0), 110.0) * specMask * day;',
     '  finalCol += vec3(1.0, 0.96, 0.88) * spec * 1.05 * tintK;',
+    /* el océano refleja el cielo azul cerca del limbo (Fresnel) */
+    '  if (uMode == 0) {',
+    '    float oceanFres = pow(1.0 - max(dot(Ng, V), 0.0), 5.0)',
+    '      * oceanMask * day * (1.0 - cloudShadow * 0.6);',
+    '    finalCol += vec3(0.030, 0.105, 0.260) * oceanFres * 0.55;',
+    '  }',
     '  float sunset = pow(1.0 - abs(ndl), 8.0) * smoothstep(-0.22, 0.12, ndl);',
-    '  finalCol += vec3(0.92, 0.36, 0.10) * sunset * 0.12',
-    '    * (uMode == 1 ? 0.30 : tintK);', /* sin atmósfera no hay atardecer naranja */
-    /* borde cristalino: la atmósfera transparente brilla en el limbo */
+    /* sin atmósfera no hay atardecer; en Marte el polvo lo vuelve azul',
+       alrededor del Sol, al revés que en la Tierra */
+    '  vec3 sunsetCol = uMode == 2 ? vec3(0.32, 0.52, 0.95)',
+    '                              : vec3(0.92, 0.36, 0.10);',
+    '  float sunsetK = uMode == 1 || uMode == 6 ? 0.0',
+    '    : uMode == 2 ? 0.55 : uMode == 4 ? 0.75',
+    '    : (uMode == 3 || uMode == 5) ? 0.28 : tintK;',
+    '  finalCol += sunsetCol * sunset * 0.12 * sunsetK;',
+    /* borde cristalino: la atmósfera brilla en el limbo, cada mundo con',
+       su espesor: nada en Mercurio/Luna, fina en Marte, densa en Venus */
     '  float fres = pow(1.0 - max(dot(Ng, V), 0.0), 3.4);',
-    '  finalCol += uAtmo * fres * (0.22 + 0.78 * day) * 0.42 * (uMode == 0 ? 0.85 : 1.0);',
+    '  float fresK = uMode == 0 ? 0.21 : uMode == 1 || uMode == 6 ? 0.0',
+    '    : uMode == 2 ? 0.16 : uMode == 4 ? 0.50',
+    '    : uMode == 3 ? 0.34 : uMode == 5 ? 0.44 : 0.42;',
+    '  finalCol += uAtmo * fres * (0.10 + 0.90 * day) * fresK;',
     '  finalCol += emissive;',
     '  gl_FragColor = vec4(finalCol * uFade, 1.0);',
     '  #include <tonemapping_fragment>',
@@ -2516,7 +2636,7 @@
   var CLOUD_FRAG = [
     'precision highp float;',
     'varying vec3 vObj; varying vec3 vWorldPos; varying vec3 vNormalW;',
-    'varying vec2 vUv;',
+    'varying vec2 vUv; varying vec3 vLightObj;',
     'uniform float uSeed; uniform float uTime; uniform float uAlpha;',
     'uniform vec3 uLightDir;',
     'uniform sampler2D uMap; uniform float uTexMix;',
@@ -2526,8 +2646,23 @@
     '  float a; float cloudShade = 1.0;',
     '  if (uTexMix > 0.001) {', /* nubes reales de la Tierra */
     '    float cl = texture2D(uMap, vUv).r;',
-    '    float ca = pow(smoothstep(0.03, 0.55, cl), 0.8) * uAlpha;',
-    '    cloudShade = 0.72 + 0.5 * smoothstep(0.1, 0.8, cl);',
+    '    float ca = clamp(pow(smoothstep(0.08, 0.78, cl), 1.15) * uAlpha',
+    '      + smoothstep(0.02, 0.25, cl) * 0.10, 0.0, 1.0);',
+    /* volumen: si hacia el Sol la nube es más densa, este punto queda
+       en su sombra; el borde que mira al Sol se ilumina */
+    '    vec3 east = normalize(cross(vec3(0.0, 1.0, 0.0), p)',
+    '      + vec3(0.0001, 0.0, 0.0));',
+    '    vec3 north = normalize(cross(p, east));',
+    '    vec3 sunTan = vLightObj - p * dot(vLightObj, p);',
+    '    vec2 sunUv = vec2(dot(sunTan, east)',
+    '        / (6.2831853 * max(sqrt(max(1.0 - p.y * p.y, 0.0)), 0.30)),',
+    '      dot(sunTan, north) / 3.1415927);',
+    '    float clSun = texture2D(uMap, vUv + sunUv * 0.007).r;',
+    '    float clSun2 = texture2D(uMap, vUv + sunUv * 0.018).r;',
+    '    cloudShade = 0.60 + 0.58 * smoothstep(0.05, 0.85, cl)',
+    '      - 0.30 * smoothstep(0.02, 0.45, clSun - cl)',
+    '      - 0.16 * smoothstep(0.02, 0.50, clSun2 - cl)',
+    '      + 0.18 * smoothstep(0.02, 0.40, cl - clSun);',
     '    if (uTexMix < 0.999) {',
     '      float n = fbm(p * 3.4 + uSeed + vec3(uTime * 0.004, 0.0, uTime * 0.002));',
     '      n = n * 0.75 + fbm(p * 8.0 + uSeed * 2.0) * 0.35;',
@@ -2540,15 +2675,26 @@
     '    n = n * 0.68 + fbm(q * 8.5 + uSeed * 2.0) * 0.34',
     '      + fbm(vec3(q.x * 3.0, q.y * 16.0, q.z * 3.0) + uSeed) * 0.12;',
     '    n *= 0.90 + 0.20 * (0.5 + 0.5 * sin(p.y * 9.0 + warp * 4.0));',
-    '    a = smoothstep(0.60, 0.85, n) * uAlpha;',
-    '    cloudShade = 0.62 + 0.55 * smoothstep(0.5, 0.95, n);',
+    '    a = smoothstep(0.58, 0.88, n) * uAlpha;',
+    '    cloudShade = 0.55 + 0.62 * smoothstep(0.5, 0.95, n);',
     '  }',
     '  vec3 N = normalize(vNormalW);',
     '  vec3 L = dot(uLightDir, uLightDir) > 0.5 ? normalize(uLightDir) : normalize(-vWorldPos);',
-    '  float day = smoothstep(-0.18, 0.45, dot(N, L));',
-    '  float light = 0.14 + day * (0.06 + 1.12 * max(dot(N, L), 0.0));',
-    '  vec3 col = vec3(1.0, 0.99, 0.97) * light * cloudShade;',
-    '  float sunset = pow(1.0 - abs(dot(N, L)), 6.0);',
+    '  float ndl = dot(N, L);',
+    '  float day = smoothstep(-0.14, 0.38, ndl);',
+    '  float light = 0.045 + day * (0.04 + 1.14 * max(ndl, 0.0));',
+    /* nubes terrestres: noche casi negra y terminador cálido solo en
+       la franja del atardecer, no en todo el lado oscuro */
+    '  float earthDay = smoothstep(-0.10, 0.28, ndl);',
+    '  float earthLight = 0.035 + earthDay * (0.05 + 1.08 * max(ndl, 0.0));',
+    '  light = mix(light, earthLight, uTexMix);',
+    '  vec3 cloudTint = mix(vec3(0.62, 0.72, 0.92), vec3(1.0, 0.99, 0.97),',
+    '    clamp(cloudShade, 0.0, 1.0));',
+    '  vec3 col = mix(vec3(1.0, 0.99, 0.97), cloudTint, uTexMix)',
+    '    * light * cloudShade;',
+    '  float sunset = pow(1.0 - abs(ndl), 6.0)',
+    '    * mix(1.0, smoothstep(-0.28, 0.02, ndl)',
+    '      * (1.0 - smoothstep(0.04, 0.38, ndl)), uTexMix);',
     '  col += vec3(0.85, 0.35, 0.10) * sunset * 0.25;',
     '  gl_FragColor = vec4(col, a);',
     '  #include <tonemapping_fragment>',
@@ -2560,19 +2706,40 @@
     'precision highp float;',
     'varying vec3 vObj; varying vec3 vWorldPos; varying vec3 vNormalW;',
     'uniform vec3 uColor; uniform float uStrength; uniform vec3 uLightDir;',
+    'uniform float uReal; uniform float uSunset;',
     'void main(){',
     '  vec3 N = normalize(vNormalW);',
     '  vec3 V = normalize(cameraPosition - vWorldPos);',
     '  vec3 L = dot(uLightDir, uLightDir) > 0.5 ? normalize(uLightDir) : normalize(-vWorldPos);',
     /* halo recortado al limbo: no tiñe ni transparenta el disco sólido */
-    '  float rim = pow(1.0 - abs(dot(N, V)), 6.5);',
-    '  float shell = pow(1.0 - abs(dot(N, V)), 16.0);',
+    '  float rim = pow(1.0 - abs(dot(N, V)), 7.5);',
+    '  float shell = pow(1.0 - abs(dot(N, V)), 18.0);',
     '  float ndl = dot(N, L);',
-    '  float day = 0.10 + 0.90 * smoothstep(-0.38, 0.55, ndl);',
-    '  float sunset = pow(1.0 - abs(ndl), 5.0) * smoothstep(-0.35, 0.10, ndl);',
-    '  vec3 atmoCol = mix(uColor, vec3(1.0, 0.42, 0.16), sunset * 0.55);',
-    '  vec3 col = atmoCol * (rim * 0.55 + shell * 0.75) * day * uStrength;',
-    '  col += vec3(0.95, 0.38, 0.12) * shell * sunset * uStrength * 0.45;',
+    /* de noche la atmósfera casi desaparece; solo el terminador arde',
+       y cuánto arde depende del mundo (uSunset): Neptuno azul apenas,',
+       Venus/Titán mucho */
+    '  float day = 0.025 + 0.975 * smoothstep(-0.34, 0.50, ndl);',
+    '  float sunset = pow(1.0 - abs(ndl), 6.0) * smoothstep(-0.32, 0.08, ndl);',
+    '  vec3 atmoCol = mix(uColor, vec3(1.0, 0.42, 0.16),',
+    '    sunset * 0.60 * uSunset);',
+    '  vec3 col = atmoCol * (rim * 0.48 + shell * 0.80) * day * uStrength;',
+    '  col += vec3(0.95, 0.38, 0.12) * shell * sunset * uStrength',
+    '    * 0.55 * uSunset;',
+    /* atmósfera terrestre (dispersión Rayleigh): halo azul suave y
+       ancho de día, franja naranja solo en el terminador y casi
+       invisible de noche, como en las fotos desde la ISS */
+    '  if (uReal > 0.5) {',
+    '    float viewCos = abs(dot(N, V));',
+    '    float halo = pow(1.0 - viewCos, 3.6);',
+    '    float edge = pow(1.0 - viewCos, 9.0);',
+    '    float dayAmt = 0.025 + 0.975 * smoothstep(-0.30, 0.48, ndl);',
+    '    float term = pow(1.0 - abs(ndl), 7.0)',
+    '      * smoothstep(-0.34, 0.06, ndl);',
+    '    vec3 rayleigh = mix(vec3(0.015, 0.10, 0.42),',
+    '      vec3(0.22, 0.52, 1.05), edge);',
+    '    col = rayleigh * (halo * 0.34 + edge * 0.85) * dayAmt * uStrength;',
+    '    col += vec3(1.0, 0.34, 0.08) * edge * term * uStrength * 0.85;',
+    '  }',
     '  gl_FragColor = vec4(col, 1.0);',
     '  #include <tonemapping_fragment>',
     '  #include <colorspace_fragment>',
@@ -2588,19 +2755,29 @@
     NOISE_GLSL,
     'void main(){',
     '  vec3 p = normalize(vObj);',
-    '  float gran = fbm(p * 5.0 + vec3(uTime * 0.016, uTime * 0.011, 0.0));',
-    '  float cells = fbm(p * 14.0 - vec3(0.0, uTime * 0.02, uTime * 0.013));',
+    '  float gran = fbm(p * 6.0 + vec3(uTime * 0.013, uTime * 0.009, 0.0));',
+    '  float cells = fbm(p * 17.0 - vec3(0.0, uTime * 0.016, uTime * 0.011));',
+    '  float fine = fbm(p * 38.0 + vec3(uTime * 0.028, 0.0, uTime * 0.02));',
     '  vec3 col = mix(vec3(0.92, 0.32, 0.02), vec3(1.0, 0.62, 0.08), smoothstep(0.3, 0.65, gran));',
     '  col = mix(col, vec3(1.0, 0.90, 0.55), smoothstep(0.55, 0.85, cells));',
-    /* superficie real del Sol, con la granulación animada encima */
+    '  col *= 0.90 + fine * 0.20;',
+    /* superficie real del Sol, con la granulación animada encima y',
+       manchas oscuras que derivan muy despacio */
     '  if (uTexMix > 0.001) {',
     '    vec3 tcol = texture2D(uMap, vUv + vec2(uTime * 0.0006, 0.0)).rgb;',
-    '    tcol *= (0.90 + 0.22 * cells) * 1.25;',
+    '    float spot = smoothstep(0.66, 0.82, fbm(p * 2.6 + 7.3',
+    '      + vec3(uTime * 0.002, 0.0, 0.0)));',
+    '    tcol *= (0.88 + 0.20 * cells + 0.08 * fine) * 1.25;',
+    '    tcol *= 1.0 - spot * 0.38;',
     '    col = mix(col, tcol, uTexMix);',
     '  }',
     '  vec3 N = normalize(vNormalW);',
     '  vec3 V = normalize(cameraPosition - vWorldPos);',
-    '  float limb = 0.45 + 0.75 * pow(max(dot(N, V), 0.0), 0.65);',
+    '  float mu = max(dot(N, V), 0.0);',
+    /* oscurecimiento del limbo físico + fáculas brillantes junto al borde */
+    '  float limb = 0.34 + 0.86 * pow(mu, 0.72);',
+    '  col += vec3(1.0, 0.72, 0.34) * smoothstep(0.62, 0.9, cells)',
+    '    * (1.0 - mu) * 0.18;',
     '  gl_FragColor = vec4(col * limb * 2.6 * uFade, 1.0);',
     '  #include <tonemapping_fragment>',
     '  #include <colorspace_fragment>',
@@ -2666,7 +2843,11 @@
     '  vec3 col; float a;',
     '  if (uTexMix > 0.001) {', /* anillos reales, con la división de Cassini */
     '    vec4 rt = texture2D(uMap, vec2(r, 0.5));',
-    '    col = rt.rgb * 1.06; a = rt.a * uAlpha;',
+    /* miles de anillitos finos sobre la textura: estructura radial',
+       suave, sin grano que titile al orbitar */
+    '    float ringlets = 0.92 + 0.08 * sin(r * 420.0)',
+    '      + 0.05 * sin(r * 137.0 + 1.7);',
+    '    col = rt.rgb * 1.06 * ringlets; a = rt.a * uAlpha;',
     '    if (uTexMix < 0.999) {',
     '      float n = fbm(vec3(r * 26.0, uSeed, 0.0));',
     '      float bands = 0.5 + 0.5 * sin(r * uBandFreq + n * 14.0);',
@@ -2692,7 +2873,11 @@
     '  float shadow = mix(smoothstep(uPlanetR * uPlanetR * 0.90, uPlanetR * uPlanetR * 1.10, d2),',
     '                     1.0, step(0.0, t));',
     '  float lit = 0.72 + 0.28 * smoothstep(-0.9, 0.9, dot(normalize(rel), toSun));',
-    '  col *= shadow * lit;',
+    /* dispersión hacia adelante: el hielo brilla más mirando hacia el',
+       Sol a través de los anillos, como en las fotos de Cassini */
+    '  vec3 viewDir = normalize(vWorldPos - cameraPosition);',
+    '  float phase = pow(max(dot(viewDir, toSun), 0.0), 6.0);',
+    '  col *= shadow * lit * (0.92 + phase * 0.55);',
     '  gl_FragColor = vec4(col, a);',
     '  #include <tonemapping_fragment>',
     '  #include <colorspace_fragment>',
@@ -2736,10 +2921,13 @@
   /* anisotropía alta: mantiene nítida la textura hacia el limbo,
      donde la superficie se ve muy de soslayo */
   var maxAniso = Math.min(16, renderer.capabilities.getMaxAnisotropy());
-  function queueTexture(url, mapUniform, mixUniform, target, prio) {
+  function queueTexture(url, mapUniform, mixUniform, target, prio, opts) {
+    opts = opts || {};
     var job = { url: url, map: mapUniform, mix: mixUniform,
-      target: target == null ? 1 : target, prio: prio || 5 };
-    var entry = texCache[url];
+      target: target == null ? 1 : target, prio: prio || 5,
+      linear: !!opts.linear, replace: !!opts.replace,
+      key: url + (opts.linear ? '|lin' : '') };
+    var entry = texCache[job.key];
     if (entry && entry.tex) { applyTextureJob(job, entry.tex); return; }
     if (entry) { entry.waiters.push(job); return; }
     texQueue.push(job);
@@ -2754,14 +2942,15 @@
     scheduleTextureApply();
   }
   function startTexture(job) {
-    var entry = texCache[job.url];
+    var entry = texCache[job.key];
     if (entry) {
       if (entry.tex) applyTextureJob(job, entry.tex);
       else entry.waiters.push(job);
       return;
     }
-    entry = { img: new Image(), tex: null, waiters: [job] };
-    texCache[job.url] = entry;
+    entry = { img: new Image(), tex: null, waiters: [job],
+      key: job.key, linear: job.linear };
+    texCache[job.key] = entry;
     texActive++;
     var img = entry.img, settled = false;
     img.decoding = 'async';
@@ -2774,7 +2963,7 @@
     }
     function failed() {
       if (settled) return; settled = true;
-      texActive--; delete texCache[job.url];
+      texActive--; delete texCache[job.key];
       /* si la Tierra falla, el arranque no se queda esperando: se
          entra con la Tierra procedural y el resto sigue llegando */
       entry.waiters.forEach(function (w) {
@@ -2797,7 +2986,11 @@
   }
   function applyTextureJob(job, tex) {
     job.map.value = tex;
-    texFades.push({ uniform: job.mix, target: job.target, k: 0 });
+    /* reemplazo en alta resolución de una textura ya visible: mismo
+       mapa, más detalle; se intercambia sin fundido para no volver
+       al color procedural ni un fotograma */
+    if (job.replace) job.mix.value = job.target;
+    else texFades.push({ uniform: job.mix, target: job.target, k: 0 });
     if (job.url === __TEX[3]) {
       bootEarthReady = true;
       bootSetProgress(0.99, 'Casi listo…');
@@ -2823,7 +3016,8 @@
     texPostponedSince = 0;
     texReady.shift();
     var tex = new THREE.Texture(entry.img);
-    tex.colorSpace = THREE.SRGBColorSpace;
+    /* máscaras, nubes y normales son datos, no color: sin gamma */
+    tex.colorSpace = entry.linear ? THREE.NoColorSpace : THREE.SRGBColorSpace;
     tex.wrapS = THREE.RepeatWrapping;
     tex.magFilter = THREE.LinearFilter;
     tex.minFilter = THREE.LinearMipmapLinearFilter;
@@ -2858,6 +3052,10 @@
     'uniform float uGain; uniform float uLumGate; uniform vec2 uMask;',
     'void main(){',
     '  vec3 tex = texture2D(uMap, vUv).rgb;',
+    /* nitidez suave contra un mip difuminado: estrellas y filamentos',
+       de la foto real se definen sin inventar detalle */
+    '  vec3 blur = textureLod(uMap, vUv, 1.7).rgb;',
+    '  tex = clamp(tex + (tex - blur) * 0.42, 0.0, 1.0);',
     '  float lum = dot(tex, vec3(0.299, 0.587, 0.114));',
     '  vec2 q = (vUv - 0.5) * 2.0 / uMask;',
     '  float feather = smoothstep(1.0, 0.74, length(q));',
@@ -2907,7 +3105,7 @@
     '  col *= 1.0 - spot * 0.42;',
     '  vec3 N = normalize(vNormalW);',
     '  vec3 V = normalize(cameraPosition - vWorldPos);',
-    '  float limb = 0.42 + 0.78 * pow(max(dot(N, V), 0.0), 0.62);',
+    '  float limb = 0.36 + 0.84 * pow(max(dot(N, V), 0.0), 0.70);',
     '  gl_FragColor = vec4(col * limb * 1.9, uFade);',
     '  #include <tonemapping_fragment>',
     '  #include <colorspace_fragment>',
@@ -2928,9 +3126,9 @@
   /* relieve, limbo y microdetalle por tipo de mundo */
   /* relieve moderado: más alto convertía la textura en ruido moteado,
      sobre todo en Mercurio y la Luna */
-  var MODE_BUMP = { 0: 0.20, 1: 0.42, 2: 0.34, 3: 0, 4: 0, 5: 0, 6: 0.32, 8: 0.32 };
+  var MODE_BUMP = { 0: 0.20, 1: 0.30, 2: 0.26, 3: 0, 4: 0, 5: 0, 6: 0.24, 8: 0.24 };
   var MODE_LIMB = { 0: 0.10, 1: 0.16, 2: 0.14, 3: 0.30, 4: 0.26, 5: 0.24, 6: 0.14, 8: 0.12 };
-  var MODE_MICRO = { 0: 0.07, 1: 0.09, 2: 0.08, 3: 0.04, 4: 0.04, 5: 0.03, 6: 0.07, 8: 0.07 };
+  var MODE_MICRO = { 0: 0.07, 1: 0.035, 2: 0.04, 3: 0.015, 4: 0.01, 5: 0.01, 6: 0.035, 8: 0.045 };
 
   function planetMaterial(cfg) {
     var mat = new THREE.ShaderMaterial({
@@ -2951,17 +3149,38 @@
         uFade: { value: 1 },
         uMap: { value: dummyTex }, uTexMix: { value: 0 },
         uNightMap: { value: dummyTex }, uNightMix: { value: 0 },
+        uSpecMap: { value: dummyTex }, uSpecMix: { value: 0 },
+        uNormalMap: { value: dummyTex }, uNormalMix: { value: 0 },
+        uCloudMap: { value: dummyTex }, uCloudMix: { value: 0 },
+        uCloudOffset: { value: 0 },
         uRingMap: { value: dummyTex }, uRingShadow: { value: 0 },
         uRingRange: { value: new THREE.Vector2(cfg.ringInner || 1.35, cfg.ringOuterFactor || 2.45) },
         uBump: { value: cfg.bump == null ? (MODE_BUMP[cfg.mode] || 0) : cfg.bump },
         uMicro: { value: cfg.micro == null ? (MODE_MICRO[cfg.mode] || 0) : cfg.micro },
         uLimb: { value: cfg.limb == null ? (MODE_LIMB[cfg.mode] || 0) : cfg.limb },
         uBumpLod: { value: cfg.bumpLod == null ? 1.7 : cfg.bumpLod },
-        uClarity: { value: cfg.clarity || 0 }
+        uClarity: { value: cfg.clarity || 0 },
+        uSpecAmt: { value: cfg.spec || 0 }
       }
     });
     if (cfg.tex) queueTexture(cfg.tex, mat.uniforms.uMap, mat.uniforms.uTexMix, 1, cfg.texPrio);
     if (cfg.nightTex) queueTexture(cfg.nightTex, mat.uniforms.uNightMap, mat.uniforms.uNightMix, 1, cfg.texPrio);
+    /* Tierra en alta resolución tras el arranque (prioridad 2): el
+       juego entra con los mapas ligeros de siempre y, ya en órbita,
+       día/noche/nubes se intercambian por versiones 4096/2048 y
+       llegan la máscara de océanos y el relieve de cordilleras */
+    if (cfg.texHi) queueTexture(cfg.texHi, mat.uniforms.uMap,
+      mat.uniforms.uTexMix, 1, 2, { replace: true });
+    if (cfg.nightTexHi) queueTexture(cfg.nightTexHi, mat.uniforms.uNightMap,
+      mat.uniforms.uNightMix, 1, 2, { replace: true });
+    if (cfg.specTex) queueTexture(cfg.specTex, mat.uniforms.uSpecMap,
+      mat.uniforms.uSpecMix, 1, 2, { linear: true });
+    if (cfg.normalTex) queueTexture(cfg.normalTex, mat.uniforms.uNormalMap,
+      mat.uniforms.uNormalMix, 1, 2, { linear: true });
+    if (cfg.cloudTex) queueTexture(cfg.cloudTex, mat.uniforms.uCloudMap,
+      mat.uniforms.uCloudMix, 1, cfg.texPrio, { linear: true });
+    if (cfg.cloudTexHi) queueTexture(cfg.cloudTexHi, mat.uniforms.uCloudMap,
+      mat.uniforms.uCloudMix, 1, 2, { linear: true, replace: true });
     if (cfg.ringTex && cfg.ringShadow) {
       queueTexture(cfg.ringTex, mat.uniforms.uRingMap, mat.uniforms.uRingShadow, cfg.ringShadow, cfg.texPrio);
     }
@@ -3035,7 +3254,9 @@
         'uniform float uFade; uniform float uEdgeAmt; uniform vec3 uEdgeDir;',
         'void main(){ vec2 uv = gl_PointCoord - 0.5;',
         '  float d = length(uv) * 2.0;',
-        '  float a = smoothstep(1.0, 0.05, d); a *= a;',
+        /* PSF de telescopio: núcleo definido y halo tenue */
+        '  float a = smoothstep(1.0, 0.05, d); a = a * a * 0.82',
+        '    + smoothstep(0.42, 0.0, d) * 0.55;',
         /* en el borde: nada al frente; detrás, solo puntitos tenues
            y lejanos, con transición suave a los lados */
         '  float hemi = smoothstep(-0.38, 0.30, dot(normalize(vDir), uEdgeDir));',
@@ -3111,34 +3332,34 @@
   /* ================= Planetas ================= */
   var PLANETS = [
     { name: 'Mercurio', type: 'Planeta rocoso · 1.º desde el Sol', mode: 1, radius: 8, orbit: 1020, angle: 2.85, incl: 0.03,
-      tilt: 0.001, spin: 0.010, seed: 31.7, tex: __TEX[1], texPrio: 6, sea: 0.5, freq: 2.6, ice: 2, clouds: 0, atmo: 0x000000, atmoStrength: 0,
+      tilt: 0.001, spin: 0.010, seed: 31.7, tex: __TEX[1], texPrio: 6, sea: 0.5, freq: 2.6, ice: 2, clouds: 0, clarity: 0.45, bump: 0.22, micro: 0.02, limb: 0.18, seg: 72, atmo: 0x000000, atmoStrength: 0,
       deep: 0x4a4540, shallow: 0x9a938a, coast: 0xb0a89c, low: 0x6e675e, high: 0xc4bcb0, rock: 0x3a352f, snow: 0xd8d2c8,
       dot: '#b0a89c', desc: 'El más pequeño y el más cercano al Sol: un mundo gris cubierto de cráteres, sin atmósfera que lo proteja.',
       data: '167 °C de media · gravedad 0,38 g · sin lunas · 88 días por vuelta' },
     { name: 'Venus', type: 'Planeta rocoso · 2.º desde el Sol', mode: 4, radius: 14, orbit: 1542, angle: 1.75, incl: 0.012,
-      tilt: 0.05, spin: -0.006, seed: 17.9, tex: __TEX[2], texPrio: 5, sea: 0.5, freq: 2.0, ice: 2, clouds: 0, atmo: 0xffd98a, atmoStrength: 1.15, atmoScale: 1.055,
+      tilt: 0.05, spin: -0.006, seed: 17.9, tex: __TEX[2], texPrio: 5, sea: 0.5, freq: 2.0, ice: 2, clouds: 0, clarity: 0.14, micro: 0.008, limb: 0.20, seg: 72, atmo: 0xffd98a, atmoStrength: 1.0, atmoScale: 1.045, atmoSunset: 0.85,
       deep: 0xb87f2e, shallow: 0xe8c47a, coast: 0xf4e0aa, low: 0xd9a84e, high: 0xf8ecc8, rock: 0xa8742e, snow: 0xfbf0d0,
       dot: '#e8c47a', desc: 'Un horno envuelto en nubes amarillas. Gira al revés que los demás y es el planeta más caliente del sistema.',
       data: '464 °C · gravedad 0,9 g · sin lunas · 225 días por vuelta' },
     { name: 'Tierra', type: 'Planeta rocoso · 3.º desde el Sol', mode: 0, radius: 15, orbit: 2118, angle: 0.65, incl: 0.0,
-      tilt: 0.41, spin: 0.030, rotY: 1.90, seed: 7.3, tex: __TEX[3], nightTex: __TEX[4], cloudTex: __TEX[5], texPrio: 1, sea: 0.545, freq: 2.1, ice: 0.86, clouds: 0.6, atmo: 0x4da6ff, atmoStrength: 0.95, atmoScale: 1.04,
+      tilt: 0.41, spin: 0.030, rotY: 1.90, seed: 7.3, tex: __TEX[3], texHi: __TEX[33], nightTex: __TEX[4], nightTexHi: __TEX[34], cloudTex: __TEX[5], cloudTexHi: __TEX[35], specTex: __TEX[36], normalTex: __TEX[37], texPrio: 1, sea: 0.545, freq: 2.1, ice: 0.86, clouds: 0.72, bump: 0.06, bumpLod: 2.2, micro: 0.025, clarity: 0.28, limb: 0.07, atmo: 0x3d8bff, atmoStrength: 1.12, atmoScale: 1.055, atmoReal: 1, seg: 96, cloudSeg: 72, atmoSeg: 64,
       deep: 0x03204e, shallow: 0x0a5a9c, coast: 0xc9ad72, low: 0x2c7a3e, high: 0x7d9a4e, rock: 0x6b5a44, snow: 0xf4f8fc,
       dot: '#4da6ff', desc: 'Océanos azules, continentes verdes y una atmósfera transparente que lo envuelve todo. Nuestro hogar.',
       data: '15 °C de media · gravedad 1,0 g · 1 luna · 365 días por vuelta' },
     { name: 'Marte', type: 'Planeta rocoso · 4.º desde el Sol', mode: 2, radius: 11, orbit: 2748, angle: 5.90, incl: 0.02,
-      tilt: 0.44, spin: 0.029, seed: 23.4, tex: __TEX[6], texPrio: 3, sea: 0.5, freq: 2.4, ice: 2, clouds: 0, atmo: 0xe89a72, atmoStrength: 0.42, atmoScale: 1.03,
+      tilt: 0.44, spin: 0.029, seed: 23.4, tex: __TEX[6], texPrio: 3, sea: 0.5, freq: 2.4, ice: 2, clouds: 0, clarity: 0.42, bump: 0.20, micro: 0.025, limb: 0.15, seg: 80, atmo: 0xe89a72, atmoStrength: 0.34, atmoScale: 1.025, atmoSunset: 0.35,
       deep: 0x4a1e0e, shallow: 0xb5532a, coast: 0xd98a56, low: 0x8a3a1e, high: 0xe0a878, rock: 0x5e2a16, snow: 0xfff4e8,
       dot: '#e0703d', desc: 'El planeta rojo: desiertos de óxido, casquetes de hielo en los polos y el volcán más grande del sistema solar.',
       data: '−63 °C de media · gravedad 0,38 g · 2 lunas · 687 días por vuelta' },
     { name: 'Júpiter', type: 'Gigante gaseoso · 5.º desde el Sol', mode: 3, radius: 38, orbit: 3855, angle: 4.85, incl: 0.008,
       tilt: 0.05, spin: 0.070, rotY: -1.79, seed: 44.1, tex: __TEX[7], texPrio: 2, sea: 0.5, freq: 13.0, ice: 2, clouds: 0, spot: 1, band: 1,
-      atmo: 0xd8b98a, atmoStrength: 0.52, atmoScale: 1.02,
+      clarity: 0.38, micro: 0.012, limb: 0.26, seg: 96, atmo: 0xd8b98a, atmoStrength: 0.44, atmoScale: 1.018, atmoSunset: 0.30,
       deep: 0x8a5a34, shallow: 0xe8d3ac, coast: 0xc2451e, low: 0xf2e4c4, high: 0xa87444, rock: 0x6e4a2c, snow: 0xf8ecd4,
       dot: '#e0b878', desc: 'El gigante: bandas de tormentas eternas y la Gran Mancha Roja, una tormenta más grande que la Tierra.',
       data: '−110 °C · gravedad 2,5 g · 95 lunas conocidas · 12 años por vuelta' },
     { name: 'Saturno', type: 'Gigante gaseoso · 6.º desde el Sol', mode: 3, radius: 32, orbit: 5115, angle: 3.95, incl: -0.015,
       tilt: 0.47, spin: 0.062, seed: 73.6, tex: __TEX[8], ringTex: __TEX[9], ringShadow: 1, texPrio: 2, sea: 0.5, freq: 10.0, ice: 2, clouds: 0, spot: 0, band: 0.45,
-      atmo: 0xe8d3a0, atmoStrength: 0.46, atmoScale: 1.02,
+      clarity: 0.32, micro: 0.01, limb: 0.24, seg: 96, atmo: 0xe8d3a0, atmoStrength: 0.40, atmoScale: 1.018, atmoSunset: 0.30,
       ring: true, ringInner: 1.35, ringOuterFactor: 2.45, ringAlpha: 0.95,
       ringColInner: 0xf2e2bc, ringColOuter: 0xa08b6d,
       deep: 0xa8875a, shallow: 0xeeddB4, coast: 0xc8a86a, low: 0xf6ead0, high: 0xb89a6c, rock: 0x8a6f48, snow: 0xfaf2dc,
@@ -3146,15 +3367,15 @@
       data: '−140 °C · gravedad 1,07 g · cientos de lunas conocidas · 29 años por vuelta' },
     { name: 'Urano', type: 'Gigante de hielo · 7.º desde el Sol', mode: 5, radius: 22, orbit: 6285, angle: 2.35, incl: 0.01,
       tilt: 1.71, spin: -0.045, seed: 58.2, tex: __TEX[10], texPrio: 6, sea: 0.5, freq: 2.0, ice: 2, clouds: 0, spot: 0, band: 0.35,
-      atmo: 0x9fe0e8, atmoStrength: 0.72, atmoScale: 1.05,
-      ring: true, ringInner: 1.65, ringOuterFactor: 2.05, ringAlpha: 0.38, ringBands: 16,
+      clarity: 0.12, micro: 0.008, limb: 0.22, seg: 80, atmo: 0x9fe0e8, atmoStrength: 0.60, atmoScale: 1.04, atmoSunset: 0.15,
+      ring: true, ringInner: 1.65, ringOuterFactor: 2.05, ringAlpha: 0.30, ringBands: 16,
       ringColInner: 0xd8f2f4, ringColOuter: 0x9fc8d4,
       deep: 0x5fa8bc, shallow: 0xbfe6ea, coast: 0xe4f6f8, low: 0x8fcbd6, high: 0xd2eef2, rock: 0x4a8a9c, snow: 0xffffff,
       dot: '#9fe0e8', desc: 'Un gigante de hielo celeste que gira tumbado de lado, con su anillo fino casi vertical.',
       data: '−195 °C · gravedad 0,89 g · 28 lunas conocidas · 84 años por vuelta' },
     { name: 'Neptuno', type: 'Gigante de hielo · 8.º desde el Sol', mode: 5, radius: 21, orbit: 7365, angle: 5.35, incl: -0.02,
       tilt: 0.49, spin: 0.048, rotY: 3.99, seed: 91.4, tex: __TEX[11], texPrio: 5, sea: 0.5, freq: 2.0, ice: 2, clouds: 0, spot: 1, band: 0.85,
-      atmo: 0x4d8cff, atmoStrength: 0.85, atmoScale: 1.05,
+      clarity: 0.26, micro: 0.01, limb: 0.24, seg: 80, atmo: 0x4d8cff, atmoStrength: 0.72, atmoScale: 1.04, atmoSunset: 0.18,
       deep: 0x123a8a, shallow: 0x2a62c8, coast: 0xdceaff, low: 0x1d4ea8, high: 0x6ea8e8, rock: 0x0e2c66, snow: 0xffffff,
       dot: '#4d8cff', desc: 'El más lejano: azul profundo, vetas blancas de hielo y los vientos más rápidos del sistema solar.',
       data: '−200 °C · gravedad 1,14 g · 16 lunas conocidas · 165 años por vuelta' }
@@ -3181,14 +3402,14 @@
     tiltGroup.rotation.z = cfg.tilt;
     group.add(tiltGroup);
 
-    var mesh = new THREE.Mesh(sphereGeo(cfg.radius, 64), planetMaterial(cfg));
+    var mesh = new THREE.Mesh(sphereGeo(cfg.radius, cfg.seg || 64), planetMaterial(cfg));
     if (cfg.rotY) mesh.rotation.y = cfg.rotY;
     tiltGroup.add(mesh);
 
     var cloudMesh = null;
     if (cfg.clouds > 0) {
       cloudMesh = new THREE.Mesh(
-        sphereGeo(cfg.radius * 1.018, 48),
+        sphereGeo(cfg.radius * 1.018, cfg.cloudSeg || 48),
         new THREE.ShaderMaterial({
           vertexShader: PLANET_VERT, fragmentShader: CLOUD_FRAG,
           /* nubes sobre la superficie opaca: el conjunto sigue sólido */
@@ -3197,19 +3418,26 @@
             uMap: { value: dummyTex }, uTexMix: { value: 0 } }
         })
       );
+      /* la capa arranca alineada con la superficie: su sombra cae
+         donde están las nubes y luego deriva despacio sobre ella */
+      if (cfg.rotY) cloudMesh.rotation.y = cfg.rotY;
       if (cfg.cloudTex) queueTexture(cfg.cloudTex, cloudMesh.material.uniforms.uMap,
-        cloudMesh.material.uniforms.uTexMix, 1, cfg.texPrio);
+        cloudMesh.material.uniforms.uTexMix, 1, cfg.texPrio, { linear: true });
+      if (cfg.cloudTexHi) queueTexture(cfg.cloudTexHi, cloudMesh.material.uniforms.uMap,
+        cloudMesh.material.uniforms.uTexMix, 1, 2, { linear: true, replace: true });
       cloudMesh.renderOrder = 2;
       tiltGroup.add(cloudMesh);
     }
 
     if (cfg.atmoStrength > 0) {
       var atmo = new THREE.Mesh(
-        sphereGeo(cfg.radius * (cfg.atmoScale || 1.1), 48),
+        sphereGeo(cfg.radius * (cfg.atmoScale || 1.1), cfg.atmoSeg || 48),
         new THREE.ShaderMaterial({
           vertexShader: PLANET_VERT, fragmentShader: ATMO_FRAG,
           transparent: true, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending,
-          uniforms: { uColor: col(cfg.atmo), uStrength: { value: cfg.atmoStrength } }
+          uniforms: { uColor: col(cfg.atmo), uStrength: { value: cfg.atmoStrength },
+            uReal: { value: cfg.atmoReal || 0 },
+            uSunset: { value: cfg.atmoSunset == null ? 0.55 : cfg.atmoSunset } }
         })
       );
       atmo.renderOrder = 3;
@@ -3218,7 +3446,7 @@
 
     if (cfg.ring) {
       var inner = cfg.radius * (cfg.ringInner || 1.45), outer = cfg.radius * (cfg.ringOuterFactor || 2.65);
-      var ringGeo = new THREE.RingGeometry(inner, outer, 160, 1);
+      var ringGeo = new THREE.RingGeometry(inner, outer, 256, 1);
       var posAttr = ringGeo.attributes.position, uvAttr = ringGeo.attributes.uv;
       var vv = new THREE.Vector3();
       for (var i = 0; i < posAttr.count; i++) {
@@ -5221,7 +5449,7 @@
     var atmo = new THREE.Mesh(sphereGeo(22 * 1.045, 48), new THREE.ShaderMaterial({
       vertexShader: PLANET_VERT, fragmentShader: ATMO_FRAG,
       transparent: true, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending,
-      uniforms: { uColor: col(0x5fd8c8), uStrength: { value: 0.85 } }
+      uniforms: { uColor: col(0x5fd8c8), uStrength: { value: 0.85 }, uSunset: { value: 0.6 } }
     }));
     atmo.renderOrder = 3;
     d.group.add(atmo);
@@ -5324,7 +5552,7 @@
       vertexShader: PLANET_VERT, fragmentShader: ATMO_FRAG,
       transparent: true, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending,
       uniforms: { uColor: col(cfg.planet.atmo), uStrength: { value: cfg.atmoStrength || 0.8 },
-        uLightDir: { value: lightDir } }
+        uLightDir: { value: lightDir }, uSunset: { value: 0.55 } }
     }));
     atmo.renderOrder = 3;
     d.group.add(atmo);
@@ -6879,7 +7107,7 @@
 
   /* ---------- Plutón, tras Neptuno, con su corazón de hielo ---------- */
   var plutonBody = (function () {
-    var cfg = { mode: 6, seed: 2015, sea: 0.5, freq: 2.4, ice: 2, bump: 0.32,
+    var cfg = { mode: 6, seed: 2015, sea: 0.5, freq: 2.4, ice: 2, bump: 0.18, micro: 0.02, clarity: 0.38, spec: 0.35,
       tex: __TEX[21], texPrio: 4,
       deep: 0x5e3a26, shallow: 0xa87850, coast: 0xd8b48f, low: 0x7a4e30,
       high: 0xc9a06e, rock: 0x402818, snow: 0xf6ead2, atmo: 0x9fc4e8 };
@@ -6892,7 +7120,7 @@
     var atmo = new THREE.Mesh(sphereGeo(6.5 * 1.06, 40), new THREE.ShaderMaterial({
       vertexShader: PLANET_VERT, fragmentShader: ATMO_FRAG,
       transparent: true, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending,
-      uniforms: { uColor: col(0x9fc4e8), uStrength: { value: 0.4 } }
+      uniforms: { uColor: col(0x9fc4e8), uStrength: { value: 0.32 }, uSunset: { value: 0.2 } }
     }));
     atmo.renderOrder = 3;
     group.add(atmo);
@@ -7072,7 +7300,8 @@
           transparent: true, depthWrite: false, depthTest: true,
           blending: THREE.AdditiveBlending,
           uniforms: { uColor: col(cfg.atmoShell.color),
-                      uStrength: { value: cfg.atmoShell.strength } }
+                      uStrength: { value: cfg.atmoShell.strength },
+                      uSunset: { value: cfg.atmoShell.sunset == null ? 0.4 : cfg.atmoShell.sunset } }
         }));
       shell.renderOrder = 3;
       group.add(shell);
@@ -7146,8 +7375,8 @@
     radius: 9.5, dist: 305, incl: 0.02, angle: 2.4, speed: 0.011, spin: 0.008,
     dot: '#f0a84e', chipClass: 'chip-titan', chipIcon: '🟠', orbitColor: 0xe8a860,
     arrivalRadius: 54, minOrbit: 17, lift: 0.22,
-    atmoShell: { scale: 1.10, color: 0xe08a2e, strength: 1.3 },
-    mat: { mode: 4, seed: 2005, sea: 0.5, freq: 2.0, ice: 2, bump: 0,
+    atmoShell: { scale: 1.08, color: 0xe08a2e, strength: 1.15, sunset: 0.9 },
+    mat: { mode: 4, seed: 2005, sea: 0.5, freq: 2.0, ice: 2, bump: 0, clarity: 0.16, micro: 0.01, spec: 0.22,
       tex: __TEX[22], texPrio: 4,
       deep: 0x8a4d14, shallow: 0xe8a84e, coast: 0xf4c87a, low: 0xc47a28,
       high: 0xf8dc9e, rock: 0x5e3408, snow: 0xfbe8bc, atmo: 0xf09a3e },
@@ -7165,8 +7394,8 @@
     radius: 8, dist: 218, incl: 0.015, angle: 5.1, speed: 0.020, spin: 0.012,
     dot: '#ecd9c2', chipClass: 'chip-europa', chipIcon: '🧊', orbitColor: 0xd8c4a8,
     arrivalRadius: 47, minOrbit: 15, lift: 0.18,
-    atmoShell: { scale: 1.035, color: 0xbcd8f0, strength: 0.35 },
-    mat: { mode: 2, seed: 1610, sea: 0.5, freq: 2.6, ice: 0.9, bump: 0.16, micro: 0.05,
+    atmoShell: { scale: 1.03, color: 0xbcd8f0, strength: 0.28, sunset: 0.15 },
+    mat: { mode: 2, seed: 1610, sea: 0.5, freq: 2.6, ice: 0.9, bump: 0.10, micro: 0.02, clarity: 0.42, spec: 0.55,
       tex: __TEX[23], texPrio: 4,
       deep: 0x8a5a3c, shallow: 0xe8dcc8, coast: 0xc89878, low: 0xdccbb2,
       high: 0xf4ecdc, rock: 0x6e4530, snow: 0xffffff, atmo: 0xcfe4f4 },
@@ -7184,8 +7413,8 @@
     radius: 5.5, dist: 168, incl: 0.03, angle: 0.7, speed: 0.030, spin: 0.014,
     dot: '#cfeaf8', chipClass: 'chip-enceladus', chipIcon: '💧', orbitColor: 0x9fd4ee,
     arrivalRadius: 36, minOrbit: 11, lift: 0.34,
-    atmoShell: { scale: 1.05, color: 0xa8dcf8, strength: 0.5 },
-    mat: { mode: 1, seed: 2005.5, sea: 0.5, freq: 3.0, ice: 2, bump: 0.28, micro: 0.06,
+    atmoShell: { scale: 1.04, color: 0xa8dcf8, strength: 0.42, sunset: 0.2 },
+    mat: { mode: 1, seed: 2005.5, sea: 0.5, freq: 3.0, ice: 2, bump: 0.14, micro: 0.02, clarity: 0.40, spec: 0.65,
       tex: __TEX[24], texPrio: 5,
       deep: 0x7a94a8, shallow: 0xdcecf4, coast: 0xbcd8e8, low: 0xaecadb,
       high: 0xf2f9fc, rock: 0x54707f, snow: 0xffffff, atmo: 0xa8dcf8 },
@@ -7270,7 +7499,7 @@
       rockyLobe(3.9, 2014, 1.05, 0.94, 0.92, 5.6, 1.6, 0)
     ]);
     var mesh = new THREE.Mesh(geo, planetMaterial({
-      mode: 1, seed: 67.1, sea: 0.5, freq: 3.6, ice: 2, bump: 0.5, micro: 0.08,
+      mode: 1, seed: 67.1, sea: 0.5, freq: 3.6, ice: 2, bump: 0.38, micro: 0.035, clarity: 0.3,
       deep: 0x241c16, shallow: 0x6e5f4f, coast: 0x8a7a66, low: 0x453a2f,
       high: 0x9c8c76, rock: 0x171310, snow: 0xd8e4ec, atmo: 0x000000
     }));
@@ -7389,7 +7618,7 @@
       parts.push(rock);
     }
     var mesh = new THREE.Mesh(mergeGeos(parts), planetMaterial({
-      mode: 1, seed: 101.9, sea: 0.5, freq: 3.8, ice: 2, bump: 0.55, micro: 0.09,
+      mode: 1, seed: 101.9, sea: 0.5, freq: 3.8, ice: 2, bump: 0.40, micro: 0.035, clarity: 0.3,
       deep: 0x1c1a18, shallow: 0x55504a, coast: 0x6e675e, low: 0x35322e,
       high: 0x7d766c, rock: 0x100f0e, snow: 0xb8b2a8, atmo: 0x000000
     }));
@@ -7476,11 +7705,18 @@
     '    base = mix(base, uColor2 * 1.6, bus * 0.5);',
     '    base *= 0.90 + 0.10 * sin(vUv.x * 44.0);',
     '  }',
-    '  float wrap = clamp((dot(N, L) + 0.38) / 1.38, 0.0, 1.0);',
+    /* Sol duro en el vacío: terminador marcado, sombra casi negra con',
+       solo un resto de luz reflejada del planeta, como en las fotos',
+       de la ISS; el casco sigue leyéndose por el brillo especular */
+    '  float wrap = clamp((dot(N, L) + 0.14) / 1.14, 0.0, 1.0);',
     '  vec3 H = normalize(L + V);',
-    '  float spec = pow(max(dot(N, H), 0.0), 46.0) * uSpec * specMul;',
-    '  vec3 col = base * (0.13 + 1.02 * pow(wrap, 1.5))',
-    '    + base * vec3(0.04, 0.07, 0.12)', /* relleno azulado del espacio */
+    '  float ndh = max(dot(N, H), 0.0);',
+    '  float spec = (pow(ndh, 90.0) * 1.15 + pow(ndh, 18.0) * 0.28)',
+    '    * uSpec * specMul * smoothstep(-0.08, 0.18, dot(N, L));',
+    '  float fres = pow(1.0 - max(dot(N, V), 0.0), 4.0);',
+    '  vec3 col = base * (0.055 + 1.18 * pow(wrap, 1.65))',
+    '    + base * vec3(0.020, 0.038, 0.075)', /* luz del planeta */
+    '    + base * fres * wrap * 0.35',
     '    + spec * vec3(1.0, 0.97, 0.90) + base * uEmissive;',
     '  gl_FragColor = vec4(col, uFade);',
     '  #include <tonemapping_fragment>',
@@ -8042,7 +8278,13 @@
       );
       b.group.position.copy(b.pos);
       b.mesh.rotation.y += b.spin * dt * (reducedMotion ? 0.4 : 1);
-      if (b.cloud) b.cloud.rotation.y += b.spin * 1.35 * dt * (reducedMotion ? 0.4 : 1);
+      if (b.cloud) {
+        b.cloud.rotation.y += b.spin * 1.35 * dt * (reducedMotion ? 0.4 : 1);
+        var cloudOffset = b.mesh.material.uniforms &&
+          b.mesh.material.uniforms.uCloudOffset;
+        if (cloudOffset) cloudOffset.value =
+          b.cloud.rotation.y - b.mesh.rotation.y;
+      }
     });
   }
   updateBodyPositions(0);
@@ -13137,12 +13379,14 @@
        descargan en paralelo tras la pantalla de carga, sin bloquear
        el primer pintado. La textura lunar 4K va en tex8–tex12 y se
        ensambla aquí, tras cargar todo, para que ningún archivo
-       anterior la sobrescriba. */
+       anterior la sobrescriba. Los mapas 4K de la Tierra (día/noche/
+       nubes + especular/normal) van en tex13–tex15 como __TEX[33..37]. */
     var files = ['/assets/three.js', '/assets/tex1.js', '/assets/tex2.js',
       '/assets/tex3.js', '/assets/tex4.js', '/assets/tex5.js',
       '/assets/tex6.js', '/assets/tex7.js', '/assets/tex8.js',
       '/assets/tex9.js', '/assets/tex10.js', '/assets/tex11.js',
-      '/assets/tex12.js'];
+      '/assets/tex12.js', '/assets/tex13.js', '/assets/tex14.js',
+      '/assets/tex15.js'];
     var pending = files.length, failed = false;
     files.forEach(function (src) {
       var el = document.createElement('script');
