@@ -316,6 +316,12 @@
   .chip.lockedChip::after {
     content: "🔒"; font-size: 10px; line-height: 1; margin-left: 1px;
   }
+  /* Destino opcional no minable (ISS, Webb, Voyager, estrellas,
+     púlsares, agujeros negros, nebulosas, galaxias, Vía Láctea,
+     Big Bang…): su viaje rápido se compra cuando quieras, en
+     cualquier orden; no bloquea la ruta minera, así que lleva ✨
+     en vez del candado de la ruta secuencial */
+  .chip.lockedChip.optionalChip::after { content: "✨"; }
   /* Chips de categoría */
   .catChip { font-weight: 650; color: #a9c2dc; background: rgba(8,14,26,.42); }
   .catChip .catCount {
@@ -1833,7 +1839,7 @@
   <div id="gameStats">
     <div class="stat statWallet"><span class="statVal" id="statWallet">◆ 25</span><span class="statLbl">cristales</span></div>
     <div class="stat"><span class="statVal" id="statCrew">👥 3/3</span><span class="statLbl">libres</span></div>
-    <div class="stat statSonicBox"><span class="statVal" id="statSonic">⚡ 0/51</span><span class="statLbl">viajes</span></div>
+    <div class="stat statSonicBox"><span class="statVal" id="statSonic">⚡ 0/22</span><span class="statLbl">ruta minera</span></div>
     <div class="stat statMotorBox"><span class="statVal" id="statMotor">⚙ Nv. 1</span><span class="statLbl" id="statMotorLbl">×0,25</span></div>
   </div>
   <div id="miningView">
@@ -1847,7 +1853,8 @@
       <summary>¿Cómo se juega?</summary>
       <p>🌍 Empiezas en la Tierra · volver: gratis<br>
       ⛏ Empieza en la <b>Luna</b>: viaje ◆10<br>
-      ⚡ Los viajes se desbloquean <b>en orden, sin saltos</b>: solo el siguiente de la ruta se puede comprar<br>
+      ⚡ Ruta minera <b>en orden, sin saltos</b>: solo la siguiente de las <b>22 minas</b> se puede comprar<br>
+      ✨ ISS, Webb, Voyager, estrellas, púlsares, agujeros negros, nebulosas, galaxias, Vía Láctea y Big Bang: <b>opcionales</b>, en cualquier orden; no minan ni bloquean<br>
       🧭 Volar a mano con <b>+</b> y <b>⟳ Orbitar</b> sirve para visitar; para minar, primero su viaje<br>
       👥 Estando ahí: despliega, retira y recoge el mineral a tu 📦 bodega<br>
       🏭 Al desplegar, su maquinaria trabaja en el mundo: taladro, cinta, rover, polvo y luces<br>
@@ -2968,6 +2975,51 @@
     }
     scheduleTextureApply();
   }
+  /* Origen opaco (iframe sandbox sin allow-same-origin, como la
+     vista previa): las texturas servidas como archivo cuentan como
+     cross-origin y WebGL las sube negras —Sol negro, Tierra y Luna
+     sin detalle— aunque la imagen cargue bien. En ese caso cada
+     textura llega como data URI en un script clásico bajo demanda
+     (assets/texdata/, una por textura, igual que en la versión
+     publicada). Con origen normal se carga el archivo de siempre,
+     con CORS; y toda imagen se comprueba antes de subirla: si
+     contaminaría el lienzo, se descarta y se pasa a los datos, para
+     que ninguna textura vuelva a pintarse negra. */
+  var texOpaqueOrigin = false;
+  try {
+    texOpaqueOrigin = !window.location.origin ||
+      window.location.origin === 'null';
+  } catch (e) { texOpaqueOrigin = true; }
+  var texDataWaiters = {};
+  function loadTexData(url, cb) {
+    if (window.__TEXDATA && window.__TEXDATA[url]) {
+      cb(window.__TEXDATA[url]); return;
+    }
+    if (texDataWaiters[url]) { texDataWaiters[url].push(cb); return; }
+    texDataWaiters[url] = [cb];
+    var s = document.createElement('script');
+    s.src = 'assets/texdata/' +
+      url.split('/').pop().replace(/\.webp$/, '.js');
+    s.async = true;
+    function done() {
+      var cbs = texDataWaiters[url] || [];
+      delete texDataWaiters[url];
+      var uri = (window.__TEXDATA && window.__TEXDATA[url]) || null;
+      cbs.forEach(function (f) { f(uri); });
+    }
+    s.onload = done; s.onerror = done;
+    document.head.appendChild(s);
+  }
+  function texImageClean(img) {
+    try {
+      var c = document.createElement('canvas');
+      c.width = c.height = 1;
+      var g = c.getContext('2d');
+      g.drawImage(img, 0, 0, 1, 1);
+      g.getImageData(0, 0, 1, 1);
+      return true;
+    } catch (e) { return false; }
+  }
   function startTexture(job) {
     var entry = texCache[job.key];
     if (entry) {
@@ -2998,11 +3050,33 @@
       });
       pumpTextures();
     }
+    var attempts = texOpaqueOrigin ? ['data', 'file'] : ['file', 'data'];
+    function tryNext() {
+      if (settled) return;
+      var kind = attempts.shift();
+      if (!kind) { failed(); return; }
+      if (kind === 'data') {
+        loadTexData(job.url, function (uri) {
+          if (settled) return;
+          if (!uri) { tryNext(); return; }
+          img.removeAttribute('crossorigin');
+          img.src = uri;
+        });
+      } else {
+        try { img.crossOrigin = 'anonymous'; } catch (e) { /* sin CORS */ }
+        img.src = job.url;
+      }
+    }
     img.onload = function () {
-      if (img.decode) img.decode().then(ready, ready); else ready();
+      function check() {
+        if (settled) return;
+        if (!texImageClean(img)) { tryNext(); return; }
+        ready();
+      }
+      if (img.decode) img.decode().then(check, check); else check();
     };
-    img.onerror = failed;
-    img.src = job.url;
+    img.onerror = function () { tryNext(); };
+    tryNext();
   }
   function scheduleTextureApply() {
     if (texApplyTimer || !texReady.length) return;
@@ -10579,17 +10653,25 @@
      retirar y recoger solo se puede estando en ese destino
      (gameAtPlanet). Empiezas en la Tierra y volver a ella es gratis;
      el viaje rápido y automático («Ir», y también los chips, el
-     toque y las teclas) a TODO lo demás —los 22 destinos de arriba,
-     el resto de planetas, elementos y galaxias, y el Big Bang— se
-     desbloquea comprando su «Viaje supersónico» con cristales, en
-     una única ruta secuencial de 51 pasos (SONIC_CHAIN): solo el
-     siguiente destino de la ruta se puede comprar, sin saltar
-     elementos. Sin comprarlo, solo se llega volando manualmente y
-     parando cerca para entrar en órbita: visitar sí, pero minar no
-     —desplegar tripulación exige tener su viaje, para que volar a
-     mano no se salte la progresión—. Al tocar un destino bloqueado
-     sale el aviso de compra, o el aviso de orden si aún no es su
-     turno. La Luna es la primera mina y el paso 1: su viaje cuesta
+     toque y las teclas) a TODO lo demás se desbloquea comprando su
+     «Viaje supersónico» con cristales. Solo los 22 destinos
+     minables forman la ruta obligatoria secuencial (SONIC_CHAIN,
+     22 pasos): solo la siguiente mina se puede comprar, sin saltar
+     elementos —tras la Luna va Bennu, sin peaje intermedio—. Todo
+     lo no minable es OPCIONAL y no bloquea esa ruta: las naves
+     (ISS, James Webb, Voyager 1), el Sol y las estrellas, los
+     púlsares y magnetares, los agujeros negros, las nebulosas y
+     cúmulos, las galaxias, la Vía Láctea, el borde del universo
+     y el Big Bang se pueden comprar cuando quieras y en cualquier
+     orden (o no comprarlos nunca: se visitan volando a mano); no
+     producen mineral. Sin comprar el viaje de una mina, solo se
+     llega volando manualmente y parando cerca para entrar en
+     órbita: visitar sí, pero minar no —desplegar tripulación exige
+     tener su viaje, para que volar a mano no se salte la
+     progresión—. Al tocar un destino bloqueado sale el aviso de
+     compra, el aviso de orden si es una mina y aún no es su turno,
+     o el aviso de opcional si no mina. La Luna es la primera mina
+     y el paso 1: su viaje cuesta
      un precio simbólico de ◆10, pagable con los ◆25 iniciales, para
      que el jugador nuevo viaje, despliegue su tripulación, produzca
      y recoja sus primeros cristales sin quedar bloqueado.
@@ -10597,8 +10679,8 @@
      tripulante (antes por minuto: se completaba en unas horas),
      cada almacén guarda unas 4 h de un tripulante, la bodega es
      más pequeña y los precios suben peldaño a peldaño —rápido al
-     principio, ~7 % por paso en el tramo profundo sin minas, para
-     que ningún destino final cueste semanas él solo—. Simulado:
+     principio, y los opcionales conservan su precio como capricho
+     de coleccionista, fuera de la ruta—. Simulado:
      completar todo lleva unas 5-8 semanas jugando a diario
      (recoger 2-3 veces al día), no unas horas. Quien ya tenía
      destinos, naves o tripulación comprados los conserva: la ruta
@@ -10687,10 +10769,14 @@
     kepler16:  ['Hidrógeno y helio', 'gigante gaseoso frío como Saturno, con dos soles en su cielo'],
     kepler186: ['Roca y hierro', 'posible: mundo de tamaño terrestre en zona habitable; su composición aún no se conoce']
   };
-  /* Precio del Viaje supersónico de cada destino que no es minable
-     (los 22 minables llevan su precio en GAME_PLANETS), por nombre
-     del cuerpo en el simulador. La Tierra no está: empiezas ahí y
-     volver es gratis. El Big Bang, el paso 51, es el más caro. */
+  /* Precio del Viaje supersónico de cada destino OPCIONAL no
+     minable (los 22 minables llevan su precio en GAME_PLANETS),
+     por nombre del cuerpo en el simulador: naves, Sol y estrellas,
+     púlsares y magnetares, agujeros negros, nebulosas y cúmulos,
+     galaxias, Vía Láctea, borde del universo y Big Bang. Se
+     compran en cualquier orden, cuando quieras, y nunca bloquean
+     la ruta minera. La Tierra no está: empiezas ahí y volver es
+     gratis. El Big Bang es el opcional más caro. */
   var SONIC_PRICES = {
     /* sistema solar: el Sol y las naves no se minan, solo se visitan */
     'Estación Espacial Internacional': 75,
@@ -10725,31 +10811,19 @@
     'El borde del universo observable': 62500,
     'Big Bang': 67000
   };
-  /* La ruta supersónica: los 51 destinos en orden, sin saltos.
-     Cada entrada es la clave de guardado (id de la mina o nombre
-     del cuerpo) y, si hace falta, la etiqueta corta para decir
-     «primero desbloquea X». El orden sale del sistema solar hacia
-     afuera —minas y visitas entrelazadas, para que cada tramo
-     pague el siguiente— y termina en el Big Bang. Solo el primer
-     destino aún no comprado de esta lista se puede comprar. */
+  /* La ruta minera obligatoria: solo los 22 destinos minables, en
+     orden y sin saltos (Luna → Bennu → Marte → … → Kepler-186 f).
+     Cada entrada es la clave de guardado (id de la mina). Solo la
+     primera mina aún no comprada de esta lista se puede comprar.
+     Los opcionales no minables (SONIC_PRICES) no están aquí: no
+     bloquean la ruta y se compran en cualquier orden. Quien ya
+     tenía opcionales comprados (p. ej. la ISS) los conserva. */
   var SONIC_CHAIN = [
-    ['luna'], ['Estación Espacial Internacional', 'la ISS'], ['bennu'],
-    ['marte'], ['Telescopio James Webb', 'el James Webb'], ['mercurio'],
-    ['venus'], ['Sol'], ['halley'], ['jupiter'], ['europa'],
-    ['cometa67p'], ['saturno'], ['titan'], ['encelado'], ['urano'],
-    ['neptuno'], ['pluton'], ['Voyager 1'], ['proxima'], ['pegasi51'],
-    ['hd189733'], ['trappist'], ['k218'], ['kepler16'], ['kepler186'],
-    ['Betelgeuse'], ['Nebulosa de la Hélice'], ['Púlsar de Vela'],
-    ['Cinturón de Orión'], ['Gaia BH1'], ['Púlsar B1919+21'],
-    ['Pilares de la Creación'], ['Doble púlsar J0737-3039'],
-    ['Púlsar Viuda Negra'], ['Nebulosa del Cangrejo'],
-    ['Magnetar Swift J1818.0-1607', 'el magnetar Swift J1818'],
-    ['Magnetar SGR 1900+14'], ['Magnetar SGR 1806-20'],
-    ['Omega Centauri'], ['Magnetar SGR 0526-66'], ['La Vía Láctea'],
-    ['Sagitario A*'], ['Galaxia de Andrómeda'], ['Galaxia del Triángulo'],
-    ['Galaxia del Sombrero'], ['M87*'], ['TON 618'], ['Earendel'],
-    ['El borde del universo observable', 'el borde del universo'],
-    ['Big Bang']
+    ['luna'], ['bennu'], ['marte'], ['mercurio'], ['venus'],
+    ['halley'], ['jupiter'], ['europa'], ['cometa67p'], ['saturno'],
+    ['titan'], ['encelado'], ['urano'], ['neptuno'], ['pluton'],
+    ['proxima'], ['pegasi51'], ['hd189733'], ['trappist'], ['k218'],
+    ['kepler16'], ['kepler186']
   ];
   var GAME_KEY = 'miniUniversoJuegoV1';
   var GAME_OFFLINE_CAP_MS = 8 * 60 * 60 * 1000; /* producción al volver: máx. 8 h */
@@ -12408,10 +12482,11 @@
   }
 
   /* El Viaje supersónico de un destino: clave de guardado, precio,
-     si ya es tuyo y si es su turno en la ruta secuencial. La Tierra
-     devuelve null: empiezas ahí y volver a casa siempre es gratis.
-     Los 22 minables guardan por su id (como hasta ahora); el resto,
-     por nombre del cuerpo. */
+     si ya es tuyo y si se puede comprar ahora. La Tierra devuelve
+     null: empiezas ahí y volver a casa siempre es gratis. Los 22
+     minables guardan por su id (como hasta ahora) y solo se compra
+     el siguiente de la ruta; el resto guarda por nombre del cuerpo,
+     es opcional no minable y se compra en cualquier orden. */
   function sonicPlanetOf(key) {
     for (var i = 0; i < GAME_PLANETS.length; i++) {
       if (GAME_PLANETS[i].id === key) return GAME_PLANETS[i];
@@ -12427,10 +12502,11 @@
     var pl = sonicPlanetOf(entry[0]);
     return pl ? pl.bodyName : entry[0];
   }
-  /* El siguiente paso de la ruta: el primer destino aún no comprado.
-     Es el único comprable; todo lo demás espera su turno. Quien ya
-     tenía destinos comprados fuera de orden los conserva, y la ruta
-     sigue por el primero que le falte. */
+  /* La siguiente mina de la ruta: la primera aún no comprada. Es la
+     única mina comprable; las demás esperan su turno. Los
+     opcionales no pasan por aquí. Quien ya tenía destinos
+     comprados fuera de orden los conserva, y la ruta sigue por la
+     primera mina que le falte. */
   function sonicNext() {
     for (var i = 0; i < SONIC_CHAIN.length; i++) {
       var key = SONIC_CHAIN[i][0];
@@ -12449,11 +12525,15 @@
   }
   function sonicInfo(key, name, body, bigbang) {
     var next = sonicNext();
+    /* opcional = no minable: fuera de SONIC_CHAIN, comprable en
+       cualquier orden y sin bloquear la ruta minera */
+    var optional = !sonicPlanetOf(key);
     return { key: key, name: name, price: sonicPriceOf(key),
              body: body || null, bigbang: !!bigbang,
+             optional: optional,
              owned: !!game.sonic[key],
              step: sonicStepOf(key), total: SONIC_CHAIN.length,
-             buyable: !!next && next.key === key,
+             buyable: optional || (!!next && next.key === key),
              next: next };
   }
   function sonicInfoForBody(body) {
@@ -12478,12 +12558,11 @@
     var info = sonicInfoBigBang();
     return info.owned ? null : info;
   };
+  /* Progreso de la ruta minera (x/22): los opcionales comprados no
+     cuentan aquí, porque no forman parte de la ruta obligatoria */
   function sonicUnlockedCount() {
     var n = 0;
     GAME_PLANETS.forEach(function (pl) { if (game.sonic[pl.id]) n++; });
-    Object.keys(SONIC_PRICES).forEach(function (name) {
-      if (game.sonic[name]) n++;
-    });
     return n;
   }
   /* Candado en el chip de cada destino aún sin pagar; la Tierra no */
@@ -12493,33 +12572,38 @@
       if (!btn) return;
       var info = sonicInfoForBody(b);
       btn.classList.toggle('lockedChip', !!(info && !info.owned));
+      btn.classList.toggle('optionalChip',
+        !!(info && !info.owned && info.optional));
       btn.setAttribute('aria-label', !info
         ? b.name + ' · tu casa, viaje gratis'
         : info.owned
-          ? b.name + ' · Viaje supersónico activo'
-          : info.buyable
-            ? b.name + ' · siguiente en la ruta supersónica, paso ' +
-              info.step + ' de ' + info.total + ', cuesta ' +
-              fmt(info.price) + ' cristales' +
-              (b.name === 'Luna' ? ' · tu primera mina, precio simbólico' : '')
-            : b.name + ' · paso ' + info.step + ' de ' + info.total +
-              ' de la ruta supersónica, bloqueado en orden: primero ' +
-              'desbloquea ' + (info.next ? info.next.name : '') +
-              ' por ' + fmt(info.next ? info.next.price : 0) + ' cristales');
+          ? b.name + ' · Viaje supersónico activo' +
+            (info.optional ? ' · destino opcional, no minable' : '')
+          : info.optional
+            ? b.name + ' · destino opcional no minable, no bloquea ' +
+              'la ruta minera · Viaje supersónico por ' +
+              fmt(info.price) + ' cristales, en cualquier orden'
+            : info.buyable
+              ? b.name + ' · siguiente mina de la ruta, paso ' +
+                info.step + ' de ' + info.total + ', cuesta ' +
+                fmt(info.price) + ' cristales' +
+                (b.name === 'Luna' ? ' · tu primera mina, precio simbólico' : '')
+              : b.name + ' · mina paso ' + info.step + ' de ' + info.total +
+                ' de la ruta minera, bloqueada en orden: primero ' +
+                'desbloquea ' + (info.next ? info.next.name : '') +
+                ' por ' + fmt(info.next ? info.next.price : 0) + ' cristales');
     });
     var bbBtn = chipBtns['Big Bang'];
     if (bbBtn) {
       var bbInfo = sonicInfoBigBang();
       bbBtn.classList.toggle('lockedChip', !bbInfo.owned);
+      bbBtn.classList.toggle('optionalChip', !bbInfo.owned);
       bbBtn.setAttribute('aria-label', bbInfo.owned
-        ? 'Simulación del Big Bang · Viaje supersónico activo'
-        : bbInfo.buyable
-          ? 'Simulación del Big Bang · último paso de la ruta ' +
-            'supersónica, cuesta ' + fmt(bbInfo.price) + ' cristales'
-          : 'Simulación del Big Bang · paso ' + bbInfo.step + ' de ' +
-            bbInfo.total + ' de la ruta supersónica, bloqueado en ' +
-            'orden: primero desbloquea ' +
-            (bbInfo.next ? bbInfo.next.name : ''));
+        ? 'Simulación del Big Bang · Viaje supersónico activo · ' +
+          'destino opcional, no minable'
+        : 'Simulación del Big Bang · destino opcional no minable, ' +
+          'no bloquea la ruta minera · Viaje supersónico por ' +
+          fmt(bbInfo.price) + ' cristales, en cualquier orden');
     }
   }
 
@@ -12536,17 +12620,25 @@
     /* el turno puede haber cambiado desde que se abrió el aviso */
     pendingSonic = pendingSonic.bigbang ? sonicInfoBigBang()
       : sonicInfoForBody(pendingSonic.body);
-    sonicTitleEl.textContent = '🔒 ' + pendingSonic.name;
+    sonicTitleEl.textContent =
+      (pendingSonic.optional ? '✨ ' : '🔒 ') + pendingSonic.name;
     sonicPriceEl.textContent = '⚡ ◆ ' + fmt(pendingSonic.price) +
       ' · tienes ◆ ' + fmt(game.res) +
-      ' · paso ' + pendingSonic.step + '/' + pendingSonic.total;
+      (pendingSonic.optional
+        ? ' · opcional · no mina'
+        : ' · mina ' + pendingSonic.step + '/' + pendingSonic.total);
     sonicTextEl.textContent = !pendingSonic.buyable
-      ? '🔒 En orden, sin saltos: primero desbloquea ' +
+      ? '🔒 Ruta minera en orden, sin saltos: primero desbloquea ' +
         (pendingSonic.next ? pendingSonic.next.name : '') +
         ' (◆ ' + fmt(pendingSonic.next ? pendingSonic.next.price : 0) + ').'
       : pendingSonic.bigbang
-        ? 'El viaje más lejano de todos: el último paso de la ruta.'
-        : pendingSonic.key === 'luna' ? '⛏ Tu primera mina.' : '';
+        ? '✨ Opcional: el viaje más lejano de todos. No mina ni ' +
+          'bloquea la ruta; cómpralo cuando quieras.'
+        : pendingSonic.optional
+          ? '✨ Destino opcional: no se mina y no bloquea la ruta ' +
+            'minera. Cómpralo cuando quieras, en cualquier orden.'
+          : pendingSonic.key === 'luna' ? '⛏ Tu primera mina.'
+          : '⛏ Siguiente mina de la ruta.';
     sonicTextEl.style.display = sonicTextEl.textContent ? '' : 'none';
     var afford = pendingSonic.buyable && game.res >= pendingSonic.price;
     sonicBuyBtn.disabled = !afford;
@@ -12584,8 +12676,9 @@
     gameSave(); gameRender();
     var after = sonicNext();
     showToast('⚡ ' + dest.name + ' desbloqueado' +
-      (after ? ' · siguiente: ' + after.name + ' ◆ ' + fmt(after.price)
-             : ' · ruta completa 🏆'), 3800);
+      (dest.optional ? ' · opcional ✨'
+        : after ? ' · siguiente mina: ' + after.name + ' ◆ ' + fmt(after.price)
+                : ' · ruta minera completa 🏆'), 3800);
     if (dest.bigbang) enterBigBang();
     else travelTo(dest.body);
   });
@@ -12734,7 +12827,8 @@
         gameSave(); gameRender();
         var after = sonicNext();
         showToast('⚡ ' + pl.name + ' · toca «Ir»' +
-          (after ? ' · siguiente: ' + after.name : ' · ruta completa 🏆'),
+          (after ? ' · siguiente mina: ' + after.name
+                 : ' · ruta minera completa 🏆'),
           3600);
         return;
       }
@@ -12911,7 +13005,7 @@
     statWalletEl.textContent = '◆ ' + fmt(game.res);
     statCrewEl.textContent = '👥 ' + free + '/' + game.crewTotal;
     statSonicEl.textContent = '⚡ ' + sonicUnlockedCount() + '/' +
-      (GAME_PLANETS.length + Object.keys(SONIC_PRICES).length);
+      GAME_PLANETS.length;
     statMotorEl.textContent = '⚙ Nv. ' + game.motor;
     statMotorLblEl.textContent = fmtFactor(shipSpeedFactor);
     updateSonicChips();
@@ -12932,7 +13026,7 @@
         '/' + fmt(pl.cap) + '</span>' +
         (game.stored[pl.id] >= pl.cap ? ' · lleno' : '') +
         (sonicOnRow ? ''
-          : isNext ? ' · ⚡ siguiente en la ruta'
+          : isNext ? ' · ⚡ siguiente mina'
           : ' · 🔒 paso ' + sonicStepOf(pl.id) + '/' + SONIC_CHAIN.length);
       var here = gameAtPlanet(pl);
       ui.row.classList.toggle('here', here);
@@ -12964,7 +13058,7 @@
           : 'Viaja a ' + pl.name + ' para desplegar tripulación')
         : !canMine
           ? 'Para minar en ' + pl.name + ' desbloquea primero su Viaje ' +
-            'supersónico en orden; siguiente en la ruta: ' +
+            'supersónico en orden; siguiente mina: ' +
             (nextSonic ? nextSonic.name : '')
           : free > 0 ? 'Desplegar un tripulante en ' + pl.name
         : crewCost === null
@@ -13019,10 +13113,10 @@
         ? 'Viaje supersónico a ' + pl.name
         : isNext
           ? 'Comprar el Viaje supersónico a ' + pl.name + ' por ' +
-            fmt(pl.sonic) + ' cristales · siguiente en la ruta, paso ' +
+            fmt(pl.sonic) + ' cristales · siguiente mina de la ruta, paso ' +
             sonicStepOf(pl.id) + ' de ' + SONIC_CHAIN.length
           : 'Viaje supersónico a ' + pl.name + ' bloqueado en orden, ' +
-            'paso ' + sonicStepOf(pl.id) + ' de ' + SONIC_CHAIN.length +
+            'mina paso ' + sonicStepOf(pl.id) + ' de ' + SONIC_CHAIN.length +
             ': primero desbloquea ' +
             (nextSonic ? nextSonic.name : ''));
       ui.go.disabled = sonicOn && !!(state.warp || state.zoom || state.bigbang);
