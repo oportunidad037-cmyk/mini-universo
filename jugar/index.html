@@ -1935,6 +1935,7 @@
   var bootEarthReady = false; /* textura principal de la Tierra aplicada */
   var bootEntered = false;    /* la escena ya renderiza: fondo libre */
   var bootDone = false, bootFailed = false, bootProgress = 0.08;
+  var bootDoneAt = 0; /* cuándo entró la escena: desde ahí, lo demás llega gradual */
   function bootSetProgress(frac, label) {
     if (bootDone || bootFailed) return;
     if (frac > bootProgress) bootProgress = frac;
@@ -1953,7 +1954,7 @@
   function bootFinish() {
     if (bootDone || bootFailed) return;
     bootSetProgress(1, 'Listo');
-    bootDone = true; bootEntered = true;
+    bootDone = true; bootEntered = true; bootDoneAt = performance.now();
     /* La escena y la interfaz se funden bajo el cielo de carga que
        se desvanece: entrar desde el home se siente continuo. */
     document.body.classList.add('entered');
@@ -2143,12 +2144,25 @@
   /* hasta 2.5: en teléfonos con pantalla muy densa, topar en 2 dejaba
      la imagen blanda; si el GPU no puede, el regulador de calidad baja
      la resolución y la recupera cuando vuelve a ir fluido */
+  /* Tope por píxeles totales del lienzo, no solo por DPR: en una
+     computadora con ventana grande y escalado del sistema al
+     150-200 %, un DPR de 2-2,5 pedía renderizar 8-12 megapíxeles
+     con shaders pesados y la entrada se congelaba; el teléfono
+     (ventana pequeña) conserva su 2,5 de siempre. La calidad final
+     en pantalla es la misma: nunca se baja del píxel CSS. */
   var pixelRatioCap = Math.min(window.devicePixelRatio || 1, 2.5);
+  /* El tope por píxeles totales solo manda durante el arranque:
+     tras entrar, la resolución vuelve por escalones hasta el tope
+     de siempre (pixelRatioCap), sin bajar la calidad final; si el
+     equipo no puede, el regulador de calidad la baja como antes. */
+  var bootPixelCap = Math.min(pixelRatioCap,
+    Math.max(1, Math.sqrt(5200000 /
+      Math.max(1, window.innerWidth * window.innerHeight))));
   /* Arranque ligero: los primeros fotogramas (compilación de shaders
      incluida) se renderizan a resolución moderada y en cuanto la
      escena entra se sube a la completa si el equipo va fluido (ver
      bootFrameTick); la calidad final es la de siempre. */
-  var bootPixelRatio = Math.min(pixelRatioCap, 1.5);
+  var bootPixelRatio = Math.min(bootPixelCap, 1.5);
   renderer.setPixelRatio(bootPixelRatio);
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -2157,6 +2171,17 @@
   container.appendChild(renderer.domElement);
 
   var scene = new THREE.Scene();
+  /* Arranque esencial: el primer fotograma solo dibuja lo que se ve
+     al entrar (cielo, Sol y Tierra). El resto de grupos de la escena
+     espera oculto en esta cola y se revela por tandas tras entrar,
+     para que la compilación de shaders y la subida de geometrías
+     de los 58 destinos no caigan de golpe en un solo fotograma
+     (en computadora, con ANGLE/D3D, eso congelaba la entrada
+     varios segundos). Nada se elimina: todo aparece en 1-3 s. */
+  var bootPending = null;      /* Set de objetos aún sin revelar */
+  var bootRevealQueue = [];    /* orden de revelado, de cerca a lejos */
+  var bootShadersReady = false; /* compileAsync terminó (si hay) */
+  var bootRevealWait = 0;      /* fotogramas de respiro tras un tirón */
   scene.background = new THREE.Color(0x010208);
   var camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.5, 90000);
   camera.rotation.order = 'YXZ';
@@ -3299,8 +3324,22 @@
     pumpTextures();
   }
   function pumpTextures() {
-    while (texActive < 2 && texQueue.length) {
-      if (texQueue[0].prio > 1 && !bootEntered) break;
+    while (texQueue.length) {
+      var head = texQueue[0];
+      if (head.prio <= 1) {
+        if (texActive >= 2) break; /* juego de la Tierra: como siempre */
+      } else {
+        /* Lo demás es gradual de verdad: nada compite con la entrada.
+           La alta resolución de la Tierra (prioridad 2) empieza al
+           entrar; el resto espera ~1,2 s más y baja de una en una,
+           para que decodificar mapas 4096 no sature la CPU justo
+           cuando el jugador empieza a moverse. */
+        if (!bootDone || texActive >= 1) break;
+        if (head.prio > 2 && performance.now() - bootDoneAt < 1200) {
+          setTimeout(pumpTextures, 350);
+          break;
+        }
+      }
       startTexture(texQueue.shift());
     }
     scheduleTextureApply();
@@ -3400,7 +3439,15 @@
     img.onload = function () {
       function check() {
         if (settled) return;
-        if (!texImageClean(img)) { tryNext(); return; }
+        /* Dibujar la imagen entera en un lienzo para comprobarla
+           forzaba a escalar mapas 4096 en el hilo principal. Solo
+           hace falta si pudo contaminarse: con CORS anónimo el
+           navegador ya rechaza lo que no puede usar, y un data URI
+           nunca contamina. */
+        var src = img.src || '';
+        var safe = src.indexOf('data:') === 0 ||
+          img.crossOrigin === 'anonymous';
+        if (!safe && !texImageClean(img)) { tryNext(); return; }
         ready();
       }
       if (img.decode) img.decode().then(check, check); else check();
@@ -3408,12 +3455,31 @@
     img.onerror = function () { tryNext(); };
     tryNext();
   }
+  var texLastApplyAt = 0, texLastApplyCost = 0;
   function scheduleTextureApply() {
     if (texApplyTimer || !texReady.length) return;
     var prio = texReady[0].waiters.length ? texReady[0].waiters[0].prio : 5;
-    texApplyTimer = setTimeout(function () {
-      texApplyTimer = 0; applyNextTexture();
-    }, prio <= 1 ? 0 : 70);
+    if (prio <= 1) {
+      texApplyTimer = setTimeout(function () {
+        texApplyTimer = 0; applyNextTexture();
+      }, 0);
+      return;
+    }
+    /* Pausa proporcional al tamaño de la última subida: generar los
+       mipmaps de un mapa 4096×2048 bloquea el hilo principal en
+       muchas GPU de computadora (ANGLE/D3D), así que entre subida y
+       subida se deja respirar a la animación. La textura final es
+       idéntica; solo cambia el ritmo al que llegan. */
+    var wait = Math.max(0, texLastApplyCost -
+      (performance.now() - texLastApplyAt));
+    function run() { texApplyTimer = 0; applyNextTexture(); }
+    if (window.requestIdleCallback) {
+      texApplyTimer = setTimeout(function () {
+        requestIdleCallback(run, { timeout: 600 });
+      }, wait);
+    } else {
+      texApplyTimer = setTimeout(run, wait);
+    }
   }
   function applyTextureJob(job, tex) {
     job.map.value = tex;
@@ -3446,6 +3512,10 @@
     }
     texPostponedSince = 0;
     texReady.shift();
+    texLastApplyAt = performance.now();
+    var texMP = (entry.img.naturalWidth * entry.img.naturalHeight) / 1e6;
+    texLastApplyCost = prio <= 1 ? 0 :
+      Math.min(450, Math.max(110, texMP * 55));
     var tex = new THREE.Texture(entry.img);
     /* máscaras, nubes y normales son datos, no color: sin gamma */
     tex.colorSpace = entry.linear ? THREE.NoColorSpace : THREE.SRGBColorSpace;
@@ -9984,12 +10054,15 @@
     bodies.forEach(function (b) {
       if (b.special) return;
       b.group.visible = vis &&
+        !(bootPending && bootPending.has(b.group)) &&
         !(b.hideBelowScale && solarScale <= b.hideBelowScale);
     });
     sunGlow1.visible = vis;
     sunGlow2.visible = vis;
     solarScaleObjs.forEach(function (e) {
-      e.obj.visible = vis && !(e.hideBelow && solarScale <= e.hideBelow);
+      e.obj.visible = vis &&
+        !(bootPending && bootPending.has(e.obj)) &&
+        !(e.hideBelow && solarScale <= e.hideBelow);
     });
     solarFadeMats.forEach(function (e) {
       if (e.kind === 'opacity') e.mat.opacity = e.base * f;
@@ -14576,19 +14649,93 @@
      resolución completa si el equipo va fluido; si no, manda el
      regulador de calidad de siempre. */
   var bootFrames = 0, bootFrameTime = 0, bootAnimateAt = 0;
+
+  /* Solo lo esencial en el primer fotograma: cielo, Sol con su
+     resplandor y la Tierra (donde empieza la partida). Todo lo
+     demás que estuviera visible espera oculto y se revela por
+     tandas tras entrar, de lo cercano a lo lejano: cada tanda
+     compila sus shaders y sube sus geometrías en su propio
+     fotograma, en vez de los 58 destinos de golpe. Lo que ya
+     nacía oculto (warp, Big Bang, polvo…) no se toca. */
+  function prepareEssentialFirstFrame() {
+    var essential = new Set([skyGroup, sunMesh, sunGlow1, sunGlow2,
+      bodies[3].group]);
+    bootPending = new Set();
+    bootRevealQueue = [];
+    scene.children.slice().forEach(function (obj) {
+      if (!obj.visible || essential.has(obj)) return;
+      obj.visible = false;
+      bootPending.add(obj);
+      bootRevealQueue.push(obj);
+    });
+    var camPos = camera.position;
+    bootRevealQueue.sort(function (a, b) {
+      return a.getWorldPosition(new THREE.Vector3()).distanceTo(camPos) -
+             b.getWorldPosition(new THREE.Vector3()).distanceTo(camPos);
+    });
+  }
+  function bootRevealNext(count) {
+    while (count-- > 0 && bootRevealQueue.length) {
+      var obj = bootRevealQueue.shift();
+      bootPending.delete(obj);
+      obj.visible = true;
+    }
+    if (!bootRevealQueue.length) bootPending = null;
+  }
+  function bootRevealTick(dt) {
+    if (!bootPending || !bootDone) return;
+    /* Si el jugador ya viaja, todo debe estar: se revela el resto
+       de una vez (para entonces ya casi no queda nada en cola). */
+    if (state.travel || state.warp || state.zoom || state.bigbang) {
+      bootRevealNext(bootRevealQueue.length);
+      return;
+    }
+    if (bootRevealWait > 0) { bootRevealWait--; return; }
+    /* Con los shaders ya compilados en segundo plano se puede ir
+       rápido; sin eso, un grupo por fotograma y respiro si el
+       anterior pegó un tirón. */
+    bootRevealNext(bootShadersReady ? 6 : 1);
+    if (dt > 0.03) bootRevealWait = 3;
+  }
+  /* Compilación de shaders en segundo plano cuando la GPU lo
+     permite (KHR_parallel_shader_compile, habitual en Chrome de
+     computadora): los programas de todo el universo se preparan
+     sin bloquear el hilo principal mientras ya orbitas la Tierra.
+     Sin esa extensión no se llama: compilaría de golpe y
+     congelaría, que es justo lo que se está evitando; manda
+     entonces el revelado por tandas. */
+  function bootCompileShadersAsync() {
+    try {
+      var ext = renderer.extensions;
+      var parallel = ext && (ext.has
+        ? ext.has('KHR_parallel_shader_compile')
+        : !!ext.get('KHR_parallel_shader_compile'));
+      if (!parallel || !renderer.compileAsync) return;
+      renderer.compileAsync(scene, camera).then(function () {
+        bootShadersReady = true;
+      }, function () { /* el revelado por tandas sigue igual */ });
+    } catch (e) { /* idem */ }
+  }
+
   function bootFrameTick(dt) {
     if (!bootEntered) { bootEntered = true; pumpTextures(); }
     if (!bootAnimateAt) bootAnimateAt = performance.now();
     bootFrames++; bootFrameTime += dt;
-    if (bootFrames === 40) {
+    /* La resolución sube por escalones, no de golpe: saltar del
+       arranque ligero a la completa en un fotograma reasignaba el
+       lienzo entero y pegaba un congelamiento justo al entrar,
+       sobre todo en ventanas grandes de computadora. */
+    if (bootFrames === 40 || bootFrames === 110 || bootFrames === 200) {
       if (bootFrameTime / bootFrames < 0.02 && qualityStep > 0) {
-        qualityStep = 0; applyQuality();
+        qualityStep--; applyQuality();
       }
       qualityChangedAt = performance.now();
     }
     if (!bootDone && bootFrames >= 3 &&
         (bootEarthReady || performance.now() - bootAnimateAt > 2800)) {
       bootFinish();
+      bootCompileShadersAsync();
+      pumpTextures();
       /* el aviso inicial cuenta desde que la escena se ve */
       if (!toast.classList.contains('hide')) {
         clearTimeout(toastTimer);
@@ -14606,7 +14753,7 @@
       var dt = Math.min((nowMs - lastNow) / 1000, 0.1);
       lastNow = nowMs;
       elapsed += dt;
-      if (!bootDone || bootFrames < 45) bootFrameTick(dt);
+      if (!bootDone || bootFrames < 220) bootFrameTick(dt);
       timeUniforms.forEach(function (u) { u.value = elapsed; });
       if (texFades.length) updateTextureFades(dt);
 
@@ -15049,11 +15196,13 @@
 
       updateOrbitBtn();
       updateManualGuide();
+      bootRevealTick(dt);
       renderer.render(scene, camera);
     } catch (e) {
       showErr(e && e.message ? e.message : String(e));
     }
   }
+  prepareEssentialFirstFrame();
   animate();
 
   window.addEventListener('resize', function () {
@@ -15064,29 +15213,42 @@
   })();
 
   /* Conductor del arranque: ejecuta tramos de la escena en rodajas
-     de ~12 ms y cede el hilo entre rodaja y rodaja, para que la
+     de ~8 ms y cede el hilo entre rodaja y rodaja, para que la
      pantalla de carga pinte y gire sin congelarse. En un equipo
      rápido los tramos se encadenan en pocos fotogramas y la entrada
      sigue siendo inmediata. */
   var bootScheduled = false;
-  function bootSchedule() {
-    if (bootScheduled) return;
-    bootScheduled = true;
-    function run() {
+  var bootChannel = null;
+  try {
+    bootChannel = new MessageChannel();
+    bootChannel.port1.onmessage = function () {
       if (!bootScheduled) return;
       bootScheduled = false;
       bootStep();
-    }
-    /* fotograma si la pestaña está visible (la carga pinta entre
-       rodajas); temporizador de respaldo si el navegador pausa los
-       fotogramas, para que el arranque nunca se quede esperando */
-    requestAnimationFrame(run);
-    setTimeout(run, 60);
+    };
+  } catch (e) { bootChannel = null; }
+  function bootSchedule() {
+    if (bootScheduled) return;
+    bootScheduled = true;
+    /* Ceder el hilo con MessageChannel, no con fotogramas ni
+       temporizadores: si el navegador pausa requestAnimationFrame
+       (pestaña tapada, ventana sin foco, WebView en segundo plano)
+       y estrangula setTimeout, el arranque avanzaba a rodajas de
+       8 ms por segundo y parecía congelado en la pantalla de
+       carga. Un mensaje es una tarea normal: entre rodaja y rodaja
+       el navegador pinta la carga si está visible, y si no lo está
+       la construcción sigue a ritmo completo igual. */
+    if (bootChannel) bootChannel.port2.postMessage(0);
+    else setTimeout(function () {
+      if (!bootScheduled) return;
+      bootScheduled = false;
+      bootStep();
+    }, 0);
   }
   function bootStep() {
     var sliceStart = performance.now();
     try {
-      while (performance.now() - sliceStart < 12) {
+      while (performance.now() - sliceStart < 8) {
         var step = bootGen.next();
         if (step.done) {
           /* respaldo: si los fotogramas están pausados (pestaña en
