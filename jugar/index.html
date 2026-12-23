@@ -8,8 +8,9 @@
 <!-- Arranque progresivo: el motor 3D y la Tierra se descargan en
      paralelo mientras se parsea la página; el resto de texturas
      y las fotos de naves llegan después, en segundo plano. -->
-<link rel="preload" as="script" href="/assets/three.js" fetchpriority="high" />
-<link rel="preload" as="script" href="/assets/tex2.js" />
+<link rel="preload" as="script" href='/assets/three.js' fetchpriority="high" />
+<link rel="preload" as="script" href='/assets/tex2.js' />
+<link rel="preload" as="script" href='/assets/tex2.js' />
 <!-- El home es la otra mitad de la experiencia: se precarga en
      segundo plano para que volver con el botón de casa no corte. -->
 <link rel="prefetch" href="https://miniuniverso1.netlify.app/" />
@@ -495,6 +496,18 @@
   .chip-titan.active, .chip-europa.active, .chip-enceladus.active,
   .chip-67p.active, .chip-bennu.active, .chip-omega.active,
   .chip-triangulo.active { border-color: #fff; color: #fff; filter: brightness(1.35); }
+  /* Pack sistema solar: Ío azufre, Ganímedes hielo viejo, Tritón
+     nitrógeno rosa, Ceres gris salino, Psyche metal, Eris hielo pálido */
+  .chip-io { background: linear-gradient(120deg, rgba(128,96,10,.88), rgba(74,40,6,.92)); border-color: rgba(255,214,92,.85); color: #fff6da; font-weight: 700; box-shadow: 0 0 14px rgba(255,190,60,.42); }
+  .chip-ganymede { background: linear-gradient(120deg, rgba(86,72,58,.88), rgba(38,34,32,.92)); border-color: rgba(226,208,188,.8); color: #f7efe4; font-weight: 700; box-shadow: 0 0 14px rgba(210,190,165,.36); }
+  .chip-triton { background: linear-gradient(120deg, rgba(96,70,76,.86), rgba(34,38,62,.92)); border-color: rgba(240,205,205,.8); color: #fdf0ee; font-weight: 700; box-shadow: 0 0 14px rgba(225,180,185,.38); }
+  .chip-ceres { background: linear-gradient(120deg, rgba(72,74,80,.88), rgba(28,30,38,.92)); border-color: rgba(205,214,228,.78); color: #eef2f8; font-weight: 700; box-shadow: 0 0 14px rgba(180,195,220,.34); }
+  .chip-psyche { background: linear-gradient(120deg, rgba(110,72,44,.88), rgba(40,30,26,.94)); border-color: rgba(255,196,140,.82); color: #fff1e0; font-weight: 700; box-shadow: 0 0 14px rgba(235,165,105,.4); }
+  .chip-eris { background: linear-gradient(120deg, rgba(120,116,122,.82), rgba(44,46,62,.92)); border-color: rgba(245,242,248,.85); color: #ffffff; font-weight: 700; box-shadow: 0 0 14px rgba(235,232,245,.4); }
+  .chip-io.active, .chip-ganymede.active, .chip-triton.active,
+  .chip-ceres.active, .chip-psyche.active, .chip-eris.active {
+    border-color: #fff; color: #fff; filter: brightness(1.35);
+  }
 
   /* ---------- Simulación del Big Bang ---------- */
   body.bigbang-mode #topbar, body.bigbang-mode #bottombar,
@@ -1628,7 +1641,7 @@
       <p id="controlsHint">🖐 Arrastra · pellizca · +/− · espacio</p>
       <p id="texCredit">Texturas: <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a>
         (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>) ·
-        Fotos: NASA/ESA · Mapas: Cassini/Galileo (NASA/JPL)</p>
+        Fotos: NASA/ESA · Mapas: Cassini/Galileo/Voyager/Dawn (NASA/JPL/USGS) · Ganímedes: Askaniy (CC BY-SA 3.0)</p>
     </div>
     <button id="gearBtn" type="button" aria-label="Ajustes" aria-haspopup="true"
             aria-expanded="false" aria-controls="settingsPanel">
@@ -1839,7 +1852,7 @@
   <div id="gameStats">
     <div class="stat statWallet"><span class="statVal" id="statWallet">◆ 25</span><span class="statLbl">cristales</span></div>
     <div class="stat"><span class="statVal" id="statCrew">👥 3/3</span><span class="statLbl">libres</span></div>
-    <div class="stat statSonicBox"><span class="statVal" id="statSonic">⚡ 0/20</span><span class="statLbl">ruta minera</span></div>
+    <div class="stat statSonicBox"><span class="statVal" id="statSonic">⚡ 0/26</span><span class="statLbl">ruta minera</span></div>
     <div class="stat statMotorBox"><span class="statVal" id="statMotor">⚙ Nv. 1</span><span class="statLbl" id="statMotorLbl">×0,25</span></div>
   </div>
   <div id="miningView">
@@ -1853,7 +1866,7 @@
       <summary>¿Cómo se juega?</summary>
       <p>🌍 Empiezas en la Tierra · volver: gratis<br>
       ⛏ Empieza en la <b>Luna</b>: viaje ◆10<br>
-      ⚡ Ruta minera <b>en orden, sin saltos</b>: solo la siguiente de las <b>20 minas</b> se puede comprar<br>
+      ⚡ Ruta minera <b>en orden, sin saltos</b>: solo la siguiente de las <b>26 minas</b> se puede comprar<br>
       ✨ Halley, 67P, ISS, Webb, Voyager, estrellas, púlsares, agujeros negros, nebulosas, galaxias, Vía Láctea y Big Bang: <b>opcionales</b>, en cualquier orden; no minan ni bloquean<br>
       🧭 Volar a mano con <b>+</b> y <b>⟳ Orbitar</b> sirve para visitar; para minar, primero su viaje<br>
       👥 Estando ahí: despliega, retira y recoge el mineral a tu 📦 bodega<br>
@@ -1903,7 +1916,7 @@
   'use strict';
 
   /* ================= Arranque progresivo =================
-     Antes, el motor 3D y la creación de TODA la escena (52 destinos,
+     Antes, el motor 3D y la creación de TODA la escena (58 destinos,
      partículas, paneles) se ejecutaban de un tirón antes del primer
      fotograma: en un PC modesto el navegador se quedaba congelado
      unos segundos sin mostrar nada.
@@ -7781,6 +7794,7 @@
       radius: cfg.radius, orbit: 0, angle: 0, incl: 0, group: group, mesh: mesh,
       dot: cfg.dot, chipClass: cfg.chipClass, chipIcon: cfg.chipIcon,
       arrivalRadius: cfg.arrivalRadius, minOrbit: cfg.minOrbit,
+      closeArrival: !!cfg.closeArrival,
       viewLift: 0.16, camOrbitSpeed: 0.010, hideBelowScale: 0.2,
       desc: cfg.desc, data: cfg.data, panelItems: cfg.panelItems,
       pos: parent.pos.clone().add(new THREE.Vector3(cfg.dist, 0, 0)),
@@ -7903,6 +7917,100 @@
       }
       pointsCloud(group, fades, pos, colors, sizes, alphas, 0.9, 4);
     }
+  });
+
+
+  /* ---------- Pack sistema solar: Ío, Ganímedes y Tritón ----------
+     Mismo realismo que Europa/Encélado: mapas reales 4096 de las
+     sondas (Galileo/Voyager en Ío y Ganímedes; Voyager 2 en Tritón,
+     que solo vio el hemisferio sur: el norte, en noche polar, va
+     relleno con el tono pálido del hielo de nitrógeno, sin inventar
+     geografía), llegada cercana como los planetas y maquinaria
+     minera al desplegar tripulación. */
+  var ioBody = makeMoon({
+    name: 'Ío', parent: 'Júpiter', type: 'Luna de Júpiter · volcanes de azufre',
+    radius: 7.5, dist: 152, incl: 0.01, angle: 1.2, speed: 0.034, spin: 0.016,
+    dot: '#f0c84e', chipClass: 'chip-io', chipIcon: '🌋', orbitColor: 0xe8c860,
+    arrivalRadius: 44, minOrbit: 14, lift: 0.18, seg: 96, closeArrival: true,
+    atmoShell: { scale: 1.03, color: 0xf0d88a, strength: 0.22, sunset: 0.3 },
+    /* mosaico Galileo/Voyager 4096 (USGS, dominio público),
+       reproyectado de cilíndrico de áreas iguales a equirectangular
+       y sin la rejilla del mapa original */
+    mat: { mode: 2, seed: 1610.5, sea: 0.5, freq: 2.8, ice: 2, bump: 0.16, micro: 0.03, clarity: 0.46, spec: 0.18,
+      tex: __TEX[38], texPrio: 5,
+      deep: 0x6e4a12, shallow: 0xe8c84e, coast: 0xf4e2a0, low: 0xc89838,
+      high: 0xf8ecc0, rock: 0x4a3010, snow: 0xfff6da, atmo: 0xf0d88a },
+    desc: 'Amarilla de azufre y salpicada de volcanes: el mundo más volcánico del sistema solar, con Júpiter enorme en su cielo.',
+    data: 'Más de 400 volcanes · vuelta a Júpiter en 1,8 días · lava a más de 1.200 °C',
+    panelItems: [
+      'Es el cuerpo <b>más volcánico</b> conocido: más de <b>400 volcanes</b> de azufre y lava.',
+      'Júpiter lo <b>estira y lo aprieta</b> con su gravedad: esa fricción funde su interior.',
+      'Su color amarillo es <b>azufre</b>; el gran anillo rojizo es el depósito del volcán <b>Pele</b>.'
+    ],
+    decorate: function (group, fades) {
+      /* penacho volcánico polar: chorro que se abre en paraguas y
+         cae, como los que fotografió Galileo; sutil, sin tapar el mapa */
+      glowSprite(group, fades, 20, 20, 0xffe9a8, 0.4, 0, 8.5, 0, 5);
+      var rand = mulberry(1979);
+      var pos = [], colors = [], sizes = [], alphas = [];
+      var cA = new THREE.Color(0xfff2c8), cB = new THREE.Color(0xd8a84e), cTmp = new THREE.Color();
+      for (var j = 0; j < 900; j++) {
+        var t = Math.pow(rand(), 0.8);
+        var y = 6.5 + Math.sin(t * Math.PI * 0.62) * 17;
+        var spread = 0.4 + t * t * 7.5;
+        pos.push(gaussOf(rand) * spread, y, gaussOf(rand) * spread);
+        cTmp.lerpColors(cA, cB, t);
+        var b = (1.0 - t * 0.65) * (0.45 + rand() * 0.65);
+        colors.push(cTmp.r * b, cTmp.g * b, cTmp.b * b);
+        sizes.push(0.8 + Math.pow(rand(), 2) * 2.2);
+        alphas.push((1 - t * 0.8) * (0.3 + rand() * 0.55));
+      }
+      pointsCloud(group, fades, pos, colors, sizes, alphas, 0.85, 4);
+    }
+  });
+
+  var ganymedeBody = makeMoon({
+    name: 'Ganímedes', parent: 'Júpiter', type: 'Luna de Júpiter · la más grande',
+    radius: 10.5, dist: 302, incl: 0.012, angle: 3.6, speed: 0.014, spin: 0.009,
+    dot: '#cbb9a0', chipClass: 'chip-ganymede', chipIcon: '🟤', orbitColor: 0xcbb9a0,
+    arrivalRadius: 62, minOrbit: 19, lift: 0.18, seg: 96, closeArrival: true,
+    atmoShell: { scale: 1.025, color: 0xbcd0e8, strength: 0.2, sunset: 0.15 },
+    /* mapa 4096 desde el mosaico USGS Voyager/Galileo con
+       reproyecciones Juno (Askaniy, CC BY-SA 3.0): terreno oscuro
+       viejo y surcos claros de hielo, contraste devuelto */
+    mat: { mode: 1, seed: 1610.7, sea: 0.5, freq: 2.7, ice: 2, bump: 0.17, micro: 0.03, clarity: 0.46, spec: 0.3,
+      tex: __TEX[39], texPrio: 5,
+      deep: 0x4a3e32, shallow: 0xb8a890, coast: 0xd8cbb4, low: 0x8a7a64,
+      high: 0xece2d2, rock: 0x33291e, snow: 0xffffff, atmo: 0xbcd0e8 },
+    desc: 'La luna más grande del sistema solar, mayor que Mercurio: hielo surcado y terreno oscuro, con Júpiter detrás.',
+    data: 'Mayor que Mercurio · −163 °C · vuelta a Júpiter en 7,2 días',
+    panelItems: [
+      'Es la <b>luna más grande</b> del sistema solar: supera en tamaño a <b>Mercurio</b>.',
+      'Es la única luna con su propio <b>campo magnético</b>, como un planeta en miniatura.',
+      'Bajo su hielo se cree que hay un <b>océano de agua salada</b> con más agua que la Tierra.'
+    ]
+  });
+
+  var tritonBody = makeMoon({
+    name: 'Tritón', parent: 'Neptuno', type: 'Luna de Neptuno · géiseres de nitrógeno',
+    radius: 7, dist: 196, incl: 0.42, angle: 4.4, speed: -0.018, spin: 0.011,
+    dot: '#e8c8c4', chipClass: 'chip-triton', chipIcon: '❄', orbitColor: 0xd8b8c0,
+    arrivalRadius: 42, minOrbit: 13, lift: 0.2, seg: 96, closeArrival: true,
+    atmoShell: { scale: 1.04, color: 0xd8c8e8, strength: 0.3, sunset: 0.2 },
+    /* mosaico Voyager 2 4096 (Schenk/USGS, dominio público): casquete
+       sur rosa de nitrógeno y terreno «melón»; Voyager solo vio el
+       hemisferio sur, el norte va relleno pálido y moteado */
+    mat: { mode: 1, seed: 1989, sea: 0.5, freq: 2.8, ice: 2, bump: 0.15, micro: 0.03, clarity: 0.44, spec: 0.42,
+      tex: __TEX[40], texPrio: 6,
+      deep: 0x6e5a5e, shallow: 0xe4d2cc, coast: 0xf0e2da, low: 0xb09a94,
+      high: 0xf8f0ea, rock: 0x4c3e42, snow: 0xffffff, atmo: 0xd8c8e8 },
+    desc: 'Hielo rosa de nitrógeno con géiseres oscuros: una luna capturada que gira al revés alrededor de Neptuno.',
+    data: '−235 °C, de lo más frío · gira al revés · vuelta a Neptuno en 5,9 días',
+    panelItems: [
+      'Gira <b>al revés</b> que Neptuno: fue un mundo del cinturón de Kuiper <b>capturado</b> por su gravedad.',
+      'Sus <b>géiseres de nitrógeno</b> dejan manchas oscuras sobre el casquete rosa del sur.',
+      'Solo lo ha visitado la <b>Voyager 2</b>, en 1989, y vio su hemisferio sur.'
+    ]
   });
 
   /* ---------- Cometa 67P: el pato de Rosetta ---------- */
@@ -8093,6 +8201,141 @@
         'Mide unos <b>490 metros</b> y es un montón de rocas sueltas unidas por su propia gravedad.',
         'La sonda <b>OSIRIS-REx</b> recogió una muestra y la trajo a la Tierra en <b>2023</b>: contiene carbono y agua.',
         'Pasa cerca de la Tierra cada seis años y está <b>vigilado</b> por si algún día se acercara demasiado.'
+      ],
+      pos: new THREE.Vector3()
+    };
+    mesh.userData.body = body;
+    bodies.push(body);
+    return body;
+  })();
+
+
+  /* ---------- Pack sistema solar: Ceres, Psyche y Eris ----------
+     Ceres con el mapa real Dawn 4096; Psyche y Eris aún no tienen
+     mapa de cerca (la sonda Psyche llega en 2029 y Eris solo se ha
+     visto como un punto), así que llevan textura 4096 generada a
+     partir de lo que sí se sabe: metal de hierro y níquel con
+     cráteres y óxido en Psyche, hielo de metano pálido y casi sin
+     cráteres en Eris. Llegada cercana como el resto de minas. */
+  var ceresBody = (function () {
+    var group = new THREE.Group();
+    var tiltGroup = new THREE.Group();
+    tiltGroup.rotation.z = 0.07;
+    group.add(tiltGroup);
+    var mesh = new THREE.Mesh(sphereGeo(5.8, 96), planetMaterial({
+      mode: 1, seed: 1801, sea: 0.5, freq: 3.0, ice: 2, bump: 0.2, micro: 0.03, clarity: 0.48, spec: 0.22,
+      tex: __TEX[41], texPrio: 5,
+      deep: 0x3a3a40, shallow: 0x8d8d94, coast: 0xb4b4ba, low: 0x5e5e66,
+      high: 0xd4d4da, rock: 0x28282e, snow: 0xf4f6fa, atmo: 0x000000
+    }));
+    tiltGroup.add(mesh);
+    scene.add(group);
+    var body = {
+      name: 'Ceres', chipLabel: 'Ceres', type: 'Planeta enano · cinturón de asteroides',
+      radius: 5.8, orbit: 3262, angle: 2.6, incl: 0.05, group: group, mesh: mesh,
+      cloud: null, spin: 0.02, dot: '#b4b4ba', chipClass: 'chip-ceres', chipIcon: '⚪',
+      arrivalRadius: 40, minOrbit: 11, viewLift: 0.16, camOrbitSpeed: 0.012,
+      hideBelowScale: 0.2, closeArrival: true,
+      orbitSpeed: 760 / Math.pow(3262, 1.5),
+      desc: 'El mundo más grande del cinturón de asteroides: gris, craterizado y con manchas brillantes de sal.',
+      data: 'Planeta enano de 940 km · año de 4,6 años · visitado por Dawn',
+      panelItems: [
+        'Es el <b>planeta enano</b> del cinturón de asteroides, entre Marte y Júpiter.',
+        'Sus <b>manchas brillantes</b> del cráter Occator son <b>sales</b> dejadas por agua salada que subió del interior.',
+        'La sonda <b>Dawn</b> lo orbitó entre 2015 y 2018 y halló <b>hielo de agua</b> bajo su superficie.'
+      ],
+      pos: new THREE.Vector3()
+    };
+    mesh.userData.body = body;
+    bodies.push(body);
+    return body;
+  })();
+
+  var psycheBody = (function () {
+    var group = new THREE.Group();
+    var tiltGroup = new THREE.Group();
+    tiltGroup.rotation.z = 0.24;
+    group.add(tiltGroup);
+    /* papa metálica irregular, como el modelo de radar de Psyche,
+       sembrada de rocas; brillo especular de metal en el shader */
+    var base = rockyLobe(5.4, 2023.10, 1.14, 0.86, 0.96, 0, 0, 0);
+    var parts = [base];
+    var rand = mulberry(2029);
+    for (var bi = 0; bi < 70; bi++) {
+      var dir = new THREE.Vector3(rand() * 2 - 1, rand() * 2 - 1, rand() * 2 - 1);
+      if (dir.lengthSq() > 1 || dir.lengthSq() < 0.05) { bi--; continue; }
+      dir.normalize();
+      var br = 0.2 + Math.pow(rand(), 2) * 0.5;
+      var rock = new THREE.IcosahedronGeometry(br, 0);
+      var rp = dir.clone().multiplyScalar(5.1);
+      rp.x *= 1.14; rp.y *= 0.86; rp.z *= 0.96;
+      rock.applyMatrix4(new THREE.Matrix4()
+        .makeRotationFromEuler(new THREE.Euler(rand() * 3, rand() * 3, rand() * 3))
+        .setPosition(rp));
+      parts.push(rock);
+    }
+    var mesh = new THREE.Mesh(mergeGeos(parts), planetMaterial({
+      mode: 1, seed: 16.16, sea: 0.5, freq: 3.4, ice: 2, bump: 0.24, micro: 0.035, clarity: 0.44, spec: 0.65,
+      tex: __TEX[42], texPrio: 5,
+      deep: 0x38302c, shallow: 0x8a7462, coast: 0xb49a82, low: 0x5c4a3e,
+      high: 0xd8c4ae, rock: 0x241c18, snow: 0xe8dcc8, atmo: 0x000000
+    }));
+    tiltGroup.add(mesh);
+    scene.add(group);
+    var body = {
+      name: 'Asteroide Psyche', chipLabel: 'Psyche', type: 'Asteroide metálico · cinturón principal',
+      radius: 6.4, orbit: 3418, angle: 5.1, incl: 0.06, group: group, mesh: mesh,
+      cloud: null, spin: 0.03, dot: '#c89870', chipClass: 'chip-psyche', chipIcon: '🧲',
+      arrivalRadius: 44, minOrbit: 13, viewLift: 0.16, camOrbitSpeed: 0.012,
+      hideBelowScale: 0.2, closeArrival: true,
+      orbitSpeed: 760 / Math.pow(3418, 1.5),
+      desc: 'Una papa de metal de hierro y níquel: el núcleo desnudo de un mundo que nunca llegó a ser planeta.',
+      data: 'Unos 280 km de metal · año de 5 años · la sonda Psyche llega en 2029',
+      panelItems: [
+        'Está hecho en gran parte de <b>hierro y níquel</b>: sería el <b>núcleo metálico</b> de un protoplaneta roto.',
+        'Mide unos <b>280 km</b> y brilla como metal cuando el radar lo ilumina desde la Tierra.',
+        'La sonda <b>Psyche</b> de la NASA va de camino: llegará en <b>2029</b>.'
+      ],
+      pos: new THREE.Vector3()
+    };
+    mesh.userData.body = body;
+    bodies.push(body);
+    return body;
+  })();
+
+  var erisBody = (function () {
+    var group = new THREE.Group();
+    var tiltGroup = new THREE.Group();
+    tiltGroup.rotation.z = 0.3;
+    group.add(tiltGroup);
+    var mesh = new THREE.Mesh(sphereGeo(6.3, 96), planetMaterial({
+      mode: 1, seed: 2005.1, sea: 0.5, freq: 2.6, ice: 2, bump: 0.12, micro: 0.025, clarity: 0.4, spec: 0.5,
+      tex: __TEX[43], texPrio: 6,
+      deep: 0x8d8588, shallow: 0xe8e2de, coast: 0xf4efe8, low: 0xbcb2ae,
+      high: 0xffffff, rock: 0x6e6468, snow: 0xffffff, atmo: 0xd8dce8
+    }));
+    tiltGroup.add(mesh);
+    var atmo = new THREE.Mesh(sphereGeo(6.3 * 1.05, 40), new THREE.ShaderMaterial({
+      vertexShader: PLANET_VERT, fragmentShader: ATMO_FRAG,
+      transparent: true, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending,
+      uniforms: { uColor: col(0xd8dce8), uStrength: { value: 0.26 }, uSunset: { value: 0.2 } }
+    }));
+    atmo.renderOrder = 3;
+    group.add(atmo);
+    scene.add(group);
+    var body = {
+      name: 'Eris', chipLabel: 'Eris', type: 'Planeta enano · más allá de Plutón',
+      radius: 6.3, orbit: 9460, angle: 3.4, incl: 0.34, group: group, mesh: mesh,
+      cloud: null, spin: 0.008, dot: '#f0ebe6', chipClass: 'chip-eris', chipIcon: '🤍',
+      arrivalRadius: 46, minOrbit: 12, viewLift: 0.16, camOrbitSpeed: 0.012,
+      hideBelowScale: 0.16, closeArrival: true,
+      orbitSpeed: 760 / Math.pow(9460, 1.5),
+      desc: 'Un mundo pálido de hielo de metano, tan grande como Plutón y mucho más lejos, en la oscuridad del cinturón de Kuiper.',
+      data: 'Planeta enano · año de 557 años · −231 °C',
+      panelItems: [
+        'Su descubrimiento en <b>2005</b> obligó a reclasificar a <b>Plutón</b> como planeta enano.',
+        'Es casi tan grande como Plutón, pero <b>más masivo</b>, y su año dura <b>557 años</b> terrestres.',
+        'Su superficie es <b>hielo de metano</b> blanquísimo, que se congela y cae como escarcha.'
       ],
       pos: new THREE.Vector3()
     };
@@ -9074,10 +9317,10 @@
      los chips dentro de su fila. */
   var CATEGORIES = [
     { id: 'planetas', label: 'Planetas', icon: '🪐', items: [
-      'Mercurio', 'Venus', 'Tierra', 'Marte', 'Júpiter', 'Saturno',
-      'Urano', 'Neptuno', 'Plutón'] },
+      'Mercurio', 'Venus', 'Tierra', 'Marte', 'Ceres', 'Júpiter', 'Saturno',
+      'Urano', 'Neptuno', 'Plutón', 'Eris'] },
     { id: 'lunas', label: 'Lunas', icon: '🌙', items: [
-      'Luna', 'Europa', 'Titán', 'Encélado'] },
+      'Luna', 'Ío', 'Europa', 'Ganímedes', 'Titán', 'Encélado', 'Tritón'] },
     { id: 'naves', label: 'Naves', icon: '🛰', items: [
       'Estación Espacial Internacional', 'Telescopio James Webb', 'Voyager 1'] },
     { id: 'exoplanetas', label: 'Exoplanetas', icon: '🌐', items: [
@@ -9095,7 +9338,7 @@
       'Magnetar Swift J1818.0-1607', 'Magnetar SGR 1900+14',
       'Magnetar SGR 0526-66'] },
     { id: 'cometas', label: 'Cometas y asteroides', icon: '☄', items: [
-      'Cometa Halley', 'Cometa 67P', 'Asteroide Bennu'] },
+      'Cometa Halley', 'Cometa 67P', 'Asteroide Bennu', 'Asteroide Psyche'] },
     { id: 'galaxias', label: 'Galaxias', icon: '🌌', items: [
       'La Vía Láctea', 'Galaxia de Andrómeda', 'Galaxia del Triángulo',
       'Galaxia del Sombrero'] },
@@ -10865,10 +11108,11 @@
   var orbitCandidate = null;
   /* destinos de «Mi nave» donde orbitar habilita desplegar/recoger */
   var ORBIT_ACTION_BODIES = {
-    'Luna': 1, 'Asteroide Bennu': 1, 'Marte': 1, 'Mercurio': 1,
-    'Venus': 1, 'Júpiter': 1,
-    'Europa': 1, 'Saturno': 1, 'Urano': 1, 'Titán': 1, 'Encélado': 1,
-    'Neptuno': 1, 'Plutón': 1, 'Próxima Centauri b': 1
+    'Luna': 1, 'Asteroide Bennu': 1, 'Asteroide Psyche': 1, 'Marte': 1,
+    'Mercurio': 1, 'Venus': 1, 'Ceres': 1, 'Júpiter': 1, 'Ío': 1,
+    'Europa': 1, 'Ganímedes': 1, 'Saturno': 1, 'Urano': 1, 'Titán': 1,
+    'Encélado': 1, 'Neptuno': 1, 'Tritón': 1, 'Plutón': 1, 'Eris': 1,
+    'Próxima Centauri b': 1
   };
   function orbitArrival(body) {
     return body.arrivalRadius ||
@@ -11019,7 +11263,7 @@
   yield [0.96, 'Preparando tu nave…'];
   /* ================= Juego: tu nave =================
      Capa de juego segura, sin cripto: una nave con niveles de motor,
-     tripulación desplegable en 20 destinos minables del simulador
+     tripulación desplegable en 26 destinos minables del simulador
      —todos sus planetas (salvo la Tierra, tu casa), lunas,
      el asteroide Bennu, Plutón y los exoplanetas— que producen
      cristales con el tiempo (también mientras no estás, hasta 8 h);
@@ -11042,9 +11286,9 @@
      (gameAtPlanet). Empiezas en la Tierra y volver a ella es gratis;
      el viaje rápido y automático («Ir», y también los chips, el
      toque y las teclas) a TODO lo demás se desbloquea comprando su
-     «Viaje supersónico» con cristales. Solo los 20 destinos
+     «Viaje supersónico» con cristales. Solo los 26 destinos
      minables forman la ruta obligatoria secuencial (SONIC_CHAIN,
-     20 pasos): solo la siguiente mina se puede comprar, sin saltar
+     26 pasos): solo la siguiente mina se puede comprar, sin saltar
      elementos —tras la Luna va Bennu, sin peaje intermedio—. Todo
      lo no minable es OPCIONAL y no bloquea esa ruta: los cometas
      Halley y 67P (hielo y polvo volátil en movimiento: se visitan,
@@ -11086,16 +11330,24 @@
       rate: 16,  cap: 64,   sonic: 10,    color: '#c9c2b8', starter: true },
     { id: 'bennu',    name: 'Bennu · asteroide',        bodyName: 'Asteroide Bennu',
       rate: 20,  cap: 80,   sonic: 100,   color: '#8d857a' },
+    { id: 'psyche',   name: 'Psyche · asteroide metálico', bodyName: 'Asteroide Psyche',
+      rate: 22,  cap: 88,   sonic: 115,   color: '#c89870' },
     { id: 'marte',    name: 'Marte',                    bodyName: 'Marte',
       rate: 24,  cap: 96,   sonic: 130,   color: '#e07a4a' },
     { id: 'mercurio', name: 'Mercurio',                 bodyName: 'Mercurio',
       rate: 29,  cap: 116,  sonic: 225,   color: '#b0a89c' },
     { id: 'venus',    name: 'Venus',                    bodyName: 'Venus',
       rate: 36,  cap: 144,  sonic: 300,   color: '#e8c47a' },
+    { id: 'ceres',    name: 'Ceres · planeta enano',    bodyName: 'Ceres',
+      rate: 44,  cap: 176,  sonic: 475,   color: '#b4b4ba' },
     { id: 'jupiter',  name: 'Júpiter',                  bodyName: 'Júpiter',
       rate: 53,  cap: 212,  sonic: 675,   color: '#d8b48a' },
+    { id: 'io',       name: 'Ío · luna de Júpiter',     bodyName: 'Ío',
+      rate: 58,  cap: 232,  sonic: 750,   color: '#f0c84e' },
     { id: 'europa',   name: 'Europa · luna de Júpiter', bodyName: 'Europa',
       rate: 64,  cap: 256,  sonic: 825,   color: '#ecd9c2' },
+    { id: 'ganymede', name: 'Ganímedes · luna de Júpiter', bodyName: 'Ganímedes',
+      rate: 75,  cap: 300,  sonic: 1025,  color: '#cbb9a0' },
     { id: 'saturno',  name: 'Saturno',                  bodyName: 'Saturno',
       rate: 88,  cap: 352,  sonic: 1225,  color: '#e8d9a8' },
     { id: 'titan',    name: 'Titán · luna de Saturno',  bodyName: 'Titán',
@@ -11106,8 +11358,12 @@
       rate: 140, cap: 560,  sonic: 2200,  color: '#9fe0e8' },
     { id: 'neptuno',  name: 'Neptuno',                  bodyName: 'Neptuno',
       rate: 163, cap: 652,  sonic: 2700,  color: '#4d8cff' },
+    { id: 'triton',   name: 'Tritón · luna de Neptuno', bodyName: 'Tritón',
+      rate: 175, cap: 700,  sonic: 3000,  color: '#e8c8c4' },
     { id: 'pluton',   name: 'Plutón · planeta enano',   bodyName: 'Plutón',
       rate: 189, cap: 756,  sonic: 3300,  color: '#d8b48f' },
+    { id: 'eris',     name: 'Eris · planeta enano',     bodyName: 'Eris',
+      rate: 204, cap: 816,  sonic: 3950,  color: '#f0ebe6' },
     { id: 'proxima',  name: 'Próxima b · exoplaneta',   bodyName: 'Próxima Centauri b',
       rate: 220, cap: 880,  sonic: 4700,  color: '#5fd8c8', group: 'exo' },
     { id: 'pegasi51', name: '51 Pegasi b · exoplaneta', bodyName: '51 Pegasi b',
@@ -11134,17 +11390,23 @@
   var GAME_MINERALS = {
     luna:      ['Helio-3', 'el viento solar lo deposita en el regolito lunar; es un posible combustible de fusión'],
     bennu:     ['Carbono y agua', 'la muestra traída por OSIRIS-REx es rica en carbono y minerales con agua'],
+    psyche:    ['Hierro y níquel', 'sería el núcleo metálico desnudo de un protoplaneta; la sonda Psyche llega en 2029'],
     marte:     ['Hematita', 'este óxido de hierro tiñe Marte de rojo; bajo el suelo también hay hielo de agua'],
     mercurio:  ['Azufre', 'su superficie es rica en azufre y en los cráteres polares, en sombra eterna, hay hielo'],
     venus:     ['Ácido sulfúrico', 'sus nubes son de este ácido; abajo, la superficie basáltica supera los 460 °C'],
+    ceres:     ['Hielo de agua y sales', 'las manchas brillantes de Occator son sales dejadas por agua salada del interior'],
     jupiter:   ['Hidrógeno', 'no tiene superficie sólida; muy adentro, la presión lo vuelve metálico'],
+    io:        ['Azufre volcánico', 'más de 400 volcanes tiñen Ío de amarillo; su lava supera los 1.200 °C'],
     europa:    ['Sales del océano', 'bajo su corteza de hielo hay un océano salado que deja sales en la superficie'],
+    ganymede:  ['Hielo y sales', 'la luna más grande, con campo magnético propio y un océano bajo el hielo'],
     saturno:   ['Hielo de los anillos', 'sus anillos son casi hielo de agua puro, en trozos de centímetros a metros'],
     urano:     ['Metano', 'este gas en su atmósfera le da el color azul verdoso'],
     titan:     ['Metano líquido', 'tiene lagos y ríos de metano y etano líquidos, como el agua en la Tierra'],
     encelado:  ['Agua de géiseres', 'su polo sur expulsa chorros de agua salada de un océano bajo el hielo'],
     neptuno:   ['Diamantes', 'hipótesis: la presión extrema convertiría su metano en diamantes que llueven hacia adentro'],
+    triton:    ['Nitrógeno helado', 'géiseres de nitrógeno dejan manchas oscuras sobre su casquete rosa, a −235 °C'],
     pluton:    ['Hielo de nitrógeno', 'su gran llanura en forma de corazón es un glaciar de nitrógeno helado'],
+    eris:      ['Hielo de metano', 'su superficie blanquísima es metano congelado que cae como escarcha'],
     proxima:   ['Roca y hierro', 'posible: es un mundo rocoso en la zona habitable, pero su superficie aún no se conoce'],
     pegasi51:  ['Hidrógeno', 'gigante gaseoso caliente sin superficie; fue el primer exoplaneta hallado junto a una estrella como el Sol'],
     hd189733:  ['Silicatos', 'sus nubes serían de silicatos: podría llover vidrio fundido de lado, por vientos extremos'],
@@ -11154,7 +11416,7 @@
     kepler186: ['Roca y hierro', 'posible: mundo de tamaño terrestre en zona habitable; su composición aún no se conoce']
   };
   /* Precio del Viaje supersónico de cada destino OPCIONAL no
-     minable (los 20 minables llevan su precio en GAME_PLANETS),
+     minable (los 26 minables llevan su precio en GAME_PLANETS),
      por nombre del cuerpo en el simulador: cometas, naves, Sol y estrellas,
      púlsares y magnetares, agujeros negros, nebulosas y cúmulos,
      galaxias, Vía Láctea, borde del universo y Big Bang. Se
@@ -11198,7 +11460,7 @@
     'El borde del universo observable': 62500,
     'Big Bang': 67000
   };
-  /* La ruta minera obligatoria: solo los 20 destinos minables, en
+  /* La ruta minera obligatoria: solo los 26 destinos minables, en
      orden y sin saltos (Luna → Bennu → Marte → … → Kepler-186 f).
      Cada entrada es la clave de guardado (id de la mina). Solo la
      primera mina aún no comprada de esta lista se puede comprar.
@@ -11206,9 +11468,10 @@
      bloquean la ruta y se compran en cualquier orden. Quien ya
      tenía opcionales comprados (p. ej. la ISS) los conserva. */
   var SONIC_CHAIN = [
-    ['luna'], ['bennu'], ['marte'], ['mercurio'], ['venus'],
-    ['jupiter'], ['europa'], ['saturno'],
-    ['titan'], ['encelado'], ['urano'], ['neptuno'], ['pluton'],
+    ['luna'], ['bennu'], ['psyche'], ['marte'], ['mercurio'], ['venus'],
+    ['ceres'], ['jupiter'], ['io'], ['europa'], ['ganymede'], ['saturno'],
+    ['titan'], ['encelado'], ['urano'], ['neptuno'], ['triton'], ['pluton'],
+    ['eris'],
     ['proxima'], ['pegasi51'], ['hd189733'], ['trappist'], ['k218'],
     ['kepler16'], ['kepler186']
   ];
@@ -11461,17 +11724,23 @@
   var MINING_RIG_STYLE = {
     luna:      { r: 4.6,  u: 0.40, kind: 'surface', plume: 0xc9c2b8 },
     bennu:     { r: 5.3,  u: 0.44, kind: 'anchor',  plume: 0x9a8f80 },
+    psyche:    { r: 6.0,  u: 0.50, kind: 'anchor',  plume: 0xb08a68 },
     marte:     { r: 11,   u: 0.64, kind: 'surface', plume: 0xd89a72 },
     mercurio:  { r: 8,    u: 0.50, kind: 'surface', plume: 0xa89f92 },
     venus:     { r: 14,   u: 0.82, kind: 'float',   plume: 0xe8c47a },
+    ceres:     { r: 5.8,  u: 0.48, kind: 'surface', plume: 0x9a948c },
     jupiter:   { r: 38,   u: 2.15, kind: 'float',   plume: 0xe8d3ac },
+    io:        { r: 7.5,  u: 0.52, kind: 'surface', plume: 0xf0d060 },
     europa:    { r: 8,    u: 0.52, kind: 'ice',     plume: 0xeaf6ff },
+    ganymede:  { r: 10.5, u: 0.66, kind: 'ice',     plume: 0xd8e2ea },
     saturno:   { r: 32,   u: 1.85, kind: 'ring',    plume: 0xf2e2bc },
     urano:     { r: 22,   u: 1.28, kind: 'float',   plume: 0xbfe6ea },
     titan:     { r: 9.5,  u: 0.58, kind: 'surface', plume: 0xf0a84e },
     encelado:  { r: 5.5,  u: 0.42, kind: 'ice',     plume: 0xeaf6ff },
     neptuno:   { r: 21,   u: 1.22, kind: 'float',   plume: 0x8fb6ff },
+    triton:    { r: 7,    u: 0.50, kind: 'ice',     plume: 0xe8d8dc },
     pluton:    { r: 6.5,  u: 0.46, kind: 'ice',     plume: 0xd8b48f },
+    eris:      { r: 6.3,  u: 0.48, kind: 'ice',     plume: 0xf2e8e4 },
     proxima:   { r: 22,   u: 1.28, kind: 'surface', plume: 0x9fd8c8 },
     pegasi51:  { r: 33,   u: 1.90, kind: 'float',   plume: 0xffbe78 },
     hd189733:  { r: 34,   u: 1.95, kind: 'float',   plume: 0x8cc8ff },
@@ -12942,7 +13211,7 @@
     var info = sonicInfoBigBang();
     return info.owned ? null : info;
   };
-  /* Progreso de la ruta minera (x/20): los opcionales comprados no
+  /* Progreso de la ruta minera (x/26): los opcionales comprados no
      cuentan aquí, porque no forman parte de la ruta obligatoria */
   function sonicUnlockedCount() {
     var n = 0;
@@ -14842,10 +15111,12 @@
        descargan en paralelo tras la pantalla de carga, sin bloquear
        el primer pintado. La textura lunar 4K va en tex8–tex12, los
        mapas 4K de la Tierra en tex13–tex15 (__TEX[33..37]) y las
-       texturas 4K de Venus (tex16), Europa (tex17–tex19) y
-       Encélado (tex20–tex23) se ensamblan aquí, tras cargar todo,
-       para que ningún archivo anterior las sobrescriba. */
-    var files = ['/assets/three.js', '/assets/tex1.js', '/assets/tex2.js', '/assets/tex3.js', '/assets/tex4.js', '/assets/tex5.js', '/assets/tex6.js', '/assets/tex7.js', '/assets/tex8.js', '/assets/tex9.js', '/assets/tex10.js', '/assets/tex11.js', '/assets/tex12.js', '/assets/tex13.js', '/assets/tex14.js', '/assets/tex15.js', '/assets/tex16.js', '/assets/tex17.js', '/assets/tex18.js', '/assets/tex19.js', '/assets/tex20.js', '/assets/tex21.js', '/assets/tex22.js', '/assets/tex23.js'];
+       texturas 4K de Venus (tex16), Europa (tex17–tex19),
+       Encélado (tex20–tex23) y el pack de 6 mundos (Ío, Ganímedes,
+       Tritón, Ceres, Psyche y Eris en tex24–tex35, __TEX[38..43])
+       se ensamblan aquí, tras cargar todo, para que ningún archivo
+       anterior las sobrescriba. */
+    var files = ['/assets/three.js', '/assets/tex1.js', '/assets/tex2.js', '/assets/tex3.js', '/assets/tex4.js', '/assets/tex5.js', '/assets/tex6.js', '/assets/tex7.js', '/assets/tex8.js', '/assets/tex9.js', '/assets/tex10.js', '/assets/tex11.js', '/assets/tex12.js', '/assets/tex13.js', '/assets/tex14.js', '/assets/tex15.js', '/assets/tex16.js', '/assets/tex17.js', '/assets/tex18.js', '/assets/tex19.js', '/assets/tex20.js', '/assets/tex21.js', '/assets/tex22.js', '/assets/tex23.js', '/assets/tex24.js', '/assets/tex25.js', '/assets/tex26.js', '/assets/tex27.js', '/assets/tex28.js', '/assets/tex29.js', '/assets/tex30.js', '/assets/tex31.js', '/assets/tex32.js', '/assets/tex33.js', '/assets/tex34.js', '/assets/tex35.js'];
     var pending = files.length, failed = false;
     files.forEach(function (src) {
       var el = document.createElement('script');
@@ -14871,6 +15142,16 @@
           __TEX[24] = 'data:image/webp;base64,' + window.__ENCELADUS0 +
             window.__ENCELADUS1 + window.__ENCELADUS2 +
             window.__ENCELADUS3;
+          __TEX[38] = 'data:image/webp;base64,' + window.__IO0 +
+            window.__IO1;
+          __TEX[39] = 'data:image/webp;base64,' + window.__GANYMEDE0 +
+            window.__GANYMEDE1 + window.__GANYMEDE2;
+          __TEX[40] = 'data:image/webp;base64,' + window.__TRITON0 +
+            window.__TRITON1;
+          __TEX[41] = 'data:image/webp;base64,' + window.__CERES0 +
+            window.__CERES1 + window.__CERES2;
+          __TEX[42] = 'data:image/webp;base64,' + window.__PSYCHE0;
+          __TEX[43] = 'data:image/webp;base64,' + window.__ERIS0;
           bootSetProgress(0.2, 'Creando el sistema solar…');
           bootSchedule();
         }
