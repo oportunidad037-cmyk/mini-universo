@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:,">
 <title>Mini Universo — Vuela, mina y conquista el cosmos</title>
-<meta name="description" content="Mini Universo: vuela de la Tierra al Big Bang, mina cristales en 22 destinos, contrata tripulación y pilota 8 naves realistas. Juega gratis en el navegador.">
+<meta name="description" content="Mini Universo: vuela de la Tierra al Big Bang, mina cristales en 20 destinos, contrata tripulación y pilota 8 naves realistas. Juega gratis en el navegador.">
 <link rel="preconnect" href="https://miniuniverso1.netlify.app">
 <link rel="prefetch" href="https://miniuniverso1.netlify.app/jugar/" as="document">
 <script>if(document.referrer.indexOf('/jugar')>-1)document.documentElement.className='from-game';</script>
@@ -283,7 +283,7 @@ html.from-game.arrived #warp{opacity:0;transition:opacity 1.05s ease}
     </div>
     <div class="stats">
       <div class="stat"><div class="n"><span data-count="45">0</span></div><div class="l">Destinos por visitar</div></div>
-      <div class="stat"><div class="n"><span data-count="22">0</span></div><div class="l">Mundos minables</div></div>
+      <div class="stat"><div class="n"><span data-count="20">0</span></div><div class="l">Mundos minables</div></div>
       <div class="stat"><div class="n"><span data-count="8">0</span></div><div class="l">Naves realistas</div></div>
       <div class="stat"><div class="n">◆<em>&nbsp;54</em><span style="font-size:.5em;color:var(--mut)">/min</span></div><div class="l">Máxima producción</div></div>
     </div>
@@ -337,12 +337,12 @@ html.from-game.arrived #warp{opacity:0;transition:opacity 1.05s ease}
   <div class="wrap">
     <div class="rv">
       <p class="eyebrow">Minería</p>
-      <h2>22 mundos minables, <b>de la Luna a Kepler-186 f</b></h2>
+      <h2>20 mundos minables, <b>de la Luna a Kepler-186 f</b></h2>
       <p class="lead" style="margin-top:16px">Cuanto más lejos, más produce cada tripulante — y más cuesta su Viaje supersónico. Esta es la escalera completa:</p>
     </div>
     <div class="tabs" role="tablist" aria-label="Filtrar destinos">
-      <button class="tab on" data-f="all">Todos · 22</button>
-      <button class="tab" data-f="solar">Sistema solar · 15</button>
+      <button class="tab on" data-f="all">Todos · 20</button>
+      <button class="tab" data-f="solar">Sistema solar · 13</button>
       <button class="tab" data-f="exo">Exoplanetas · 7</button>
     </div>
     <div class="dest-grid" id="destGrid"></div>
@@ -423,8 +423,8 @@ html.from-game.arrived #warp{opacity:0;transition:opacity 1.05s ease}
 var DEST=[
 ["Luna","Luna",4,60,10,"#c9c2b8","solar","luna"],["Bennu","Asteroide",5,75,55,"#8d857a","solar","bennu"],
 ["Marte","Planeta rocoso",6,90,60,"#e07a4a","solar","marte"],["Mercurio","Planeta rocoso",7,100,75,"#b0a89c","solar","mercurio"],
-["Venus","Planeta rocoso",8,110,85,"#e8c47a","solar","venus"],["Halley","Cometa",9,125,100,"#bfe8ff","solar","halley"],
-["Júpiter","Gigante gaseoso",11,140,120,"#d8b48a","solar","jupiter"],["67P","Cometa",13,155,130,"#c9bda9","solar","c67p"],
+["Venus","Planeta rocoso",8,110,85,"#e8c47a","solar","venus"],
+["Júpiter","Gigante gaseoso",11,140,120,"#d8b48a","solar","jupiter"],
 ["Europa","Luna de Júpiter",14,170,160,"#ecd9c2","solar","europa"],["Saturno","Gigante gaseoso",17,200,210,"#e8d9a8","solar","saturno"],
 ["Urano","Gigante de hielo",19,220,260,"#9fe0e8","solar","urano"],["Titán","Luna de Saturno",20,240,270,"#f0a84e","solar","titan"],
 ["Encélado","Luna de Saturno",21,260,285,"#cfeaf8","solar","encelado"],["Neptuno","Gigante de hielo",23,295,330,"#4d8cff","solar","neptuno"],

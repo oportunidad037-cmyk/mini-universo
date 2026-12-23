@@ -1839,7 +1839,7 @@
   <div id="gameStats">
     <div class="stat statWallet"><span class="statVal" id="statWallet">◆ 25</span><span class="statLbl">cristales</span></div>
     <div class="stat"><span class="statVal" id="statCrew">👥 3/3</span><span class="statLbl">libres</span></div>
-    <div class="stat statSonicBox"><span class="statVal" id="statSonic">⚡ 0/22</span><span class="statLbl">ruta minera</span></div>
+    <div class="stat statSonicBox"><span class="statVal" id="statSonic">⚡ 0/20</span><span class="statLbl">ruta minera</span></div>
     <div class="stat statMotorBox"><span class="statVal" id="statMotor">⚙ Nv. 1</span><span class="statLbl" id="statMotorLbl">×0,25</span></div>
   </div>
   <div id="miningView">
@@ -1853,8 +1853,8 @@
       <summary>¿Cómo se juega?</summary>
       <p>🌍 Empiezas en la Tierra · volver: gratis<br>
       ⛏ Empieza en la <b>Luna</b>: viaje ◆10<br>
-      ⚡ Ruta minera <b>en orden, sin saltos</b>: solo la siguiente de las <b>22 minas</b> se puede comprar<br>
-      ✨ ISS, Webb, Voyager, estrellas, púlsares, agujeros negros, nebulosas, galaxias, Vía Láctea y Big Bang: <b>opcionales</b>, en cualquier orden; no minan ni bloquean<br>
+      ⚡ Ruta minera <b>en orden, sin saltos</b>: solo la siguiente de las <b>20 minas</b> se puede comprar<br>
+      ✨ Halley, 67P, ISS, Webb, Voyager, estrellas, púlsares, agujeros negros, nebulosas, galaxias, Vía Láctea y Big Bang: <b>opcionales</b>, en cualquier orden; no minan ni bloquean<br>
       🧭 Volar a mano con <b>+</b> y <b>⟳ Orbitar</b> sirve para visitar; para minar, primero su viaje<br>
       👥 Estando ahí: despliega, retira y recoge el mineral a tu 📦 bodega<br>
       🏭 Al desplegar, su maquinaria trabaja en el mundo: taladro, cinta, rover, polvo y luces<br>
@@ -2240,7 +2240,8 @@
     'uniform sampler2D uRingMap; uniform float uRingShadow; uniform vec2 uRingRange;',
     'uniform float uBump; uniform float uMicro; uniform float uLimb;',
     'uniform float uClarity; uniform float uSpecAmt;',
-    'uniform float uBumpLod;',
+    'uniform float uBumpLod; uniform float uMercury; uniform float uEuropa;',
+    'uniform float uEnceladus;',
     NOISE_GLSL,
     'vec3 hash33(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973));',
     '  p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }',
@@ -2260,6 +2261,34 @@
     '  float det = dot(sx, R1);',
     '  vec3 grad = sign(det) * (dFdx(h) * R1 + dFdy(h) * R2);',
     '  return normalize(abs(det) * N - scale * grad); }',
+    /* altura de Mercurio a escala de cráter, no de téxel: la diferencia
+       entre dos mips ya difuminados deja bordes y cuencas, y elimina el
+       grano de la textura que, derivado por pantalla, salía como
+       píxeles negros sueltos sobre la superficie */
+    'float mercuryHeight(vec2 uv){',
+    '  float fine = dot(textureLod(uMap, uv, 1.55).rgb,',
+    '    vec3(0.299, 0.587, 0.114));',
+    '  float broad = dot(textureLod(uMap, uv, 3.4).rgb,',
+    '    vec3(0.299, 0.587, 0.114));',
+    '  return (fine - broad) * 1.35; }',
+    /* Europa igual: las lineae oscuras son surcos en el hielo; su
+       altura sale de la diferencia entre mips, no del téxel, para
+       que el terminador no se pixele como en la captura */
+    'float europaHeight(vec2 uv){',
+    '  float fine = dot(textureLod(uMap, uv, 1.35).rgb,',
+    '    vec3(0.299, 0.587, 0.114));',
+    '  float broad = dot(textureLod(uMap, uv, 3.2).rgb,',
+    '    vec3(0.299, 0.587, 0.114));',
+    '  return (fine - broad) * 1.5; }',
+    /* Encélado igual: cráteres del norte y fracturas del sur son
+       relieve en el hielo; altura por diferencia de mips para que
+       el terminador no se motee de píxeles negros como en la captura */
+    'float enceladusHeight(vec2 uv){',
+    '  float fine = dot(textureLod(uMap, uv, 1.30).rgb,',
+    '    vec3(0.299, 0.587, 0.114));',
+    '  float broad = dot(textureLod(uMap, uv, 3.1).rgb,',
+    '    vec3(0.299, 0.587, 0.114));',
+    '  return (fine - broad) * 1.6; }',
     'void main(){',
     '  vec3 p = normalize(vObj);',
     '  vec3 Ng = normalize(vNormalW);',
@@ -2280,7 +2309,14 @@
     '    texCol = texture2D(uMap, texUv).rgb;',
     '    if (uClarity > 0.001) {',
     '      float clarityFade = clamp(0.012 / max(length(dFdx(p)), 0.00001), 0.0, 1.0);',
-    '      vec3 blurCol = textureLod(uMap, texUv, 1.6).rgb;',
+    /* en Mercurio la máscara se compara contra un mip más ancho:
+       define cráteres enteros sin resaltar cada téxel como un punto;
+       en Venus igual, para definir bandas de nubes y no el grano, y
+       en Europa para definir las lineae enteras, no su pixelado */
+    '      float blurLod = uMercury > 0.5 ? 2.3' +
+    '        : (uEuropa > 0.5 || uEnceladus > 0.5) ? 2.0' +
+    '        : uMode == 4 ? 2.1 : 1.6;',
+    '      vec3 blurCol = textureLod(uMap, texUv, blurLod).rgb;',
     '      texCol = clamp(texCol + (texCol - blurCol) * uClarity * clarityFade, 0.0, 1.0);',
     '      float contrast = 1.0 + uClarity * 0.16 * clarityFade;',
     '      texCol = clamp((texCol - 0.40) * contrast + 0.40, 0.0, 1.0);',
@@ -2319,7 +2355,39 @@
     '      * clamp(0.006 / max(length(dFdx(p)), 0.00001), 0.0, 1.0)',
     '      * (0.30 + 0.70 * smoothstep(-0.05, 0.45, dot(Ng, L)))',
     '      * (1.0 - uNormalMix * 0.85);',
-    '    N = perturbNormal(Ng, vWorldPos, hgt, bumpScale);',
+    /* Mercurio y Europa no usan perturbNormal: las derivadas de pantalla son
+       constantes en bloques de 2×2 píxeles y con una altura de alta
+       frecuencia volcaban la normal téxel a téxel (el moteado negro
+       de la captura). Su gradiente se muestrea en la propia textura,
+       a unos téxeles de distancia y con la pendiente limitada, así
+       el relieve sigue a los cráteres y responde al Sol sin grano. */
+    '    if ((uMercury > 0.5 || uEuropa > 0.5 || uEnceladus > 0.5)' +
+    '        && uTexMix > 0.001) {',
+    '      vec2 du = vec2(0.0018, 0.0); vec2 dv = vec2(0.0, 0.0036);',
+    '      float cosLat = max(sqrt(max(1.0 - p.y * p.y, 0.0)), 0.30);',
+    '      vec2 slope = uEuropa > 0.5 ? vec2(',
+    '        (europaHeight(texUv + du) - europaHeight(texUv - du))',
+    '          / (0.0036 * 6.2831853 * cosLat),',
+    '        (europaHeight(texUv + dv) - europaHeight(texUv - dv))',
+    '          / (0.0072 * 3.1415927)) : uEnceladus > 0.5 ? vec2(',
+    '        (enceladusHeight(texUv + du) - enceladusHeight(texUv - du))',
+    '          / (0.0036 * 6.2831853 * cosLat),',
+    '        (enceladusHeight(texUv + dv) - enceladusHeight(texUv - dv))',
+    '          / (0.0072 * 3.1415927)) : vec2(',
+    '        (mercuryHeight(texUv + du) - mercuryHeight(texUv - du))',
+    '          / (0.0036 * 6.2831853 * cosLat),',
+    '        (mercuryHeight(texUv + dv) - mercuryHeight(texUv - dv))',
+    '          / (0.0072 * 3.1415927));',
+    '      float slopeLen = length(slope);',
+    '      slope *= min(1.0, (uEuropa > 0.5 ? 0.55' +
+    '        : uEnceladus > 0.5 ? 0.60 : 0.70)',
+    '        / max(slopeLen, 0.0001));',
+    '      float poleFade = 1.0 - smoothstep(0.92, 0.995, abs(p.y));',
+    '      N = normalize(Ng - (vTangentW * slope.x',
+    '        + vBitangentW * slope.y) * bumpScale * poleFade * uTexMix);',
+    '    } else {',
+    '      N = perturbNormal(Ng, vWorldPos, hgt, bumpScale);',
+    '    }',
     '  }',
     /* relieve terrestre real: el mapa de normales solo inclina la luz
        en cordilleras y mesetas; se apaga de lejos, en el limbo, en los
@@ -2340,7 +2408,8 @@
     /* terminador físico por tipo de mundo: cuchillo en los cuerpos sin
        atmósfera (Mercurio/Luna), suave en Venus donde la niebla reparte
        la luz, intermedio en gigantes y exoplanetas */
-    '  float termHalf = uMode == 1 ? 0.028',
+    '  float termHalf = uMercury > 0.5 ? 0.016',
+    '    : uMode == 1 ? 0.028',
     '    : (uMode == 2 || uMode == 6) ? 0.052',
     '    : uMode == 4 ? 0.17',
     '    : (uMode == 3 || uMode == 5) ? 0.105',
@@ -2353,6 +2422,23 @@
     '  float light = uMode == 0',
     '    ? 0.006 + day * (0.035 + 1.16 * pow(diffuse, 0.95))',
     '    : nightFloor + day * (0.022 + 1.21 * pow(diffuse, 0.92));',
+    /* Mercurio es regolito sin atmósfera: su luz no es lambertiana.
+       Lommel-Seeliger (dispersión en un medio poroso) aplana el disco
+       en fase llena y la rugosidad macroscópica de Hapke oscurece el
+       limbo y el terminador por sombras entre granos y cráteres; el
+       resultado es la esfera gris cálida de las fotos de MESSENGER,
+       con volumen, en vez de una bola mate iluminada de frente.
+       Pequeño aumento de oposición cuando el Sol queda tras la
+       cámara, como en todo cuerpo sin atmósfera. */
+    '  if (uMercury > 0.5) {',
+    '    float mu0 = max(ndl, 0.0);',
+    '    float mu = max(dot(Ng, V), 0.001);',
+    '    float ls = 2.0 * mu0 / max(mu0 + mu, 0.001);',
+    '    float rough = 0.35 + 0.65 * pow(max(mu * mu0, 0.0), 0.18);',
+    '    float hapke = mix(pow(diffuse, 0.92), ls, 0.45) * rough;',
+    '    float surge = 1.0 + 0.06 * smoothstep(0.86, 1.0, dot(L, V));',
+    '    light = 0.002 + day * (0.008 + 1.24 * hapke) * surge;',
+    '  }',
     '  vec3 col = vec3(0.0); float specMask = 0.0; vec3 emissive = vec3(0.0);',
     /* con la textura real cargada se salta todo el ruido procedural:
        el planeta se ve mejor y cuesta menos GPU que antes */
@@ -2565,13 +2651,150 @@
        quita y bajar la exposición donde la textura quemaba (Venus,',
        Júpiter); Mercurio/Luna quedan grises y oscuros, como son */
     '    float sat = uMode == 1 ? 0.92 : uMode == 2 ? 1.09',
-    '      : uMode == 3 ? 1.08 : uMode == 4 ? 1.03',
+    '      : uMode == 3 ? 1.08 : uMode == 4 ? 1.10',
     '      : uMode == 5 ? 1.11 : uMode == 6 ? 1.05 : 1.05;',
     '    float gain = uMode == 1 ? 0.90 : uMode == 4 ? 0.93',
     '      : uMode == 3 ? 0.95 : uMode == 5 ? 0.97 : 1.0;',
     '    float luma = dot(col, vec3(0.299, 0.587, 0.114));',
     '    col = max(mix(vec3(luma), col, mix(1.0, sat, uTexMix)), vec3(0.0))',
     '      * mix(1.0, gain, uTexMix);',
+    /* Mercurio no es gris neutro como la Luna: es gris cálido,
+       tirando a marrón, y más oscuro (albedo bajo). El mapa viene
+       lavado y casi monocromo, así que se le devuelve el color real
+       por provincias: el material oscuro de las tierras altas, algo
+       más frío; las llanuras suaves claras, cálidas y tostadas,
+       como se ven en el mosaico en color de MESSENGER. Una curva en
+       S hunde los terrenos oscuros y deja respirar los rayos
+       brillantes de los cráteres jóvenes. */
+    '    if (uMercury > 0.5) {',
+    '      float broad = dot(textureLod(uMap, texUv, 3.5).rgb,',
+    '        vec3(0.299, 0.587, 0.114));',
+    '      float plains = smoothstep(0.16, 0.34, broad);',
+    '      vec3 tint = mix(vec3(0.96, 0.98, 1.03),',
+    '        vec3(1.08, 1.00, 0.88), plains);',
+    /* curva suave: la anterior hundía los terrenos oscuros hasta
+       casi negro y se comía el detalle de los cráteres pequeños */
+    '      float curve = mix(0.84, 1.04, smoothstep(0.03, 0.40, luma));',
+    '      col *= mix(vec3(1.0), tint * curve * 0.98, uTexMix);',
+    '    }',
+    /* Europa de cerca: el mapa (4096) trae las lineae grandes, pero
+       al llenar la pantalla el hielo se leía lavado y pixelado en
+       el terminador. Se le devuelve lo que las fotos de Galileo
+       muestran: las grietas oscuras con su tinte rojizo de sales,
+       el hielo claro algo más frío, una red fina de fracturas y
+       terreno caótico que solo aparece en primer plano (de lejos
+       no inventa geografía) y una curva suave que separa el hielo
+       brillante de las bandas. Todo multiplicativo sobre el mapa. */
+    '    if (uEuropa > 0.5) {',
+    '      float eFade = clamp(0.0045 / max(length(dFdx(p)), 0.00001), 0.0, 1.0);',
+    '      float eDark = smoothstep(0.66, 0.30, luma);',
+    '      col = mix(col, col * vec3(1.12, 0.80, 0.64),',
+    '        eDark * 0.42 * uTexMix);',
+    '      float eBright = smoothstep(0.62, 0.92, luma);',
+    '      col = mix(col, col * vec3(0.97, 1.0, 1.05),',
+    '        eBright * 0.35 * uTexMix);',
+    '      float eWarp = fbm(p * 3.4 + uSeed);',
+    '      vec3 eWp = p + (eWarp - 0.5) * 0.16;',
+    '      float eRidge1 = 1.0 - abs(2.0 * fbm(eWp * 8.0 + uSeed * 2.0) - 1.0);',
+    '      float eRidge2 = 1.0 - abs(2.0 * fbm(eWp * 17.0 + uSeed * 3.7) - 1.0);',
+    '      float eCrack = smoothstep(0.90, 0.995, eRidge1) * 0.65',
+    '        + smoothstep(0.93, 0.997, eRidge2) * 0.45;',
+    '      col = mix(col, col * vec3(0.62, 0.42, 0.34),',
+    '        clamp(eCrack, 0.0, 1.0) * 0.20 * eFade * uTexMix);',
+    '      float eChaos = fbm(p * 24.0 + uSeed * 5.1);',
+    '      col *= 1.0 + (eChaos - 0.5) * 0.13 * eFade * uTexMix;',
+    '      float eFine = fbm(p * 55.0 + uSeed * 7.3);',
+    '      col *= 1.0 + (eFine - 0.5) * 0.07 * eFade * uTexMix;',
+    '      float eCurve = mix(0.90, 1.05, smoothstep(0.08, 0.72, luma));',
+    '      col *= mix(1.0, eCurve, uTexMix);',
+    '    }',
+    /* Encélado de cerca: el mapa Cassini 4096 trae cráteres y
+       fracturas, pero es el cuerpo más reflectante del sistema
+       solar y se leía gris y lavado. Se le devuelve el hielo
+       fresco casi blanco y azulado de las fotos de Cassini: las
+       fracturas oscuras tiran a azul hielo, las «rayas de tigre»
+       del polo sur se tiñen más (en color realzado son azules),
+       una red fina de grietas y grano de hielo solo en primer
+       plano, y una curva suave que separa llanuras lisas de
+       terreno craterizado. Todo multiplicativo sobre el mapa. */
+    '    if (uEnceladus > 0.5) {',
+    '      float nFade = clamp(0.0045 / max(length(dFdx(p)), 0.00001), 0.0, 1.0);',
+    '      float nDark = smoothstep(0.72, 0.38, luma);',
+    '      col = mix(col, col * vec3(0.74, 0.86, 1.06),',
+    '        nDark * 0.40 * uTexMix);',
+    '      float nSouth = smoothstep(-0.55, -0.82, p.y);',
+    '      col = mix(col, col * vec3(0.62, 0.80, 1.08),',
+    '        nDark * nSouth * 0.45 * uTexMix);',
+    '      float nBright = smoothstep(0.66, 0.94, luma);',
+    '      col = mix(col, col * vec3(0.98, 1.0, 1.04),',
+    '        nBright * 0.35 * uTexMix);',
+    '      float nWarp = fbm(p * 3.6 + uSeed);',
+    '      vec3 nWp = p + (nWarp - 0.5) * 0.15;',
+    '      float nRidge1 = 1.0 - abs(2.0 * fbm(nWp * 9.0 + uSeed * 2.0) - 1.0);',
+    '      float nRidge2 = 1.0 - abs(2.0 * fbm(nWp * 19.0 + uSeed * 3.7) - 1.0);',
+    '      float nCrack = smoothstep(0.90, 0.995, nRidge1) * 0.60',
+    '        + smoothstep(0.93, 0.997, nRidge2) * 0.42;',
+    '      col = mix(col, col * vec3(0.70, 0.84, 1.02),',
+    '        clamp(nCrack, 0.0, 1.0) * 0.18 * nFade * uTexMix);',
+    '      float nGrain = fbm(p * 30.0 + uSeed * 5.1);',
+    '      col *= 1.0 + (nGrain - 0.5) * 0.11 * nFade * uTexMix;',
+    '      float nFine = fbm(p * 62.0 + uSeed * 7.3);',
+    '      col *= 1.0 + (nFine - 0.5) * 0.06 * nFade * uTexMix;',
+    '      float nCurve = mix(0.92, 1.10, smoothstep(0.10, 0.78, luma));',
+    '      col *= mix(1.0, nCurve * 1.06, uTexMix);',
+    '    }',
+    '  }',
+    /* Venus de cerca: el mapa real (4096) trae las nubes, pero en
+       luz visible son casi lisas y la esfera se leía como una bola
+       amarilla plana. Encima se le devuelve la estructura que las
+       sondas ven en ultravioleta, atenuada a lo visible: el chevrón
+       en forma de Y que dibuja la superrotación (el ecuador corre
+       más que los polos y cizalla las bandas), vetas zonales
+       estiradas en longitud, filamentos finos que solo aparecen de
+       cerca, el collar polar más oscuro y ámbar, y autosombra de
+       las cimas de nube hacia el Sol para que tengan volumen. Todo
+       multiplicativo sobre el color real: sigue siendo la Venus
+       cremosa de las fotos, pero con definición al acercarse. */
+    '  if (uMode == 4) {',
+    '    float vFade = clamp(0.0045 / max(length(dFdx(p)), 0.00001), 0.0, 1.0);',
+    '    float vShear = (1.0 - p.y * p.y) * (0.85 + uTime * 0.0019);',
+    '    float vCs = cos(vShear); float vSn = sin(vShear);',
+    '    vec3 vSp = vec3(p.x * vCs - p.z * vSn, p.y, p.x * vSn + p.z * vCs);',
+    '    float vWarp = fbm(vSp * 2.1 + uSeed);',
+    '    vec3 vWp = vSp + vec3(vWarp - 0.5, (vWarp - 0.5) * 0.35,',
+    '      vWarp - 0.5) * 0.55;',
+    '    float vStreak = fbm(vec3(vWp.x * 2.6, vWp.y * 11.0, vWp.z * 2.6)',
+    '      + uSeed * 2.0);',
+    '    float vWisp = fbm(vec3(vWp.x * 6.0, vWp.y * 26.0, vWp.z * 6.0)',
+    '      + uSeed * 5.0);',
+    '    float vBand = smoothstep(0.28, 0.74, vStreak * 0.72 + vWarp * 0.38);',
+    '    float vAmt = 0.55 + 0.45 * vFade;',
+    '    col *= mix(1.0, mix(0.80, 1.11, vBand), vAmt);',
+    /* valles entre bandas: dorado más profundo; cimas: crema clara */
+    '    col = mix(col, col * vec3(1.07, 0.80, 0.55),',
+    '      (1.0 - vBand) * 0.50 * vAmt);',
+    '    col = mix(col, col * vec3(1.02, 1.0, 0.93)',
+    '      + vec3(0.014, 0.011, 0.004),',
+    '      smoothstep(0.64, 0.88, vBand) * 0.45 * vAmt);',
+    '    col *= 1.0 + (vWisp - 0.48) * 0.17 * vFade;',
+    /* autosombra: si hacia el Sol la nube sube, este punto queda
+       a su sombra; el borde que mira al Sol se ilumina */
+    '    vec3 vSunTan = vLightObj - p * dot(vLightObj, p);',
+    '    vSunTan /= max(length(vSunTan), 0.0001);',
+    '    vec3 vWpSun = vWp + vSunTan * 0.045;',
+    '    float vHSun = fbm(vec3(vWpSun.x * 2.6, vWpSun.y * 11.0,',
+    '      vWpSun.z * 2.6) + uSeed * 2.0);',
+    '    col *= 1.0 + clamp((vStreak - vHSun) * 2.4, -0.15, 0.15)',
+    '      * day * (0.30 + 0.70 * vFade);',
+    /* ecuador brillante y collar polar oscuro, como en las fotos
+       de Akatsuki y Venus Express */
+    '    float vCollar = smoothstep(0.70, 0.94, abs(p.y));',
+    '    col *= 1.0 + (1.0 - abs(p.y)) * 0.03 - vCollar * 0.11;',
+    '    col = mix(col, col * vec3(1.05, 0.84, 0.60), vCollar * 0.45);',
+    '    col *= 1.0 + (vWisp - 0.48) * 0.20 * vCollar * vFade;',
+    /* curva suave: hunde los valles ámbar y deja respirar las cimas */
+    '    float vLuma = dot(col, vec3(0.299, 0.587, 0.114));',
+    '    col *= mix(0.88, 1.04, smoothstep(0.10, 0.58, vLuma));',
     '  }',
     /* hielo liso (Europa, Encélado, Plutón) y lagos de Titán: reflejo',
        especular del Sol aunque no haya océano */
@@ -2812,7 +3035,101 @@
     '  float limb = 0.34 + 0.86 * pow(mu, 0.72);',
     '  col += vec3(1.0, 0.72, 0.34) * smoothstep(0.62, 0.9, cells)',
     '    * (1.0 - mu) * 0.18;',
+    /* convección viva: el brillo respira despacio por zonas, como el
+       plasma que sube y se enfría; y el borde arde un poco más
+       (cromosfera) donde las protuberancias se apoyan */
+    '  float shimmer = fbm(p * 9.0 + vec3(uTime * 0.020,',
+    '    -uTime * 0.014, uTime * 0.010));',
+    '  col *= 0.965 + 0.07 * shimmer;',
+    '  col += vec3(1.0, 0.40, 0.09) * pow(1.0 - mu, 6.0)',
+    '    * (0.55 + 0.65 * cells) * 0.38;',
     '  gl_FragColor = vec4(col * limb * 2.6 * uFade, 1.0);',
+    '  #include <tonemapping_fragment>',
+    '  #include <colorspace_fragment>',
+    '}'
+  ].join('\n');
+
+  /* Corona y protuberancias del Sol: plano que siempre mira a la
+     cámara (billboard en el vertex shader), centrado en el Sol.
+     En el fragmento, r se mide en radios solares: el disco (r<1)
+     queda tapado por la esfera, y fuera del limbo viven la
+     cromosfera fina, las lenguas de plasma que suben y se disuelven
+     despacio, y los streamers coronales muy tenues. Todo sutil:
+     el Sol de la foto real no echa llamas de hoguera. */
+  var CORONA_VERT = [
+    'varying vec2 vP;',
+    'uniform float uExtent;',
+    'void main(){',
+    '  vP = position.xy;',
+    '  vec3 center = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;',
+    '  float sc = length(vec3(modelMatrix[0]));',
+    '  vec3 right = vec3(viewMatrix[0].x, viewMatrix[1].x, viewMatrix[2].x);',
+    '  vec3 up = vec3(viewMatrix[0].y, viewMatrix[1].y, viewMatrix[2].y);',
+    '  vec3 wp = center + (right * position.x + up * position.y)',
+    '    * uExtent * sc;',
+    '  gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);',
+    '}'
+  ].join('\n');
+  var CORONA_FRAG = [
+    'precision highp float;',
+    'varying vec2 vP;',
+    'uniform float uTime; uniform float uFade;',
+    'uniform float uExtent; uniform float uSpeed;',
+    NOISE_GLSL,
+    'void main(){',
+    '  vec2 p = vP * uExtent;',
+    '  float r = length(p);',
+    '  if (r > 1.84) discard;',
+    '  vec2 dir = p / max(r, 0.0001);',
+    '  float t = uTime * uSpeed;',
+    '  float h = max(r - 1.0, 0.0);',
+    /* altura de las protuberancias según el ángulo: unas zonas
+       echan lenguas más altas y el patrón deriva muy despacio */
+    '  float zone = smoothstep(0.34, 0.86,',
+    '    fbm(vec3(dir * 2.3 + 5.0, t * 0.016)));',
+    '  float reach = 0.13 + 0.40 * zone;',
+    '  float env = pow(clamp(1.0 - h / (reach * 2.3), 0.0, 1.0), 1.7);',
+    /* lenguas de plasma: ruido estirado en radial (varía rápido en
+       ángulo, despacio en r), con crestas filamentosas que ascienden */
+    '  float warp = fbm(vec3(dir * 1.8, t * 0.012));',
+    '  float n1 = fbm(vec3(dir * 3.2 + warp * 1.1, r * 1.30 - t * 0.040));',
+    '  float ridge1 = 1.0 - abs(2.0 * n1 - 1.0);',
+    '  float tongue = smoothstep(0.58, 0.94, ridge1) * env;',
+    '  float n2 = fbm(vec3(dir * 6.5 - warp * 0.8, r * 2.5 - t * 0.065));',
+    '  float ridge2 = 1.0 - abs(2.0 * n2 - 1.0);',
+    '  float fine = smoothstep(0.66, 0.96, ridge2) * env * 0.55;',
+    /* espículas: pelillos de plasma pegados al limbo */
+    '  float n3 = fbm(vec3(dir * 15.0, r * 3.2 - t * 0.10));',
+    '  float spicule = smoothstep(0.68, 0.96, 1.0 - abs(2.0 * n3 - 1.0))',
+    '    * exp(-h * 15.0) * 0.45;',
+    /* cromosfera: anillo fino e irregular justo fuera del borde */
+    '  float rim = exp(-abs(r - 1.012) * 42.0)',
+    '    * (0.45 + 0.75 * fbm(vec3(dir * 7.0, t * 0.05)));',
+    /* streamers coronales: rayos largos, apenas insinuados */
+    '  float streamer = pow(fbm(vec3(dir * 4.5 + 9.0,',
+    '      r * 0.55 - t * 0.010)), 3.0)',
+    '    * exp(-h * 2.1) * smoothstep(1.0, 1.14, r) * 0.55;',
+    /* dos regiones activas que se encienden y se apagan en ciclos
+       largos, como una llamarada que crece y se disuelve */
+    '  vec2 d1 = vec2(cos(t * 0.017 + 1.3), sin(t * 0.017 + 1.3));',
+    '  vec2 d2 = vec2(cos(-t * 0.011 + 4.1), sin(-t * 0.011 + 4.1));',
+    '  float act1 = pow(0.5 + 0.5 * sin(t * 0.11), 3.0);',
+    '  float act2 = pow(0.5 + 0.5 * sin(t * 0.073 + 2.4), 3.0);',
+    '  float flare = (pow(max(dot(dir, d1), 0.0), 26.0) * act1',
+    '    + pow(max(dot(dir, d2), 0.0), 34.0) * act2)',
+    '    * pow(clamp(1.0 - h / 1.05, 0.0, 1.0), 1.8)',
+    '    * (0.35 + 0.65 * smoothstep(0.5, 0.92, ridge1));',
+    '  float breathe = 0.88 + 0.12 * sin(t * 0.045);',
+    '  float inten = (tongue * 0.62 + fine * 0.5 + spicule',
+    '    + rim * 0.85 + streamer * 0.30 + flare * 0.85) * breathe;',
+    '  inten *= 1.0 - smoothstep(1.55, 1.84, r);',
+    '  inten = clamp(inten, 0.0, 1.0);',
+    /* rojo profundo en la base, naranja en las lenguas, dorado
+       pálido solo en los núcleos más calientes */
+    '  vec3 col = mix(vec3(0.85, 0.16, 0.02), vec3(1.0, 0.46, 0.09),',
+    '    clamp(inten * 1.6, 0.0, 1.0));',
+    '  col = mix(col, vec3(1.0, 0.80, 0.42), pow(inten, 3.0) * 0.8);',
+    '  gl_FragColor = vec4(col * 1.9, inten * 0.82 * uFade);',
     '  #include <tonemapping_fragment>',
     '  #include <colorspace_fragment>',
     '}'
@@ -3261,6 +3578,9 @@
         uLimb: { value: cfg.limb == null ? (MODE_LIMB[cfg.mode] || 0) : cfg.limb },
         uBumpLod: { value: cfg.bumpLod == null ? 1.7 : cfg.bumpLod },
         uClarity: { value: cfg.clarity || 0 },
+        uMercury: { value: cfg.mercury || 0 },
+        uEuropa: { value: cfg.europa || 0 },
+        uEnceladus: { value: cfg.enceladus || 0 },
         uSpecAmt: { value: cfg.spec || 0 }
       }
     });
@@ -3428,17 +3748,36 @@
   }
   var sunGlow1 = addGlow(SUN_R * 7.5, 0xffa63d, 0.85);
   var sunGlow2 = addGlow(SUN_R * 14, 0xff7a26, 0.20);
+  /* Corona con protuberancias: hija del Sol para heredar su escala
+     en el zoom galáctico y su fundido al alejarse; el shader la
+     mantiene mirando a la cámara y la esfera tapa su centro. */
+  var sunCorona = new THREE.Mesh(
+    new THREE.PlaneGeometry(2, 2),
+    new THREE.ShaderMaterial({
+      vertexShader: CORONA_VERT, fragmentShader: CORONA_FRAG,
+      transparent: true, depthWrite: false, depthTest: true,
+      blending: THREE.AdditiveBlending,
+      uniforms: { uTime: timeUniform(), uFade: { value: 1 },
+        uExtent: { value: 1.85 },
+        uSpeed: { value: reducedMotion ? 0.35 : 1 } }
+    })
+  );
+  sunCorona.scale.setScalar(SUN_R);
+  sunCorona.frustumCulled = false;
+  sunCorona.renderOrder = 1;
+  sunCorona.raycast = function () {};
+  sunMesh.add(sunCorona);
 
   yield [0.3, 'Creando el sistema solar…'];
   /* ================= Planetas ================= */
   var PLANETS = [
-    { name: 'Mercurio', type: 'Planeta rocoso · 1.º desde el Sol', mode: 1, radius: 8, orbit: 1020, angle: 2.85, incl: 0.03,
-      tilt: 0.001, spin: 0.010, seed: 31.7, tex: __TEX[1], texPrio: 6, sea: 0.5, freq: 2.6, ice: 2, clouds: 0, clarity: 0.45, bump: 0.22, micro: 0.02, limb: 0.18, seg: 72, atmo: 0x000000, atmoStrength: 0,
-      deep: 0x4a4540, shallow: 0x9a938a, coast: 0xb0a89c, low: 0x6e675e, high: 0xc4bcb0, rock: 0x3a352f, snow: 0xd8d2c8,
-      dot: '#b0a89c', desc: 'El más pequeño y el más cercano al Sol: un mundo gris cubierto de cráteres, sin atmósfera que lo proteja.',
+    { name: 'Mercurio', type: 'Planeta rocoso · 1.º desde el Sol', mode: 1, mercury: 1, radius: 8, orbit: 1020, angle: 2.85, incl: 0.03,
+      tilt: 0.001, spin: 0.010, seed: 31.7, tex: __TEX[1], texPrio: 6, sea: 0.5, freq: 2.6, ice: 2, clouds: 0, clarity: 0.24, bump: 0.22, bumpLod: 1.25, micro: 0, limb: 0.30, seg: 96, atmo: 0x000000, atmoStrength: 0,
+      deep: 0x3d3630, shallow: 0x8d8174, coast: 0xa39685, low: 0x5f564c, high: 0xb8ab99, rock: 0x2e2925, snow: 0xd6cbb8,
+      dot: '#a39685', desc: 'El más pequeño y el más cercano al Sol: un mundo gris cubierto de cráteres, sin atmósfera que lo proteja.',
       data: '167 °C de media · gravedad 0,38 g · sin lunas · 88 días por vuelta' },
     { name: 'Venus', type: 'Planeta rocoso · 2.º desde el Sol', mode: 4, radius: 14, orbit: 1542, angle: 1.75, incl: 0.012,
-      tilt: 0.05, spin: -0.006, seed: 17.9, tex: __TEX[2], texPrio: 5, sea: 0.5, freq: 2.0, ice: 2, clouds: 0, clarity: 0.14, micro: 0.008, limb: 0.20, seg: 72, atmo: 0xffd98a, atmoStrength: 1.0, atmoScale: 1.045, atmoSunset: 0.85,
+      tilt: 0.05, spin: -0.006, seed: 17.9, tex: __TEX[2], texPrio: 5, sea: 0.5, freq: 2.0, ice: 2, clouds: 0, clarity: 0.30, micro: 0, limb: 0.26, seg: 96, atmo: 0xffd98a, atmoStrength: 1.0, atmoScale: 1.045, atmoSunset: 0.85,
       deep: 0xb87f2e, shallow: 0xe8c47a, coast: 0xf4e0aa, low: 0xd9a84e, high: 0xf8ecc8, rock: 0xa8742e, snow: 0xfbf0d0,
       dot: '#e8c47a', desc: 'Un horno envuelto en nubes amarillas. Gira al revés que los demás y es el planeta más caliente del sistema.',
       data: '464 °C · gravedad 0,9 g · sin lunas · 225 días por vuelta' },
@@ -3485,6 +3824,10 @@
   var bodies = [{
     name: 'Sol', type: 'Estrella', radius: SUN_R, orbit: 0, angle: 0, incl: 0,
     group: sunMesh, mesh: sunMesh, dot: '#ffb84d',
+    /* mismo encuadre cercano que los planetas (3,5 radios en
+       vertical): a 4,4 se veía pequeño, como si fuera menor que
+       ellos; su corona y protuberancias quedan alrededor del limbo */
+    closeArrival: true,
     desc: 'El corazón del sistema. Todo lo demás gira a su alrededor.',
     data: '5.500 °C en superficie · 8 planetas',
     pos: new THREE.Vector3(0, 0, 0)
@@ -3576,7 +3919,7 @@
       name: cfg.name, type: cfg.type, radius: cfg.radius, orbit: cfg.orbit,
       angle: cfg.angle, incl: cfg.incl, group: group, mesh: mesh, cloud: cloudMesh,
       spin: cfg.spin, dot: cfg.dot, desc: cfg.desc, data: cfg.data,
-      ringOuter: cfg.ringOuter || 0,
+      ringOuter: cfg.ringOuter || 0, closeArrival: true,
       orbitSpeed: 760 / Math.pow(cfg.orbit, 1.5),
       pos: new THREE.Vector3()
     };
@@ -5064,6 +5407,7 @@
       chipClass: cfg.chipClass, chipIcon: cfg.chipIcon, chipIconClass: cfg.chipIconClass || '',
       lyMillions: cfg.lyMillions, warpDur: cfg.warpDur, backDur: cfg.backDur,
       panelId: cfg.panelId, arrivalRadius: cfg.arrivalRadius,
+      closeArrival: !!cfg.closeArrival,
       minOrbit: cfg.minOrbit || 0, maxOrbit: cfg.maxOrbit || 0,
       viewLift: cfg.viewLift == null ? 0.26 : cfg.viewLift,
       warpTitle: cfg.warpTitle, warpNote: cfg.warpNote,
@@ -5575,7 +5919,8 @@
       radius: 22, group: d.group, mesh: mesh, fades: fades, pos: d.pos,
       chipClass: 'chip-proxima', chipIcon: '🌍', accent: '#5fd8c8',
       lyMillions: 0.00000424, warpDur: 5, backDur: 4, panelId: 'proximaPanel',
-      arrivalRadius: 150, minOrbit: 46, viewLift: 0.30, camOrbitSpeed: 0.007,
+      arrivalRadius: 150, closeArrival: true,
+      minOrbit: 46, viewLift: 0.30, camOrbitSpeed: 0.007,
       warpTitle: 'Viajando a Próxima Centauri b',
       warpNote: 'El exoplaneta más cercano: solo 4,24 años luz',
       distanceLabel: '4,24 años luz',
@@ -5682,6 +6027,7 @@
       chipClass: cfg.chipClass, chipIcon: cfg.chipIcon, accent: cfg.accent,
       lyMillions: cfg.lyMillions, warpDur: cfg.warpDur, backDur: cfg.backDur,
       panelId: cfg.panelId, arrivalRadius: cfg.arrivalRadius,
+      closeArrival: true,
       minOrbit: R * 2.1, viewLift: 0.30, camOrbitSpeed: 0.007,
       warpTitle: cfg.warpTitle, warpNote: cfg.warpNote,
       distanceLabel: cfg.distanceLabel, desc: cfg.desc, data: cfg.data,
@@ -5771,7 +6117,7 @@
       fades: fades, pos: d.pos,
       chipClass: 'chip-trappist', chipIcon: '🔴', accent: '#ff9a5c',
       lyMillions: 0.0000395, warpDur: 6.5, backDur: 5, panelId: 'trappistPanel',
-      arrivalRadius: mobileArrival ? 1080 : 660, minOrbit: 330, viewLift: 0.22,
+      arrivalRadius: mobileArrival ? 960 : 560, minOrbit: 330, viewLift: 0.22,
       camOrbitSpeed: 0.004,
       warpTitle: 'Viajando a TRAPPIST-1',
       warpNote: 'Siete planetas como la Tierra, a 39,5 años luz',
@@ -7167,6 +7513,7 @@
       radius: 4.6, orbit: 0, angle: 0, incl: 0, group: group, mesh: mesh,
       dot: '#c9c2b8', chipIcon: '🌙', chipIconClass: '', chipOrder: 3.5,
       arrivalRadius: 36, minOrbit: 9, viewLift: 0.16, camOrbitSpeed: 0.010,
+      closeArrival: true,
       desc: 'Nuestro satélite: esfera gris de cráteres y mares oscuros, con la Tierra azul en su cielo.',
       data: '384.400 km de la Tierra · se aleja 3,8 cm cada año',
       panelItems: [
@@ -7231,6 +7578,7 @@
       radius: 6.5, orbit: 8418, angle: 0.9, incl: 0.16, group: group, mesh: mesh,
       cloud: null, spin: 0.008, dot: '#d8b48f', chipOrder: 9,
       arrivalRadius: 54, minOrbit: 11, viewLift: 0.16, camOrbitSpeed: 0.012,
+      closeArrival: true,
       orbitSpeed: 760 / Math.pow(8418, 1.5),
       desc: 'Un mundo marrón-rojizo con un corazón de hielo claro: un glaciar de nitrógeno.',
       data: 'Planeta enano · año de 248 años terrestres · visitado en 2015',
@@ -7391,7 +7739,7 @@
     var parent = bodyByName(cfg.parent);
     var group = new THREE.Group();
     scene.add(group);
-    var mesh = new THREE.Mesh(sphereGeo(cfg.radius, 56), planetMaterial(cfg.mat));
+    var mesh = new THREE.Mesh(sphereGeo(cfg.radius, cfg.seg || 56), planetMaterial(cfg.mat));
     group.add(mesh);
     if (cfg.atmoShell) {
       var shell = new THREE.Mesh(
@@ -7494,9 +7842,12 @@
     name: 'Europa', parent: 'Júpiter', type: 'Luna de Júpiter · océano bajo el hielo',
     radius: 8, dist: 218, incl: 0.015, angle: 5.1, speed: 0.020, spin: 0.012,
     dot: '#ecd9c2', chipClass: 'chip-europa', chipIcon: '🧊', orbitColor: 0xd8c4a8,
-    arrivalRadius: 47, minOrbit: 15, lift: 0.18,
+    arrivalRadius: 47, minOrbit: 15, lift: 0.18, seg: 96,
     atmoShell: { scale: 1.03, color: 0xbcd8f0, strength: 0.28, sunset: 0.15 },
-    mat: { mode: 2, seed: 1610, sea: 0.5, freq: 2.6, ice: 0.9, bump: 0.10, micro: 0.02, clarity: 0.42, spec: 0.55,
+    /* mapa 4096×2048 reprocesado (detalle realzado sin halos) +
+       relieve por gradiente de textura y red fina de fracturas en
+       el shader (uEuropa): de cerca se define, sin pixelar */
+    mat: { mode: 2, seed: 1610, sea: 0.5, freq: 2.6, ice: 0.9, bump: 0.16, micro: 0.03, clarity: 0.48, spec: 0.55, europa: 1,
       tex: __TEX[23], texPrio: 4,
       deep: 0x8a5a3c, shallow: 0xe8dcc8, coast: 0xc89878, low: 0xdccbb2,
       high: 0xf4ecdc, rock: 0x6e4530, snow: 0xffffff, atmo: 0xcfe4f4 },
@@ -7513,9 +7864,13 @@
     name: 'Encélado', parent: 'Saturno', type: 'Luna de Saturno · géiseres de agua',
     radius: 5.5, dist: 168, incl: 0.03, angle: 0.7, speed: 0.030, spin: 0.014,
     dot: '#cfeaf8', chipClass: 'chip-enceladus', chipIcon: '💧', orbitColor: 0x9fd4ee,
-    arrivalRadius: 36, minOrbit: 11, lift: 0.34,
+    arrivalRadius: 36, minOrbit: 11, lift: 0.34, seg: 96,
     atmoShell: { scale: 1.04, color: 0xa8dcf8, strength: 0.42, sunset: 0.2 },
-    mat: { mode: 1, seed: 2005.5, sea: 0.5, freq: 3.0, ice: 2, bump: 0.14, micro: 0.02, clarity: 0.40, spec: 0.65,
+    /* mapa Cassini 4096×2048 reprocesado (mosaico global USGS
+       Schenk 2024, detalle realzado sin halos) + relieve por
+       gradiente de textura y hielo azulado en el shader
+       (uEnceladus): de cerca se define, sin pixelar */
+    mat: { mode: 1, seed: 2005.5, sea: 0.5, freq: 3.0, ice: 2, bump: 0.18, micro: 0.03, clarity: 0.50, spec: 0.60, enceladus: 1,
       tex: __TEX[24], texPrio: 5,
       deep: 0x7a94a8, shallow: 0xdcecf4, coast: 0xbcd8e8, low: 0xaecadb,
       high: 0xf2f9fc, rock: 0x54707f, snow: 0xffffff, atmo: 0xa8dcf8 },
@@ -8453,10 +8808,42 @@
 
   yield [0.9, 'Preparando controles…'];
   /* ================= Estado de vuelo ================= */
+  /* Encuadre de llegada del viaje rápido al Sol, los planetas, Plutón, la Luna
+     y los exoplanetas individuales (Próxima b, K2-18 b, Kepler-186 f,
+     HD 189733 b, 51 Pegasi b y Kepler-16 b, que antes quedaban a
+     6-6,9 radios y se veían pequeños; TRAPPIST-1 es un sistema de
+     siete planetas y solo se acerca un poco, para no recortar los
+     de los extremos):
+     antes quedaban a 4,4 radios —la Tierra al empezar, a 5,3— y se
+     veían pequeños, sin apreciarse el detalle. Con las capturas de
+     Walter (22-12-2026) como referencia —Tierra de 96.750 a
+     60.886 km y Mercurio de 40.800 a 29.826 km en el teléfono— la
+     llegada queda a 3,5 radios en vertical, ocupando casi todo el
+     ancho. En horizontal (PC) el mismo encuadre se ve bajo, así que
+     se acerca a 2,9 radios para que el planeta llene parecido la
+     altura sin tapar los controles; entre ambos se interpola según
+     la proporción de la ventana, sin saltos en tabletas o al girar.
+     Los anillos guardan la misma proporción que antes (1,9/4,4 del
+     factor), para que Saturno no se coma la cámara. Esto es solo el
+     encuadre de la llegada automática: la zona de captura del vuelo
+     manual (orbitArrival / manualGuideArrival) conserva sus 4,4
+     radios, para no hacer más difícil quedar orbitando a mano. */
+  function fastArrivalRadius(body) {
+    if (!body.closeArrival) {
+      return body.arrivalRadius ||
+        Math.max(body.radius * 4.4,
+          body.ringOuter ? body.ringOuter * 1.9 : 0);
+    }
+    var aspect = window.innerWidth / Math.max(window.innerHeight, 1);
+    var k = THREE.MathUtils.clamp((aspect - 0.6) / 0.8, 0, 1);
+    var factor = 3.5 - k * 0.6;
+    return Math.max(body.radius * factor,
+      body.ringOuter ? body.ringOuter * factor * (1.9 / 4.4) : 0);
+  }
   var state = {
     target: bodies[3],        /* Tierra */
     orbiting: true,
-    orbitRadius: bodies[3].radius * 5.3,
+    orbitRadius: fastArrivalRadius(bodies[3]),
     orbitTheta: 0, orbitPhi: 1.15,
     freeLook: false,
     travel: null,
@@ -8980,8 +9367,7 @@
     var k = Math.min(tr.t / tr.dur, 1);
     var e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
     var body = tr.body;
-    var endRadius = body.arrivalRadius ||
-      Math.max(body.radius * 4.4, body.ringOuter ? body.ringOuter * 1.9 : 0);
+    var endRadius = fastArrivalRadius(body);
     _v1.copy(body.pos).addScaledVector(arrivalOffsetDir(body), endRadius);
     camera.position.lerpVectors(tr.fromPos, _v1, e);
     camera.position.y += Math.sin(e * Math.PI) * endRadius * 0.35;
@@ -9170,7 +9556,9 @@
     hideDeepUI();
     centerBtn.style.display = 'none';
     var endRadius = mode === 'out'
-      ? destBody.arrivalRadius
+      ? (destBody.closeArrival ? fastArrivalRadius(destBody)
+         : destBody.arrivalRadius)
+      : destBody.closeArrival ? fastArrivalRadius(destBody)
       : Math.max(destBody.radius * 5.3, destBody.ringOuter ? destBody.ringOuter * 1.9 : 0);
     var endPos = destBody.pos.clone().addScaledVector(arrivalOffsetDir(destBody), endRadius);
     var pathDir = endPos.clone().sub(camera.position).normalize();
@@ -9464,9 +9852,9 @@
     applySolarScale(0.004, 1);
     applySolarFade(0);
     applyZoomGalaxyFade(1, 1);
-    var endRadius = destBody.arrivalRadius ||
-      Math.max(destBody.radius * 5.3,
-               destBody.ringOuter ? destBody.ringOuter * 1.9 : 0);
+    var endRadius = destBody.closeArrival ? fastArrivalRadius(destBody)
+      : Math.max(destBody.radius * 5.3,
+                 destBody.ringOuter ? destBody.ringOuter * 1.9 : 0);
     var altKm = Math.max(endRadius - destBody.radius, 1) * KM_PER_UNIT;
     state.zoom = {
       dir: 'in', body: destBody, origin: viaLacteaBody, t: 0,
@@ -10077,7 +10465,7 @@
     state.target = bodies[3]; /* Tierra */
     state.orbiting = true;
     state.freeLook = false;
-    placeInOrbit(bodies[3], bodies[3].radius * 5.3);
+    placeInOrbit(bodies[3], fastArrivalRadius(bodies[3]));
     setInfo(bodies[3]);
     hideDeepUI();
     applySolarFade(1);
@@ -10478,7 +10866,7 @@
   /* destinos de «Mi nave» donde orbitar habilita desplegar/recoger */
   var ORBIT_ACTION_BODIES = {
     'Luna': 1, 'Asteroide Bennu': 1, 'Marte': 1, 'Mercurio': 1,
-    'Venus': 1, 'Cometa Halley': 1, 'Júpiter': 1, 'Cometa 67P': 1,
+    'Venus': 1, 'Júpiter': 1,
     'Europa': 1, 'Saturno': 1, 'Urano': 1, 'Titán': 1, 'Encélado': 1,
     'Neptuno': 1, 'Plutón': 1, 'Próxima Centauri b': 1
   };
@@ -10631,8 +11019,8 @@
   yield [0.96, 'Preparando tu nave…'];
   /* ================= Juego: tu nave =================
      Capa de juego segura, sin cripto: una nave con niveles de motor,
-     tripulación desplegable en 22 destinos minables del simulador
-     —todos sus planetas (salvo la Tierra, tu casa), lunas, cometas,
+     tripulación desplegable en 20 destinos minables del simulador
+     —todos sus planetas (salvo la Tierra, tu casa), lunas,
      el asteroide Bennu, Plutón y los exoplanetas— que producen
      cristales con el tiempo (también mientras no estás, hasta 8 h);
      recogerlos exige viajar a cada destino y carga el mineral en la
@@ -10654,12 +11042,14 @@
      (gameAtPlanet). Empiezas en la Tierra y volver a ella es gratis;
      el viaje rápido y automático («Ir», y también los chips, el
      toque y las teclas) a TODO lo demás se desbloquea comprando su
-     «Viaje supersónico» con cristales. Solo los 22 destinos
+     «Viaje supersónico» con cristales. Solo los 20 destinos
      minables forman la ruta obligatoria secuencial (SONIC_CHAIN,
-     22 pasos): solo la siguiente mina se puede comprar, sin saltar
+     20 pasos): solo la siguiente mina se puede comprar, sin saltar
      elementos —tras la Luna va Bennu, sin peaje intermedio—. Todo
-     lo no minable es OPCIONAL y no bloquea esa ruta: las naves
-     (ISS, James Webb, Voyager 1), el Sol y las estrellas, los
+     lo no minable es OPCIONAL y no bloquea esa ruta: los cometas
+     Halley y 67P (hielo y polvo volátil en movimiento: se visitan,
+     no se minan; Bennu sí se mina, es un asteroide rocoso), las
+     naves (ISS, James Webb, Voyager 1), el Sol y las estrellas, los
      púlsares y magnetares, los agujeros negros, las nebulosas y
      cúmulos, las galaxias, la Vía Láctea, el borde del universo
      y el Big Bang se pueden comprar cuando quieras y en cualquier
@@ -10702,14 +11092,10 @@
       rate: 29,  cap: 116,  sonic: 225,   color: '#b0a89c' },
     { id: 'venus',    name: 'Venus',                    bodyName: 'Venus',
       rate: 36,  cap: 144,  sonic: 300,   color: '#e8c47a' },
-    { id: 'halley',   name: 'Halley · cometa',          bodyName: 'Cometa Halley',
-      rate: 44,  cap: 176,  sonic: 525,   color: '#bfe8ff' },
     { id: 'jupiter',  name: 'Júpiter',                  bodyName: 'Júpiter',
       rate: 53,  cap: 212,  sonic: 675,   color: '#d8b48a' },
     { id: 'europa',   name: 'Europa · luna de Júpiter', bodyName: 'Europa',
       rate: 64,  cap: 256,  sonic: 825,   color: '#ecd9c2' },
-    { id: 'cometa67p', name: '67P · cometa',            bodyName: 'Cometa 67P',
-      rate: 75,  cap: 300,  sonic: 1000,  color: '#c9bda9' },
     { id: 'saturno',  name: 'Saturno',                  bodyName: 'Saturno',
       rate: 88,  cap: 352,  sonic: 1225,  color: '#e8d9a8' },
     { id: 'titan',    name: 'Titán · luna de Saturno',  bodyName: 'Titán',
@@ -10751,9 +11137,7 @@
     marte:     ['Hematita', 'este óxido de hierro tiñe Marte de rojo; bajo el suelo también hay hielo de agua'],
     mercurio:  ['Azufre', 'su superficie es rica en azufre y en los cráteres polares, en sombra eterna, hay hielo'],
     venus:     ['Ácido sulfúrico', 'sus nubes son de este ácido; abajo, la superficie basáltica supera los 460 °C'],
-    halley:    ['Hielo de agua', 'su núcleo es hielo y polvo: al acercarse al Sol, el hielo se vuelve la cola'],
     jupiter:   ['Hidrógeno', 'no tiene superficie sólida; muy adentro, la presión lo vuelve metálico'],
-    cometa67p: ['Hielo y orgánicos', 'la sonda Rosetta halló agua y moléculas orgánicas, incluso el aminoácido glicina'],
     europa:    ['Sales del océano', 'bajo su corteza de hielo hay un océano salado que deja sales en la superficie'],
     saturno:   ['Hielo de los anillos', 'sus anillos son casi hielo de agua puro, en trozos de centímetros a metros'],
     urano:     ['Metano', 'este gas en su atmósfera le da el color azul verdoso'],
@@ -10770,15 +11154,18 @@
     kepler186: ['Roca y hierro', 'posible: mundo de tamaño terrestre en zona habitable; su composición aún no se conoce']
   };
   /* Precio del Viaje supersónico de cada destino OPCIONAL no
-     minable (los 22 minables llevan su precio en GAME_PLANETS),
-     por nombre del cuerpo en el simulador: naves, Sol y estrellas,
+     minable (los 20 minables llevan su precio en GAME_PLANETS),
+     por nombre del cuerpo en el simulador: cometas, naves, Sol y estrellas,
      púlsares y magnetares, agujeros negros, nebulosas y cúmulos,
      galaxias, Vía Láctea, borde del universo y Big Bang. Se
      compran en cualquier orden, cuando quieras, y nunca bloquean
      la ruta minera. La Tierra no está: empiezas ahí y volver es
      gratis. El Big Bang es el opcional más caro. */
   var SONIC_PRICES = {
-    /* sistema solar: el Sol y las naves no se minan, solo se visitan */
+    /* sistema solar: los cometas, el Sol y las naves no se minan,
+       solo se visitan (conservan su precio de cuando eran mina) */
+    'Cometa Halley': 525,
+    'Cometa 67P': 1000,
     'Estación Espacial Internacional': 75,
     'Telescopio James Webb': 170,
     'Sol': 400,
@@ -10811,7 +11198,7 @@
     'El borde del universo observable': 62500,
     'Big Bang': 67000
   };
-  /* La ruta minera obligatoria: solo los 22 destinos minables, en
+  /* La ruta minera obligatoria: solo los 20 destinos minables, en
      orden y sin saltos (Luna → Bennu → Marte → … → Kepler-186 f).
      Cada entrada es la clave de guardado (id de la mina). Solo la
      primera mina aún no comprada de esta lista se puede comprar.
@@ -10820,7 +11207,7 @@
      tenía opcionales comprados (p. ej. la ISS) los conserva. */
   var SONIC_CHAIN = [
     ['luna'], ['bennu'], ['marte'], ['mercurio'], ['venus'],
-    ['halley'], ['jupiter'], ['europa'], ['cometa67p'], ['saturno'],
+    ['jupiter'], ['europa'], ['saturno'],
     ['titan'], ['encelado'], ['urano'], ['neptuno'], ['pluton'],
     ['proxima'], ['pegasi51'], ['hd189733'], ['trappist'], ['k218'],
     ['kepler16'], ['kepler186']
@@ -10960,10 +11347,23 @@
           (savedGame.sonic[pl.id] || savedGame.sonic[pl.bodyName]));
       });
       /* viajes supersónicos del resto de destinos, guardados por nombre;
-         un guardado anterior a esta regla simplemente no los trae */
+         un guardado anterior a esta regla simplemente no los trae.
+         Halley y 67P eran minas y guardaban por su id: quien ya
+         tenía su viaje lo conserva como opcional, su tripulación
+         queda libre (ya no cuenta como desplegada) y el mineral que
+         tuviera almacenado se le abona en cristales, sin perderse */
       Object.keys(SONIC_PRICES).forEach(function (name) {
-        game.sonic[name] = !!(savedGame.sonic && savedGame.sonic[name]);
+        game.sonic[name] = !!(savedGame.sonic &&
+          (savedGame.sonic[name] ||
+           (name === 'Cometa Halley' && savedGame.sonic.halley) ||
+           (name === 'Cometa 67P' && savedGame.sonic.cometa67p)));
       });
+      if (savedGame.stored && savedGame.stored.halley) {
+        game.res += Math.floor(gameNum(savedGame.stored.halley, 0, 176, 0));
+      }
+      if (savedGame.stored && savedGame.stored.cometa67p) {
+        game.res += Math.floor(gameNum(savedGame.stored.cometa67p, 0, 300, 0));
+      }
       /* si el guardado trajera más desplegados que tripulación, se recorta */
       for (var gi = GAME_PLANETS.length - 1; crewSum > game.crewTotal && gi >= 0; gi--) {
         var cut = Math.min(game.crew[GAME_PLANETS[gi].id], crewSum - game.crewTotal);
@@ -11047,7 +11447,7 @@
      roca excavada y el polvo propio de cada mundo.
      En los gigantes sin superficie la planta flota sobre las nubes
      con aerostatos e impulsores; en Saturno cosecha el hielo de los
-     anillos; en cometas y Bennu va anclada con patas y cables; en
+     anillos; en Bennu va anclada con patas y cables; en
      TRAPPIST-1 hay un sitio en cada mundo habitable (e, f y g).
      La maquinaria se crea solo al acercarse a un mundo minado, se
      apaga lejos o sin tripulación y gira con la superficie, así que
@@ -11064,9 +11464,7 @@
     marte:     { r: 11,   u: 0.64, kind: 'surface', plume: 0xd89a72 },
     mercurio:  { r: 8,    u: 0.50, kind: 'surface', plume: 0xa89f92 },
     venus:     { r: 14,   u: 0.82, kind: 'float',   plume: 0xe8c47a },
-    halley:    { r: 5.0,  u: 0.74, kind: 'anchor',  plume: 0xcfe4f2 },
     jupiter:   { r: 38,   u: 2.15, kind: 'float',   plume: 0xe8d3ac },
-    cometa67p: { r: 6.5,  u: 0.66, kind: 'anchor',  plume: 0xcfe4f2 },
     europa:    { r: 8,    u: 0.52, kind: 'ice',     plume: 0xeaf6ff },
     saturno:   { r: 32,   u: 1.85, kind: 'ring',    plume: 0xf2e2bc },
     urano:     { r: 22,   u: 1.28, kind: 'float',   plume: 0xbfe6ea },
@@ -12137,15 +12535,6 @@
     var baseLon = (hash % 628) / 100;
     var lats = [0.30, -0.24, 0.48];
     var scales = [1, 0.86, 0.76];
-    /* 67P: un sitio en cada lóbulo y otro en el cuello */
-    var cometSpots = [
-      { pos: new THREE.Vector3(-4.6, 4.85, 0.4),
-        up: new THREE.Vector3(-0.28, 1, 0.12), s: 1 },
-      { pos: new THREE.Vector3(5.6, 5.05, -0.3),
-        up: new THREE.Vector3(0.22, 1, -0.10), s: 0.8 },
-      { pos: new THREE.Vector3(0.7, 3.15, 3.1),
-        up: new THREE.Vector3(0.05, 0.72, 0.68), s: 0.68 }
-    ];
     var trapRadii = [8.5, 9.5, 10];
     for (var i = 0; i < 3; i++) {
       var site = buildMiningSite(pl, style, mats, i, hash + i * 7919);
@@ -12159,11 +12548,6 @@
           .multiplyScalar(trapRadii[i] * 0.998);
         quat.setFromUnitVectors(new THREE.Vector3(0, 1, 0),
           pos.clone().normalize());
-      } else if (pl.id === 'cometa67p') {
-        pos.copy(cometSpots[i].pos);
-        quat.setFromUnitVectors(new THREE.Vector3(0, 1, 0),
-          cometSpots[i].up.clone().normalize());
-        scaleMul = cometSpots[i].s;
       } else if (style.kind === 'ring') {
         var lon = baseLon + i * 2.094;
         var radial = new THREE.Vector3(Math.cos(lon), 0, Math.sin(lon));
@@ -12483,7 +12867,7 @@
 
   /* El Viaje supersónico de un destino: clave de guardado, precio,
      si ya es tuyo y si se puede comprar ahora. La Tierra devuelve
-     null: empiezas ahí y volver a casa siempre es gratis. Los 22
+     null: empiezas ahí y volver a casa siempre es gratis. Los 20
      minables guardan por su id (como hasta ahora) y solo se compra
      el siguiente de la ruta; el resto guarda por nombre del cuerpo,
      es opcional no minable y se compra en cualquier orden. */
@@ -12558,7 +12942,7 @@
     var info = sonicInfoBigBang();
     return info.owned ? null : info;
   };
-  /* Progreso de la ruta minera (x/22): los opcionales comprados no
+  /* Progreso de la ruta minera (x/20): los opcionales comprados no
      cuentan aquí, porque no forman parte de la ruta obligatoria */
   function sonicUnlockedCount() {
     var n = 0;
@@ -14456,16 +14840,12 @@
     bootSetProgress(0.14, 'Preparando el motor 3D…');
     /* Despliegue dividido: motor y texturas viven en assets/ y se
        descargan en paralelo tras la pantalla de carga, sin bloquear
-       el primer pintado. La textura lunar 4K va en tex8–tex12 y se
-       ensambla aquí, tras cargar todo, para que ningún archivo
-       anterior la sobrescriba. Los mapas 4K de la Tierra (día/noche/
-       nubes + especular/normal) van en tex13–tex15 como __TEX[33..37]. */
-    var files = ['/assets/three.js', '/assets/tex1.js', '/assets/tex2.js',
-      '/assets/tex3.js', '/assets/tex4.js', '/assets/tex5.js',
-      '/assets/tex6.js', '/assets/tex7.js', '/assets/tex8.js',
-      '/assets/tex9.js', '/assets/tex10.js', '/assets/tex11.js',
-      '/assets/tex12.js', '/assets/tex13.js', '/assets/tex14.js',
-      '/assets/tex15.js'];
+       el primer pintado. La textura lunar 4K va en tex8–tex12, los
+       mapas 4K de la Tierra en tex13–tex15 (__TEX[33..37]) y las
+       texturas 4K de Venus (tex16), Europa (tex17–tex19) y
+       Encélado (tex20–tex23) se ensamblan aquí, tras cargar todo,
+       para que ningún archivo anterior las sobrescriba. */
+    var files = ['/assets/three.js', '/assets/tex1.js', '/assets/tex2.js', '/assets/tex3.js', '/assets/tex4.js', '/assets/tex5.js', '/assets/tex6.js', '/assets/tex7.js', '/assets/tex8.js', '/assets/tex9.js', '/assets/tex10.js', '/assets/tex11.js', '/assets/tex12.js', '/assets/tex13.js', '/assets/tex14.js', '/assets/tex15.js', '/assets/tex16.js', '/assets/tex17.js', '/assets/tex18.js', '/assets/tex19.js', '/assets/tex20.js', '/assets/tex21.js', '/assets/tex22.js', '/assets/tex23.js'];
     var pending = files.length, failed = false;
     files.forEach(function (src) {
       var el = document.createElement('script');
@@ -14485,6 +14865,12 @@
           __TEX[20] = 'data:image/webp;base64,' + window.__MOON0 +
             window.__MOON1 + window.__MOON2 + window.__MOON3 +
             window.__MOON4;
+          __TEX[2] = 'data:image/webp;base64,' + window.__VENUS0;
+          __TEX[23] = 'data:image/webp;base64,' + window.__EUROPA0 +
+            window.__EUROPA1 + window.__EUROPA2;
+          __TEX[24] = 'data:image/webp;base64,' + window.__ENCELADUS0 +
+            window.__ENCELADUS1 + window.__ENCELADUS2 +
+            window.__ENCELADUS3;
           bootSetProgress(0.2, 'Creando el sistema solar…');
           bootSchedule();
         }
