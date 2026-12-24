@@ -11,8 +11,8 @@
      se descarga después, gradual y en segundo plano, ya dentro
      del juego (ver la cola de texturas y TEX_SPLIT).
      En Netlify el juego vive en /jugar/ y sus archivos en
-     /assets/ (three.js + tex1.js…tex35.js): ahí lo esencial es
-     three.js + tex1.js (Sol) + tex2.js (Tierra); tex3–tex35 son
+     /assets/ (three.js + tex1.js…tex46.js): ahí lo esencial es
+     three.js + tex1.js (Sol) + tex2.js (Tierra); tex3–tex46 son
      diferidos y se piden de uno en uno según el destino. -->
 <script>
 (function () {
@@ -546,6 +546,18 @@
   .chip-ceres { background: linear-gradient(120deg, rgba(72,74,80,.88), rgba(28,30,38,.92)); border-color: rgba(205,214,228,.78); color: #eef2f8; font-weight: 700; box-shadow: 0 0 14px rgba(180,195,220,.34); }
   .chip-psyche { background: linear-gradient(120deg, rgba(110,72,44,.88), rgba(40,30,26,.94)); border-color: rgba(255,196,140,.82); color: #fff1e0; font-weight: 700; box-shadow: 0 0 14px rgba(235,165,105,.4); }
   .chip-eris { background: linear-gradient(120deg, rgba(120,116,122,.82), rgba(44,46,62,.92)); border-color: rgba(245,242,248,.85); color: #ffffff; font-weight: 700; box-shadow: 0 0 14px rgba(235,232,245,.4); }
+  /* Pack de 6: Vesta basalto, Fobos regolito, Calisto hielo viejo,
+     Caronte gris rojizo, 55 Cancri e carbono, Kepler-452 b primo mayor */
+  .chip-vesta { background: linear-gradient(120deg, rgba(96,84,72,.88), rgba(36,32,30,.92)); border-color: rgba(232,216,196,.8); color: #faf2e6; font-weight: 700; box-shadow: 0 0 14px rgba(215,195,170,.36); }
+  .chip-phobos { background: linear-gradient(120deg, rgba(92,72,58,.88), rgba(34,28,26,.92)); border-color: rgba(226,198,172,.8); color: #f8efe4; font-weight: 700; box-shadow: 0 0 14px rgba(210,180,150,.36); }
+  .chip-callisto { background: linear-gradient(120deg, rgba(74,70,66,.9), rgba(28,30,38,.94)); border-color: rgba(240,238,232,.82); color: #ffffff; font-weight: 700; box-shadow: 0 0 14px rgba(225,222,215,.4); }
+  .chip-charon { background: linear-gradient(120deg, rgba(104,66,58,.88), rgba(36,34,44,.92)); border-color: rgba(238,200,186,.8); color: #fdf0ea; font-weight: 700; box-shadow: 0 0 14px rgba(225,175,160,.38); }
+  .chip-cancri55 { background: linear-gradient(120deg, rgba(24,20,22,.94), rgba(120,44,10,.88)); border-color: rgba(255,178,110,.85); color: #fff0e0; font-weight: 700; box-shadow: 0 0 14px rgba(255,140,60,.44); }
+  .chip-kepler452 { background: linear-gradient(120deg, rgba(16,72,80,.84), rgba(84,64,20,.72)); border-color: rgba(140,232,220,.8); color: #eafffa; font-weight: 700; box-shadow: 0 0 14px rgba(110,220,205,.38); }
+  .chip-vesta.active, .chip-phobos.active, .chip-callisto.active,
+  .chip-charon.active, .chip-cancri55.active, .chip-kepler452.active {
+    border-color: #fff; color: #fff; filter: brightness(1.35);
+  }
   .chip-io.active, .chip-ganymede.active, .chip-triton.active,
   .chip-ceres.active, .chip-psyche.active, .chip-eris.active {
     border-color: #fff; color: #fff; filter: brightness(1.35);
@@ -1684,7 +1696,7 @@
       <p id="controlsHint">🖐 Arrastra · pellizca · +/− · espacio</p>
       <p id="texCredit">Texturas: <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a>
         (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>) ·
-        Fotos: NASA/ESA · Mapas: Cassini/Galileo/Voyager/Dawn (NASA/JPL/USGS) · Ganímedes: Askaniy (CC BY-SA 3.0)</p>
+        Fotos: NASA/ESA · Mapas: Cassini/Galileo/Voyager/Viking/Dawn/New Horizons (NASA/JPL/USGS) · Ganímedes y Calisto: Askaniy (CC BY-SA 3.0)</p>
     </div>
     <button id="gearBtn" type="button" aria-label="Ajustes" aria-haspopup="true"
             aria-expanded="false" aria-controls="settingsPanel">
@@ -1895,7 +1907,7 @@
   <div id="gameStats">
     <div class="stat statWallet"><span class="statVal" id="statWallet">◆ 25</span><span class="statLbl">cristales</span></div>
     <div class="stat"><span class="statVal" id="statCrew">👥 3/3</span><span class="statLbl">libres</span></div>
-    <div class="stat statSonicBox"><span class="statVal" id="statSonic">⚡ 0/26</span><span class="statLbl">ruta minera</span></div>
+    <div class="stat statSonicBox"><span class="statVal" id="statSonic">⚡ 0/32</span><span class="statLbl">ruta minera</span></div>
     <div class="stat statMotorBox"><span class="statVal" id="statMotor">⚙ Nv. 1</span><span class="statLbl" id="statMotorLbl">×0,25</span></div>
   </div>
   <div id="miningView">
@@ -1909,7 +1921,7 @@
       <summary>¿Cómo se juega?</summary>
       <p>🌍 Empiezas en la Tierra · volver: gratis<br>
       ⛏ Empieza en la <b>Luna</b>: viaje ◆10<br>
-      ⚡ Ruta minera <b>en orden, sin saltos</b>: solo la siguiente de las <b>26 minas</b> se puede comprar<br>
+      ⚡ Ruta minera <b>en orden, sin saltos</b>: solo la siguiente de las <b>32 minas</b> se puede comprar<br>
       ✨ Halley, 67P, ISS, Webb, Voyager, estrellas, púlsares, agujeros negros, nebulosas, galaxias, Vía Láctea y Big Bang: <b>opcionales</b>, en cualquier orden; no minan ni bloquean<br>
       🧭 Volar a mano con <b>+</b> y <b>⟳ Orbitar</b> sirve para visitar; para minar, primero su viaje<br>
       👥 Estando ahí: despliega, retira y recoge el mineral a tu 📦 bodega<br>
@@ -2172,7 +2184,11 @@
     'assets/tex/ceres0.webp': { files: [31, 32, 33],
       parts: ['__CERES0', '__CERES1', '__CERES2'] },
     'assets/tex/psyche0.webp': { files: [34], parts: ['__PSYCHE0'] },
-    'assets/tex/eris0.webp': { files: [35], parts: ['__ERIS0'] }
+    'assets/tex/eris0.webp': { files: [35], parts: ['__ERIS0'] },
+    'assets/tex/callisto0.webp': { files: [36, 37, 38, 39], parts: ['__CALLISTO0', '__CALLISTO1', '__CALLISTO2', '__CALLISTO3'] },
+    'assets/tex/phobos0.webp': { files: [40, 41, 42], parts: ['__PHOBOS0', '__PHOBOS1', '__PHOBOS2'] },
+    'assets/tex/vesta0.webp': { files: [43, 44, 45], parts: ['__VESTA0', '__VESTA1', '__VESTA2'] },
+    'assets/tex/charon0.webp': { files: [46], parts: ['__CHARON0'] }
   };
   var texSplitFiles = {}; /* n -> { ok, waiters } */
   function loadSplitFile(n, urgent, cb) {
@@ -3631,7 +3647,9 @@
     'europa.webp': 'Europa', 'enceladus.webp': 'Encélado',
     'io.webp': 'Ío', 'ganymede.webp': 'Ganímedes', 'triton.webp': 'Tritón',
     'ceres.webp': 'Ceres', 'psyche.webp': 'Asteroide Psyche',
-    'eris.webp': 'Eris', 'helix.webp': 'Nebulosa de la Hélice',
+    'eris.webp': 'Eris', 'vesta.webp': 'Vesta',
+    'phobos.webp': 'Fobos', 'callisto.webp': 'Calisto',
+    'charon.webp': 'Caronte', 'helix.webp': 'Nebulosa de la Hélice',
     'orion.webp': 'Cinturón de Orión',
     'sombrero.webp': 'Galaxia del Sombrero',
     'andromeda.webp': 'Galaxia de Andrómeda',
@@ -6958,6 +6976,56 @@
     ]
   });
 
+
+  /* 55 Cancri e: el planeta de carbono, arte científico como el
+     resto de exoplanetas (sin foto cercana posible) */
+  var cancri55Body = makeExoplanet({
+    name: '55 Cancri e', chipLabel: '55 Cancri e', type: 'Exoplaneta · planeta de carbono',
+    dir: new THREE.Vector3(-0.38, 0.62, -0.69), dist: 16600, radius: 26,
+    planet: exoCfg(2, 55.5, [0x140c08, 0x5e3a22, 0xd88a4a, 0x2e2018, 0x8a6a4e, 0x0e0a08, 0xf4dcc0, 0xff9a4d], { ice: 2, freq: 3.0, bump: 0.2, micro: 0.03, clarity: 0.42, spec: 0.55 }),
+    clouds: 0, atmoStrength: 0.7, spin: 0.03, heatGlow: 0xff7a2e,
+    stars: [{ back: 540, s: 250, u: 145, r: 15, color: 0xffe2b0 }],
+    chipClass: 'chip-cancri55', chipIcon: '💎', accent: '#ffb26e',
+    lyMillions: 0.000041, warpDur: 7, backDur: 5, panelId: 'cancri55Panel',
+    arrivalRadius: 170,
+    warpTitle: 'Viajando a 55 Cancri e',
+    warpNote: 'El planeta de carbono, a 41 años luz',
+    distanceLabel: '41 años luz',
+    desc: 'Una supertierra oscura de carbono pegada a su estrella: por dentro, la presión podría convertir ese carbono en diamante.',
+    data: '41 años luz · año de 18 horas · casi 2 veces la Tierra',
+    panelSub: 'El planeta de carbono',
+    panelItems: [
+      'A <b>41 años luz</b>, da la vuelta a su estrella en solo <b>18 horas</b> y su cara diurna supera los <b>2.000 °C</b>.',
+      'Su estrella es rica en <b>carbono</b>: el planeta podría estar hecho de grafito y, muy adentro, de <b>diamante</b>.',
+      'Es una <b>supertierra</b> de casi el doble de tamaño que la nuestra, descubierta en <b>2004</b>.',
+      'Aún no hay foto real: así podría verse, oscuro y brillante de calor.'
+    ]
+  });
+
+  /* Kepler-452 b: el primo mayor de la Tierra, cierre de la ruta */
+  var kepler452Body = makeExoplanet({
+    name: 'Kepler-452 b', chipLabel: 'Kepler-452 b', type: 'Exoplaneta · primo mayor de la Tierra',
+    dir: new THREE.Vector3(0.72, 0.55, -0.42), dist: 17000, radius: 25,
+    planet: exoCfg(8, 45.2, [0x06304e, 0x12708c, 0xc9ad72, 0x2e7a52, 0x8aa85e, 0x6b5a44, 0xf4f8fc, 0x6ad8c8], { ice: 0.9 }),
+    clouds: 0.65, atmoStrength: 0.85, spin: 0.02, lightS: -0.78,
+    stars: [{ back: 540, s: -250, u: 150, r: 15, color: 0xfff0d0 }],
+    chipClass: 'chip-kepler452', chipIcon: '🌍', accent: '#8ce8dc',
+    lyMillions: 0.0014, warpDur: 9.5, backDur: 6, panelId: 'kepler452Panel',
+    arrivalRadius: 168,
+    warpTitle: 'Viajando a Kepler-452 b',
+    warpNote: 'El primo mayor de la Tierra, a 1.400 años luz',
+    distanceLabel: '1.400 años luz',
+    desc: 'Un mundo rocoso en la zona habitable de una estrella casi gemela del Sol, solo que 1.500 millones de años más vieja.',
+    data: '1.400 años luz · año de 385 días · 1,6 veces la Tierra',
+    panelSub: 'El primo mayor de la Tierra',
+    panelItems: [
+      'Orbita una estrella <b>casi como el Sol</b> en su zona habitable, con un año de <b>385 días</b>: casi como el nuestro.',
+      'Mide <b>1,6 veces</b> la Tierra y su sistema es <b>1.500 millones de años</b> más viejo: un vistazo a nuestro futuro.',
+      'Está a <b>1.400 años luz</b> y fue anunciado en <b>2015</b> por el telescopio Kepler.',
+      'Aún no hay foto real: así podría verse, con océanos y nubes.'
+    ]
+  });
+
   /* HD 189733 b: azul, con lluvia de vidrio de lado */
   var hd189733Body = makeExoplanet({
     name: 'HD 189733 b', chipLabel: 'HD 189733 b', type: 'Exoplaneta · lluvia de vidrio',
@@ -8755,6 +8823,78 @@
     ]
   });
 
+
+  /* ---------- Pack de 6 (sistema solar): Fobos, Calisto y Caronte ----------
+     Mismo realismo: mosaicos reales 4096 (Viking/USGS en Fobos,
+     Galileo/Voyager en Calisto, New Horizons en Caronte —su sur en
+     noche polar va relleno con el tono del hielo, sin inventar
+     geografía, como el norte de Tritón—), llegada cercana y
+     maquinaria minera al desplegar tripulación. Texturas diferidas
+     con texPrio como el resto: no tocan el arranque esencial. */
+  var phobosBody = makeMoon({
+    name: 'Fobos', parent: 'Marte', type: 'Luna de Marte · la que caerá',
+    radius: 3.8, dist: 54, incl: 0.02, angle: 1.7, speed: 0.085, spin: 0.05,
+    dot: '#c8b096', chipClass: 'chip-phobos', chipIcon: '🥔', orbitColor: 0xc8a888,
+    arrivalRadius: 32, minOrbit: 10, lift: 0.24, seg: 72, closeArrival: true,
+    /* mosaico Viking 4096 (USGS, dominio público), teñido al pardo
+       grisáceo real de su regolito */
+    mat: { mode: 1, seed: 1877, sea: 0.5, freq: 3.2, ice: 2, bump: 0.24, micro: 0.035, clarity: 0.44, spec: 0.12,
+      tex: 'assets/tex/phobos0.webp', texPrio: 5,
+      deep: 0x2e2824, shallow: 0x9a8874, coast: 0xc0ac94, low: 0x6e5e4e,
+      high: 0xe2d4c2, rock: 0x1e1a16, snow: 0xf0e6d8, atmo: 0x000000 },
+    desc: 'Una papa de roca oscura llena de cráteres y surcos, girando tan cerca de Marte que un día se romperá y formará un anillo.',
+    data: 'Unos 22 km · vuelta a Marte en 7,7 horas · se acerca 1,8 m por siglo',
+    panelItems: [
+      'Mide unos <b>22 km</b> y su cráter <b>Stickney</b> ocupa casi la mitad de su cara: el golpe casi lo parte en dos.',
+      'Orbita tan cerca de Marte que da la vuelta en <b>7,7 horas</b>: sale por el oeste y se pone por el este, tres veces al día.',
+      'Se acerca a Marte <b>1,8 metros por siglo</b>; en unos 50 millones de años se romperá y formará un <b>anillo</b>.'
+    ]
+  });
+  phobosBody.mesh.scale.set(1.28, 0.86, 0.96); /* forma de papa real */
+
+  var callistoBody = makeMoon({
+    name: 'Calisto', parent: 'Júpiter', type: 'Luna de Júpiter · cráteres antiguos',
+    radius: 9.8, dist: 394, incl: 0.01, angle: 0.6, speed: 0.0095, spin: 0.007,
+    dot: '#d8d2c8', chipClass: 'chip-callisto', chipIcon: '⚪', orbitColor: 0xcfc8ba,
+    arrivalRadius: 58, minOrbit: 18, lift: 0.18, seg: 96, closeArrival: true,
+    atmoShell: { scale: 1.025, color: 0xc8d4e4, strength: 0.18, sunset: 0.15 },
+    /* mapa 4096 desde el mosaico Galileo/Voyager (Askaniy, CC BY-SA
+       3.0, como Ganímedes): hielo oscuro sembrado de cráteres */
+    mat: { mode: 1, seed: 1610.9, sea: 0.5, freq: 2.7, ice: 2, bump: 0.17, micro: 0.03, clarity: 0.46, spec: 0.3,
+      tex: 'assets/tex/callisto0.webp', texPrio: 5,
+      deep: 0x38342f, shallow: 0xa89c8c, coast: 0xd8cfc0, low: 0x6e6458,
+      high: 0xf2ece2, rock: 0x26221e, snow: 0xffffff, atmo: 0xc8d4e4 },
+    desc: 'La superficie más craterizada del sistema solar: hielo oscuro y viejo, salpicado de puntos brillantes, con Júpiter detrás.',
+    data: 'Casi como Mercurio · −139 °C · vuelta a Júpiter en 16,7 días',
+    panelItems: [
+      'Es el mundo con <b>más cráteres</b> del sistema solar: su superficie no se renueva desde hace <b>4.000 millones de años</b>.',
+      'Los puntos brillantes son <b>hielo limpio</b> asomando entre el material oscuro; el gran anillo es la cuenca <b>Valhalla</b>.',
+      'Bajo el hielo podría haber un <b>océano salado</b>, y es la luna galileana más tranquila para una base futura.'
+    ]
+  });
+
+  var charonBody = makeMoon({
+    name: 'Caronte', parent: 'Plutón', type: 'Luna de Plutón · su compañera',
+    radius: 4.2, dist: 36, incl: 0.05, angle: 2.9, speed: 0.02, spin: 0.012,
+    dot: '#c8b8ae', chipClass: 'chip-charon', chipIcon: '🌓', orbitColor: 0xc0a89c,
+    arrivalRadius: 31, minOrbit: 9, lift: 0.22, seg: 96, closeArrival: true,
+    atmoShell: { scale: 1.03, color: 0xd8c8c0, strength: 0.2, sunset: 0.2 },
+    /* mosaico New Horizons 4096 (PIA19866, dominio público): polo
+       norte rojizo de Mordor Macula; el sur, en noche polar durante
+       el sobrevuelo, va relleno pálido sin inventar geografía */
+    mat: { mode: 1, seed: 1978, sea: 0.5, freq: 2.8, ice: 2, bump: 0.16, micro: 0.03, clarity: 0.45, spec: 0.38,
+      tex: 'assets/tex/charon0.webp', texPrio: 6,
+      deep: 0x4a3c38, shallow: 0xb8a89e, coast: 0xdccfc4, low: 0x8a7a70,
+      high: 0xf4ece4, rock: 0x332a28, snow: 0xffffff, atmo: 0xd8c8c0 },
+    desc: 'La compañera de Plutón: hielo de agua gris con el polo norte rojizo y un cañón enorme que la parte en dos.',
+    data: 'Mitad que Plutón · vuelta en 6,4 días · −220 °C',
+    panelItems: [
+      'Es <b>más de la mitad</b> de grande que Plutón: juntos giran alrededor de un punto <b>fuera de Plutón</b>, como una pareja de baile.',
+      'Su polo norte rojizo, <b>Mordor Macula</b>, es material que escapó de Plutón y se congeló allí.',
+      'Un sistema de <b>cañones</b> la cruza de lado a lado: es de los más grandes del sistema solar.'
+    ]
+  });
+
   /* ---------- Cometa 67P: el pato de Rosetta ---------- */
   function mergeGeos(list) {
     var pos = [], nor = [], uv = [];
@@ -9078,6 +9218,46 @@
         'Su descubrimiento en <b>2005</b> obligó a reclasificar a <b>Plutón</b> como planeta enano.',
         'Es casi tan grande como Plutón, pero <b>más masivo</b>, y su año dura <b>557 años</b> terrestres.',
         'Su superficie es <b>hielo de metano</b> blanquísimo, que se congela y cae como escarcha.'
+      ],
+      pos: new THREE.Vector3()
+    };
+    mesh.userData.body = body;
+    bodies.push(body);
+    return body;
+  })();
+
+
+  /* Vesta: protoplaneta basáltico del cinturón, con el mosaico real
+     Dawn HAMO 4096 (USGS/NASA Trek, dominio público); su norte,
+     en sombra invernal durante el mapeo, va relleno craterizado
+     sin inventar geografía. Llegada cercana como el resto de minas. */
+  var vestaBody = (function () {
+    var group = new THREE.Group();
+    var tiltGroup = new THREE.Group();
+    tiltGroup.rotation.z = 0.12;
+    group.add(tiltGroup);
+    var mesh = new THREE.Mesh(sphereGeo(6.0, 96), planetMaterial({
+      mode: 1, seed: 1807, sea: 0.5, freq: 3.0, ice: 2, bump: 0.2, micro: 0.03, clarity: 0.47, spec: 0.16,
+      tex: 'assets/tex/vesta0.webp', texPrio: 5,
+      deep: 0x35302c, shallow: 0x9c8e7c, coast: 0xc4b49c, low: 0x6a5f52,
+      high: 0xe6dac6, rock: 0x221e1a, snow: 0xf4ecdc, atmo: 0x000000
+    }));
+    mesh.scale.set(1.06, 0.84, 1.02); /* achatado por la cuenca Rheasilvia */
+    tiltGroup.add(mesh);
+    scene.add(group);
+    var body = {
+      name: 'Vesta', chipLabel: 'Vesta', type: 'Asteroide gigante · cinturón principal',
+      radius: 6.4, orbit: 3050, angle: 4.2, incl: 0.12, group: group, mesh: mesh,
+      cloud: null, spin: 0.045, dot: '#c4b49c', chipClass: 'chip-vesta', chipIcon: '🪨',
+      arrivalRadius: 42, minOrbit: 12, viewLift: 0.16, camOrbitSpeed: 0.012,
+      hideBelowScale: 0.2, closeArrival: true,
+      orbitSpeed: 760 / Math.pow(3050, 1.5),
+      desc: 'Un protoplaneta de basalto con corteza, manto y núcleo de hierro: el segundo mundo más grande del cinturón de asteroides.',
+      data: 'Unos 525 km · año de 3,6 años · visitado por Dawn en 2011',
+      panelItems: [
+        'Tiene <b>corteza, manto y núcleo</b> como un planeta: es un <b>protoplaneta</b> que sobrevivió desde el origen del sistema solar.',
+        'La cuenca <b>Rheasilvia</b>, en su polo sur, mide 500 km y lo dejó achatado; sus fragmentos caen a la Tierra como <b>meteoritos HED</b>.',
+        'La sonda <b>Dawn</b> lo orbitó en 2011–2012 antes de seguir hasta Ceres.'
       ],
       pos: new THREE.Vector3()
     };
@@ -10064,12 +10244,14 @@
       'Mercurio', 'Venus', 'Tierra', 'Marte', 'Ceres', 'Júpiter', 'Saturno',
       'Urano', 'Neptuno', 'Plutón', 'Eris'] },
     { id: 'lunas', label: 'Lunas', icon: '🌙', items: [
-      'Luna', 'Ío', 'Europa', 'Ganímedes', 'Titán', 'Encélado', 'Tritón'] },
+      'Luna', 'Fobos', 'Ío', 'Europa', 'Ganímedes', 'Calisto', 'Titán',
+      'Encélado', 'Tritón', 'Caronte'] },
     { id: 'naves', label: 'Naves', icon: '🛰', items: [
       'Estación Espacial Internacional', 'Telescopio James Webb', 'Voyager 1'] },
     { id: 'exoplanetas', label: 'Exoplanetas', icon: '🌐', items: [
       'Próxima Centauri b', 'TRAPPIST-1', 'K2-18 b', 'Kepler-186 f',
-      'HD 189733 b', '51 Pegasi b', 'Kepler-16 b'] },
+      'HD 189733 b', '51 Pegasi b', 'Kepler-16 b', '55 Cancri e',
+      'Kepler-452 b'] },
     { id: 'agujeros', label: 'Agujeros negros', icon: '🕳', items: [
       'Sagitario A*', 'M87*', 'Gaia BH1', 'TON 618'] },
     { id: 'estrellas', label: 'Estrellas', icon: '⭐', items: [
@@ -10082,7 +10264,8 @@
       'Magnetar Swift J1818.0-1607', 'Magnetar SGR 1900+14',
       'Magnetar SGR 0526-66'] },
     { id: 'cometas', label: 'Cometas y asteroides', icon: '☄', items: [
-      'Cometa Halley', 'Cometa 67P', 'Asteroide Bennu', 'Asteroide Psyche'] },
+      'Cometa Halley', 'Cometa 67P', 'Asteroide Bennu', 'Asteroide Psyche',
+      'Vesta'] },
     { id: 'galaxias', label: 'Galaxias', icon: '🌌', items: [
       'La Vía Láctea', 'Galaxia de Andrómeda', 'Galaxia del Triángulo',
       'Galaxia del Sombrero'] },
@@ -11864,6 +12047,7 @@
     'Mercurio': 1, 'Venus': 1, 'Ceres': 1, 'Júpiter': 1, 'Ío': 1,
     'Europa': 1, 'Ganímedes': 1, 'Saturno': 1, 'Urano': 1, 'Titán': 1,
     'Encélado': 1, 'Neptuno': 1, 'Tritón': 1, 'Plutón': 1, 'Eris': 1,
+    'Vesta': 1, 'Fobos': 1, 'Calisto': 1, 'Caronte': 1,
     'Próxima Centauri b': 1
   };
   function orbitArrival(body) {
@@ -12015,7 +12199,7 @@
   yield [0.96, 'Preparando tu nave…'];
   /* ================= Juego: tu nave =================
      Capa de juego segura, sin cripto: una nave con niveles de motor,
-     tripulación desplegable en 26 destinos minables del simulador
+     tripulación desplegable en 32 destinos minables del simulador
      —todos sus planetas (salvo la Tierra, tu casa), lunas,
      el asteroide Bennu, Plutón y los exoplanetas— que producen
      cristales con el tiempo (también mientras no estás, hasta 8 h);
@@ -12038,9 +12222,9 @@
      (gameAtPlanet). Empiezas en la Tierra y volver a ella es gratis;
      el viaje rápido y automático («Ir», y también los chips, el
      toque y las teclas) a TODO lo demás se desbloquea comprando su
-     «Viaje supersónico» con cristales. Solo los 26 destinos
+     «Viaje supersónico» con cristales. Solo los 32 destinos
      minables forman la ruta obligatoria secuencial (SONIC_CHAIN,
-     26 pasos): solo la siguiente mina se puede comprar, sin saltar
+     32 pasos): solo la siguiente mina se puede comprar, sin saltar
      elementos —tras la Luna va Bennu, sin peaje intermedio—. Todo
      lo no minable es OPCIONAL y no bloquea esa ruta: los cometas
      Halley y 67P (hielo y polvo volátil en movimiento: se visitan,
@@ -12086,10 +12270,14 @@
       rate: 22,  cap: 88,   sonic: 115,   color: '#c89870' },
     { id: 'marte',    name: 'Marte',                    bodyName: 'Marte',
       rate: 24,  cap: 96,   sonic: 130,   color: '#e07a4a' },
+    { id: 'fobos',    name: 'Fobos · luna de Marte',    bodyName: 'Fobos',
+      rate: 26,  cap: 104,  sonic: 165,   color: '#c8b096' },
     { id: 'mercurio', name: 'Mercurio',                 bodyName: 'Mercurio',
       rate: 29,  cap: 116,  sonic: 225,   color: '#b0a89c' },
     { id: 'venus',    name: 'Venus',                    bodyName: 'Venus',
       rate: 36,  cap: 144,  sonic: 300,   color: '#e8c47a' },
+    { id: 'vesta',    name: 'Vesta · asteroide gigante', bodyName: 'Vesta',
+      rate: 40,  cap: 160,  sonic: 400,   color: '#c4b49c' },
     { id: 'ceres',    name: 'Ceres · planeta enano',    bodyName: 'Ceres',
       rate: 44,  cap: 176,  sonic: 475,   color: '#b4b4ba' },
     { id: 'jupiter',  name: 'Júpiter',                  bodyName: 'Júpiter',
@@ -12100,6 +12288,8 @@
       rate: 64,  cap: 256,  sonic: 825,   color: '#ecd9c2' },
     { id: 'ganymede', name: 'Ganímedes · luna de Júpiter', bodyName: 'Ganímedes',
       rate: 75,  cap: 300,  sonic: 1025,  color: '#cbb9a0' },
+    { id: 'calisto',  name: 'Calisto · luna de Júpiter', bodyName: 'Calisto',
+      rate: 81,  cap: 324,  sonic: 1125,  color: '#d8d2c8' },
     { id: 'saturno',  name: 'Saturno',                  bodyName: 'Saturno',
       rate: 88,  cap: 352,  sonic: 1225,  color: '#e8d9a8' },
     { id: 'titan',    name: 'Titán · luna de Saturno',  bodyName: 'Titán',
@@ -12116,6 +12306,8 @@
       rate: 189, cap: 756,  sonic: 3300,  color: '#d8b48f' },
     { id: 'eris',     name: 'Eris · planeta enano',     bodyName: 'Eris',
       rate: 204, cap: 816,  sonic: 3950,  color: '#f0ebe6' },
+    { id: 'caronte',  name: 'Caronte · luna de Plutón', bodyName: 'Caronte',
+      rate: 212, cap: 848,  sonic: 4300,  color: '#c8b8ae' },
     { id: 'proxima',  name: 'Próxima b · exoplaneta',   bodyName: 'Próxima Centauri b',
       rate: 220, cap: 880,  sonic: 4700,  color: '#5fd8c8', group: 'exo' },
     { id: 'pegasi51', name: '51 Pegasi b · exoplaneta', bodyName: '51 Pegasi b',
@@ -12129,7 +12321,11 @@
     { id: 'kepler16', name: 'Kepler-16 b · exoplaneta', bodyName: 'Kepler-16 b',
       rate: 453, cap: 1812, sonic: 10700, color: '#ffbe8c', group: 'exo' },
     { id: 'kepler186', name: 'Kepler-186 f · exoplaneta', bodyName: 'Kepler-186 f',
-      rate: 520, cap: 2080, sonic: 12600, color: '#e8b05c', group: 'exo' }
+      rate: 520, cap: 2080, sonic: 12600, color: '#e8b05c', group: 'exo' },
+    { id: 'cancri55', name: '55 Cancri e · exoplaneta', bodyName: '55 Cancri e',
+      rate: 600, cap: 2400, sonic: 14500, color: '#ffb26e', group: 'exo' },
+    { id: 'kepler452', name: 'Kepler-452 b · exoplaneta', bodyName: 'Kepler-452 b',
+      rate: 690, cap: 2760, sonic: 16700, color: '#8ce8dc', group: 'exo' }
   ];
   /* Recurso real plausible de cada destino minable + dato educativo
      breve, para el panel de Minería: la tripulación lo extrae, lo
@@ -12143,14 +12339,17 @@
     luna:      ['Helio-3', 'el viento solar lo deposita en el regolito lunar; es un posible combustible de fusión'],
     bennu:     ['Carbono y agua', 'la muestra traída por OSIRIS-REx es rica en carbono y minerales con agua'],
     psyche:    ['Hierro y níquel', 'sería el núcleo metálico desnudo de un protoplaneta; la sonda Psyche llega en 2029'],
+    fobos:     ['Regolito y posible hielo', 'su suelo oscuro podría guardar hielo de agua bajo el polvo; la misión MMX lo comprobará'],
     marte:     ['Hematita', 'este óxido de hierro tiñe Marte de rojo; bajo el suelo también hay hielo de agua'],
     mercurio:  ['Azufre', 'su superficie es rica en azufre y en los cráteres polares, en sombra eterna, hay hielo'],
     venus:     ['Ácido sulfúrico', 'sus nubes son de este ácido; abajo, la superficie basáltica supera los 460 °C'],
+    vesta:     ['Basalto y piroxeno', 'su corteza de basalto es la fuente de los meteoritos HED que caen a la Tierra'],
     ceres:     ['Hielo de agua y sales', 'las manchas brillantes de Occator son sales dejadas por agua salada del interior'],
     jupiter:   ['Hidrógeno', 'no tiene superficie sólida; muy adentro, la presión lo vuelve metálico'],
     io:        ['Azufre volcánico', 'más de 400 volcanes tiñen Ío de amarillo; su lava supera los 1.200 °C'],
     europa:    ['Sales del océano', 'bajo su corteza de hielo hay un océano salado que deja sales en la superficie'],
     ganymede:  ['Hielo y sales', 'la luna más grande, con campo magnético propio y un océano bajo el hielo'],
+    calisto:   ['Hielo y roca', 'mezcla de hielo de agua y roca bajo la superficie más craterizada del sistema solar'],
     saturno:   ['Hielo de los anillos', 'sus anillos son casi hielo de agua puro, en trozos de centímetros a metros'],
     urano:     ['Metano', 'este gas en su atmósfera le da el color azul verdoso'],
     titan:     ['Metano líquido', 'tiene lagos y ríos de metano y etano líquidos, como el agua en la Tierra'],
@@ -12159,16 +12358,19 @@
     triton:    ['Nitrógeno helado', 'géiseres de nitrógeno dejan manchas oscuras sobre su casquete rosa, a −235 °C'],
     pluton:    ['Hielo de nitrógeno', 'su gran llanura en forma de corazón es un glaciar de nitrógeno helado'],
     eris:      ['Hielo de metano', 'su superficie blanquísima es metano congelado que cae como escarcha'],
+    caronte:   ['Hielo de agua y amoníaco', 'su superficie es hielo de agua cristalino con amoníaco, a −220 °C'],
     proxima:   ['Roca y hierro', 'posible: es un mundo rocoso en la zona habitable, pero su superficie aún no se conoce'],
     pegasi51:  ['Hidrógeno', 'gigante gaseoso caliente sin superficie; fue el primer exoplaneta hallado junto a una estrella como el Sol'],
     hd189733:  ['Silicatos', 'sus nubes serían de silicatos: podría llover vidrio fundido de lado, por vientos extremos'],
     trappist:  ['Agua', 'posible: sus siete mundos rocosos, de tamaño terrestre, podrían contener agua'],
     k218:      ['Metano y vapor de agua', 'el telescopio Webb detectó metano y CO₂; podría tener un océano bajo una atmósfera de hidrógeno'],
     kepler16:  ['Hidrógeno y helio', 'gigante gaseoso frío como Saturno, con dos soles en su cielo'],
-    kepler186: ['Roca y hierro', 'posible: mundo de tamaño terrestre en zona habitable; su composición aún no se conoce']
+    kepler186: ['Roca y hierro', 'posible: mundo de tamaño terrestre en zona habitable; su composición aún no se conoce'],
+    cancri55:  ['Carbono', 'hipótesis: un mundo rico en carbono, con grafito en superficie y quizá diamante en el interior'],
+    kepler452: ['Roca y hierro', 'posible: mundo rocoso en zona habitable de una estrella como el Sol; su composición aún no se conoce']
   };
   /* Precio del Viaje supersónico de cada destino OPCIONAL no
-     minable (los 26 minables llevan su precio en GAME_PLANETS),
+     minable (los 32 minables llevan su precio en GAME_PLANETS),
      por nombre del cuerpo en el simulador: cometas, naves, Sol y estrellas,
      púlsares y magnetares, agujeros negros, nebulosas y cúmulos,
      galaxias, Vía Láctea, borde del universo y Big Bang. Se
@@ -12212,20 +12414,21 @@
     'El borde del universo observable': 62500,
     'Big Bang': 67000
   };
-  /* La ruta minera obligatoria: solo los 26 destinos minables, en
-     orden y sin saltos (Luna → Bennu → Marte → … → Kepler-186 f).
+  /* La ruta minera obligatoria: solo los 32 destinos minables, en
+     orden y sin saltos (Luna → Bennu → Marte → … → Kepler-452 b).
      Cada entrada es la clave de guardado (id de la mina). Solo la
      primera mina aún no comprada de esta lista se puede comprar.
      Los opcionales no minables (SONIC_PRICES) no están aquí: no
      bloquean la ruta y se compran en cualquier orden. Quien ya
      tenía opcionales comprados (p. ej. la ISS) los conserva. */
   var SONIC_CHAIN = [
-    ['luna'], ['bennu'], ['psyche'], ['marte'], ['mercurio'], ['venus'],
-    ['ceres'], ['jupiter'], ['io'], ['europa'], ['ganymede'], ['saturno'],
+    ['luna'], ['bennu'], ['psyche'], ['marte'], ['fobos'], ['mercurio'],
+    ['venus'], ['vesta'], ['ceres'], ['jupiter'], ['io'], ['europa'],
+    ['ganymede'], ['calisto'], ['saturno'],
     ['titan'], ['encelado'], ['urano'], ['neptuno'], ['triton'], ['pluton'],
-    ['eris'],
+    ['eris'], ['caronte'],
     ['proxima'], ['pegasi51'], ['hd189733'], ['trappist'], ['k218'],
-    ['kepler16'], ['kepler186']
+    ['kepler16'], ['kepler186'], ['cancri55'], ['kepler452']
   ];
   var GAME_KEY = 'miniUniversoJuegoV1';
   var GAME_OFFLINE_CAP_MS = 8 * 60 * 60 * 1000; /* producción al volver: máx. 8 h */
@@ -12477,14 +12680,17 @@
     luna:      { r: 4.6,  u: 0.40, kind: 'surface', plume: 0xc9c2b8 },
     bennu:     { r: 5.3,  u: 0.44, kind: 'anchor',  plume: 0x9a8f80 },
     psyche:    { r: 6.0,  u: 0.50, kind: 'anchor',  plume: 0xb08a68 },
+    fobos:     { r: 4.4,  u: 0.40, kind: 'anchor',  plume: 0xc8b096 },
     marte:     { r: 11,   u: 0.64, kind: 'surface', plume: 0xd89a72 },
     mercurio:  { r: 8,    u: 0.50, kind: 'surface', plume: 0xa89f92 },
     venus:     { r: 14,   u: 0.82, kind: 'float',   plume: 0xe8c47a },
+    vesta:     { r: 6.0,  u: 0.48, kind: 'surface', plume: 0xc4b49c },
     ceres:     { r: 5.8,  u: 0.48, kind: 'surface', plume: 0x9a948c },
     jupiter:   { r: 38,   u: 2.15, kind: 'float',   plume: 0xe8d3ac },
     io:        { r: 7.5,  u: 0.52, kind: 'surface', plume: 0xf0d060 },
     europa:    { r: 8,    u: 0.52, kind: 'ice',     plume: 0xeaf6ff },
     ganymede:  { r: 10.5, u: 0.66, kind: 'ice',     plume: 0xd8e2ea },
+    calisto:   { r: 9.8,  u: 0.62, kind: 'ice',     plume: 0xe8e2d8 },
     saturno:   { r: 32,   u: 1.85, kind: 'ring',    plume: 0xf2e2bc },
     urano:     { r: 22,   u: 1.28, kind: 'float',   plume: 0xbfe6ea },
     titan:     { r: 9.5,  u: 0.58, kind: 'surface', plume: 0xf0a84e },
@@ -12493,13 +12699,16 @@
     triton:    { r: 7,    u: 0.50, kind: 'ice',     plume: 0xe8d8dc },
     pluton:    { r: 6.5,  u: 0.46, kind: 'ice',     plume: 0xd8b48f },
     eris:      { r: 6.3,  u: 0.48, kind: 'ice',     plume: 0xf2e8e4 },
+    caronte:   { r: 4.2,  u: 0.40, kind: 'ice',     plume: 0xd8c8bc },
     proxima:   { r: 22,   u: 1.28, kind: 'surface', plume: 0x9fd8c8 },
     pegasi51:  { r: 33,   u: 1.90, kind: 'float',   plume: 0xffbe78 },
     hd189733:  { r: 34,   u: 1.95, kind: 'float',   plume: 0x8cc8ff },
     trappist:  { r: 8.5,  u: 1.08, kind: 'surface', plume: 0xffb08a },
     k218:      { r: 27,   u: 1.55, kind: 'float',   plume: 0x9fd8e8 },
     kepler16:  { r: 30,   u: 1.72, kind: 'float',   plume: 0xffc98a },
-    kepler186: { r: 24,   u: 1.38, kind: 'surface', plume: 0xe8b05c }
+    kepler186: { r: 24,   u: 1.38, kind: 'surface', plume: 0xe8b05c },
+    cancri55:  { r: 26,   u: 1.48, kind: 'surface', plume: 0xffa860 },
+    kepler452: { r: 25,   u: 1.42, kind: 'surface', plume: 0x8ce8dc }
   };
   var miningRigs = {};   /* id de destino -> maquinaria creada */
   var miningTime = 0;
@@ -13963,7 +14172,7 @@
     var info = sonicInfoBigBang();
     return info.owned ? null : info;
   };
-  /* Progreso de la ruta minera (x/26): los opcionales comprados no
+  /* Progreso de la ruta minera (x/32): los opcionales comprados no
      cuentan aquí, porque no forman parte de la ruta obligatoria */
   function sonicUnlockedCount() {
     var n = 0;
@@ -16071,7 +16280,7 @@
        (Sol y Tierra, precargadas en el <head>) bajan en paralelo
        y las pide la cola al crear la escena; el resto es diferido
        (ver TEX_SPLIT: en Netlify, tex1/tex2 esenciales y
-       tex3–tex35 de uno en uno tras entrar). */
+       tex3–tex46 de uno en uno tras entrar). */
     var engine = document.createElement('script');
     engine.src = MINI_SPLIT ? '/assets/three.js' : 'assets/three.js';
     engine.async = true;
