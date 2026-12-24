@@ -1979,6 +1979,79 @@
   var bootEntered = false;    /* la escena ya renderiza: fondo libre */
   var bootDone = false, bootFailed = false, bootProgress = 0.08;
   var bootDoneAt = 0; /* cuándo entró la escena: desde ahí, lo demás llega gradual */
+
+  /* ================= Presupuesto de fondo =================
+     Entrar rápido no basta si después el trabajo diferido traba la
+     computadora: revelar destinos, compilar shaders, parsear los
+     archivos de texturas, decodificar mapas 4096, subirlos a la GPU
+     con sus mipmaps y subir la resolución competían entre sí y
+     caían en ráfagas. Ahora TODO ese trabajo pasa por un único
+     presupuesto: un solo trabajo pesado cada vez, solo en reposo
+     real (sin tocar, sin viajar, sin vuelo manual), con fotogramas
+     buenos observados desde el anterior y una pausa larga tras
+     cualquier tirón. Si el equipo va justo, el fondo simplemente
+     tarda más en completarse; la calidad final es la misma. */
+  var bgLastInputAt = 0;      /* último toque/tecla/rueda */
+  var bgLastHeavyAt = 0;      /* último trabajo pesado de fondo */
+  var bgLastLongFrameAt = 0;  /* último fotograma > 40 ms */
+  var bgGoodFrames = 0;       /* fotogramas fluidos seguidos */
+  var bgTravel = false;       /* warp/zoom/viaje/big bang en curso */
+  var bgManual = false;       /* vuelo manual o arrastre en curso */
+  var bgWorkPending = true;   /* queda fondo por completar */
+  var bootOnFinish = null;    /* la escena registra qué despertar */
+  ['pointerdown', 'wheel', 'keydown', 'touchstart'].forEach(function (ev) {
+    window.addEventListener(ev, function () {
+      bgLastInputAt = performance.now();
+    }, { passive: true, capture: true });
+  });
+  function bgQuiet(quietMs) {
+    return bootDone && !document.hidden && !bgTravel && !bgManual &&
+      performance.now() - bgLastInputAt >= quietMs;
+  }
+  /* ¿Se puede hacer ahora un trabajo pesado de fondo? Exige reposo,
+     separación del anterior, recuperación tras el último tirón y
+     fotogramas buenos observados (o, en pantallas de 30 Hz donde
+     nunca hay fotogramas de 16 ms, una espera larga equivalente:
+     el fondo avanza despacio pero no se queda bloqueado). */
+  function bgHeavyReady(gapMs, goodNeeded, quietMs) {
+    var now = performance.now();
+    return bgQuiet(quietMs == null ? 500 : quietMs) &&
+      now - bgLastHeavyAt >= gapMs &&
+      now - bgLastLongFrameAt >= 700 &&
+      (bgGoodFrames >= (goodNeeded || 8) || now - bgLastHeavyAt >= 1600);
+  }
+  function bgMarkHeavy() {
+    bgLastHeavyAt = performance.now();
+    bgGoodFrames = 0;
+  }
+  /* createImageBitmap con volteo: se comprueba una vez con un lienzo
+     de 2 píxeles, porque hay navegadores que aceptan la opción y la
+     ignoran (la textura saldría del revés). Solo si el volteo y el
+     reescalado funcionan de verdad se decodifica fuera del hilo
+     principal y los mipmaps se suben nivel a nivel; si no, se usa
+     la ruta de imagen de siempre. */
+  var bitmapFlipOk = null; /* null = aún comprobando */
+  (function () {
+    if (!window.createImageBitmap) { bitmapFlipOk = false; return; }
+    try {
+      var c = document.createElement('canvas'); c.width = 1; c.height = 2;
+      var g = c.getContext('2d');
+      g.fillStyle = '#f00'; g.fillRect(0, 0, 1, 1);
+      g.fillStyle = '#00f'; g.fillRect(0, 1, 1, 1);
+      createImageBitmap(c, { imageOrientation: 'flipY', resizeWidth: 1,
+        resizeHeight: 2 }).then(function (bmp) {
+        try {
+          var c2 = document.createElement('canvas');
+          c2.width = 1; c2.height = 2;
+          var g2 = c2.getContext('2d');
+          g2.drawImage(bmp, 0, 0);
+          var px = g2.getImageData(0, 0, 1, 1).data;
+          bitmapFlipOk = px[2] > 200 && px[0] < 60; /* arriba quedó azul */
+          if (bmp.close) bmp.close();
+        } catch (e) { bitmapFlipOk = false; }
+      }, function () { bitmapFlipOk = false; });
+    } catch (e) { bitmapFlipOk = false; }
+  })();
   function bootSetProgress(frac, label) {
     if (bootDone || bootFailed) return;
     if (frac > bootProgress) bootProgress = frac;
@@ -2002,6 +2075,7 @@
        se desvanece: entrar desde el home se siente continuo. */
     document.body.classList.add('entered');
     scheduleHomePrefetch();
+    if (bootOnFinish) { try { bootOnFinish(); } catch (e) { /* idem */ } }
     if (bootScreen) {
       bootScreen.classList.add('done');
       bootScreen.setAttribute('aria-hidden', 'true');
@@ -2130,11 +2204,25 @@
     if (window.__TEXDATA[url]) { cb(window.__TEXDATA[url]); return; }
     var entry = TEX_SPLIT[url];
     if (!entry) { cb(null); return; }
-    var pending = entry.files.length, failed = false;
-    entry.files.forEach(function (n) {
-      loadSplitFile(n, urgent, function (ok) {
-        if (!ok) failed = true;
-        if (--pending > 0) return;
+    /* Los trozos de un mapa 4096 bajan DE UNO EN UNO: pedirlos en
+       paralelo hacía que varios scripts de ~700 KB se parsearan en
+       ráfaga al llegar juntos y trabaran la computadora. Entre trozo
+       y trozo diferido se espera reposo; el del destino al que
+       viajas (urgent) sigue secuencial pero sin esperas. */
+    var fileIdx = 0, failed = false;
+    (function nextFile() {
+      if (fileIdx >= entry.files.length) { finish(); return; }
+      loadSplitFile(entry.files[fileIdx++], urgent, function (ok) {
+        if (!ok) { failed = true; finish(); return; }
+        if (fileIdx >= entry.files.length) { finish(); return; }
+        if (urgent) { nextFile(); return; }
+        (function waitRest() {
+          if (bgHeavyReady(350, 16, 700)) { nextFile(); return; }
+          setTimeout(waitRest, 250);
+        })();
+      });
+    })();
+    function finish() {
         if (failed) { cb(null); return; }
         var uri = null;
         if (entry.parts) {
@@ -2149,8 +2237,7 @@
         }
         if (uri) window.__TEXDATA[url] = uri;
         cb(uri);
-      });
-    });
+    }
   }
 
   /* El home también es diferido: precargarlo en el <head> competía
@@ -2167,11 +2254,15 @@
     document.head.appendChild(link);
   }
   function scheduleHomePrefetch() {
-    setTimeout(function () {
-      if (window.requestIdleCallback) {
-        requestIdleCallback(prefetchHome, { timeout: 4000 });
-      } else prefetchHome();
-    }, 9000);
+    /* Nada de precarga compitiendo: el home solo se precarga cuando
+       ya no queda trabajo de fondo y llevas un rato sin tocar nada.
+       Si no llega ese momento, apuntar al botón de casa lo pide. */
+    var tries = 0;
+    setTimeout(function check() {
+      if (homePrefetched) return;
+      if (!bgWorkPending && bgQuiet(3000)) { prefetchHome(); return; }
+      if (++tries < 24) setTimeout(check, 5000);
+    }, 20000);
   }
 
   /* Volver al home sin corte seco: primero la escena se funde al
@@ -2360,18 +2451,16 @@
      (ventana pequeña) conserva su 2,5 de siempre. La calidad final
      en pantalla es la misma: nunca se baja del píxel CSS. */
   var pixelRatioCap = Math.min(window.devicePixelRatio || 1, 2.5);
-  /* El tope por píxeles totales solo manda durante el arranque:
-     tras entrar, la resolución vuelve por escalones hasta el tope
-     de siempre (pixelRatioCap), sin bajar la calidad final; si el
-     equipo no puede, el regulador de calidad la baja como antes. */
-  var bootPixelCap = Math.min(pixelRatioCap,
-    Math.max(1, Math.sqrt(5200000 /
-      Math.max(1, window.innerWidth * window.innerHeight))));
-  /* Arranque ligero: los primeros fotogramas (compilación de shaders
-     incluida) se renderizan a resolución moderada y en cuanto la
-     escena entra se sube a la completa si el equipo va fluido (ver
-     bootFrameTick); la calidad final es la de siempre. */
-  var bootPixelRatio = Math.min(bootPixelCap, 1.5);
+  /* Arranque ligero de verdad, sobre todo en computadora grande:
+     los primeros fotogramas (compilación de shaders incluida) se
+     renderizan a ~2,3 megapíxeles como máximo, aunque la ventana
+     sea 4K o el sistema escale al 150-200 %. La resolución vuelve
+     por escalones hasta el tope de siempre (pixelRatioCap) solo
+     cuando ya no queda trabajo de fondo y los FPS van estables
+     (regulador de calidad); la calidad final es la de siempre. */
+  var bootPixelRatio = Math.min(pixelRatioCap, Math.max(0.5, Math.min(1.25,
+    Math.sqrt(2300000 /
+      Math.max(1, window.innerWidth * window.innerHeight)))));
   renderer.setPixelRatio(bootPixelRatio);
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -2388,9 +2477,10 @@
      (en computadora, con ANGLE/D3D, eso congelaba la entrada
      varios segundos). Nada se elimina: todo aparece en 1-3 s. */
   var bootPending = null;      /* Set de objetos aún sin revelar */
-  var bootRevealQueue = [];    /* orden de revelado, de cerca a lejos */
-  var bootShadersReady = false; /* compileAsync terminó (si hay) */
-  var bootRevealWait = 0;      /* fotogramas de respiro tras un tirón */
+  var bootRevealQueue = [];    /* {obj, meshes} de cerca a lejos */
+  var bootCompileBusy = false; /* un compileAsync en curso */
+  var bootCompileReady = null; /* grupo compilado, listo para revelar */
+  var bootCompileAt = 0;       /* cuándo empezó esa compilación */
   scene.background = new THREE.Color(0x010208);
   var camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.5, 90000);
   camera.rotation.order = 'YXZ';
@@ -3509,20 +3599,19 @@
        aún no llegó al aterrizar, se ve el procedural con un
        indicador breve y la real se funde al llegar. Nunca se
        bloquea el viaje esperando una descarga.
-     - Como máximo dos descargas esenciales a la vez y una diferida;
-       cada imagen se decodifica fuera del hilo principal
-       (decoding async + decode()) antes de tocar la GPU, y entre
-       descarga diferida y diferida se deja un respiro para que
-       parsear/decodificar mapas 4096 no sature la CPU.
-     - La subida a la GPU (initTexture + mipmaps, el paso que antes
-       pegaba tirones) se hace de una en una, en tareas separadas del
-       fotograma y nunca en mitad de una cinemática de viaje.
+     - Como máximo dos descargas esenciales a la vez y una diferida
+       en total; lo diferido solo baja en reposo real (presupuesto
+       de fondo), decodifica fuera del hilo principal
+       (createImageBitmap) y sus trozos split llegan de uno en uno.
+     - La subida a la GPU se hace de una en una en huecos de reposo
+       y los mipmaps se suben nivel a nivel, sin generateMipmap
+       síncrono de mapas 4096 ni subidas en mitad de un viaje.
      - Una misma URL pedida dos veces (los anillos de Saturno) comparte
        textura en vez de descargarse y subirse dos veces.
      El resultado final es idéntico: mismas texturas, misma
      anisotropía, mismo fundido procedural -> real. */
   var texQueue = [], texReady = [], texFades = [], texCache = {};
-  var texActive = 0, texApplyTimer = 0, texPostponedSince = 0;
+  var texActive = 0, texApplyTimer = 0;
   var texSeq = 0, texLastDeferredAt = 0, texPumpTimer = 0;
   var texCurrentDest = null, texFailedByOwner = {};
   var texLoadingEl = document.getElementById('texLoading');
@@ -3620,6 +3709,21 @@
         job.prio = Math.min(job.prio, 2);
       }
     });
+    /* si ya bajó y espera subida, también salta al frente */
+    texReady.forEach(function (entry) {
+      entry.waiters.forEach(function (job) {
+        if (job.owner === name) job.boosted = true;
+      });
+    });
+    texReady.sort(function (a, b) {
+      return (entryBoosted(b) ? 1 : 0) - (entryBoosted(a) ? 1 : 0);
+    });
+    Object.keys(texCache).forEach(function (key) {
+      var entry = texCache[key];
+      if (entry && !entry.tex) entry.waiters.forEach(function (job) {
+        if (job.owner === name) job.boosted = true;
+      });
+    });
     sortTexQueue();
     pumpTextures();
     updateTexLoading();
@@ -3641,40 +3745,47 @@
     sortTexQueue();
     pumpTextures();
   }
+  function schedulePumpRetry(ms) {
+    if (texPumpTimer) return;
+    texPumpTimer = setTimeout(function () {
+      texPumpTimer = 0; pumpTextures();
+    }, ms || 400);
+  }
   function pumpTextures() {
     while (texQueue.length) {
       var head = texQueue[0];
       if (head.prio <= 1) {
         if (texActive >= 2) break; /* esenciales: Sol + Tierra */
       } else {
-        /* Lo demás es gradual de verdad: nada compite con la entrada.
-           La alta resolución de la Tierra y la Luna (prioridad 2)
-           empiezan al entrar; el resto espera ~1,2 s más y baja de
-           una en una. La textura del destino al que viajas puede
-           bajar en paralelo a la diferida que ya venía, para no
-           esperar detrás de un mapa lejano de varios MB. */
+        /* Lo diferido es gradual de verdad y pasa por el presupuesto
+           de fondo: una sola descarga cada vez (ni siquiera la del
+           destino en paralelo: dos parseos juntos traban), solo en
+           reposo real —sin tocar, sin viajar, sin vuelo manual—,
+           separada del último trabajo pesado y con fotogramas
+           buenos observados. La del destino al que viajas salta la
+           espera de reposo (baja durante el viaje), pero sigue
+           siendo la única en curso. */
         if (!bootDone) break;
-        if (texActive >= (head.boosted ? 2 : 1)) break;
-        if (head.prio > 2 && !head.boosted &&
-            performance.now() - bootDoneAt < 1200) {
-          setTimeout(pumpTextures, 350);
-          break;
-        }
-        /* Ahorro de datos: las fotos lejanas no bajan solas; llegan
-           al viajar a su destino (boosted) y nada más. */
-        if (!head.boosted && head.prio >= 8 && navigator.connection &&
-            navigator.connection.saveData) break;
-        /* Respiro entre diferidas: sin ráfagas de parseo/decode. */
-        if (!head.boosted && head.prio > 2 &&
-            performance.now() - texLastDeferredAt < 300) {
-          if (!texPumpTimer) {
-            texPumpTimer = setTimeout(function () {
-              texPumpTimer = 0; pumpTextures();
-            }, 320);
+        if (texActive >= 1) break;
+        if (!head.boosted) {
+          /* Ahorro de datos: las fotos lejanas no bajan solas; llegan
+             al viajar a su destino (boosted) y nada más. */
+          if (head.prio >= 8 && navigator.connection &&
+              navigator.connection.saveData) break;
+          var sinceBoot = performance.now() - bootDoneAt;
+          var bootWait = head.prio <= 2 ? 1800 : 3500;
+          if (sinceBoot < bootWait) {
+            schedulePumpRetry(Math.min(600, bootWait - sinceBoot + 50));
+            break;
           }
-          break;
+          if (texReady.length) { schedulePumpRetry(400); break; }
+          if (performance.now() - texLastDeferredAt < 900 ||
+              !bgHeavyReady(500, 20, 800)) {
+            schedulePumpRetry(400);
+            break;
+          }
         }
-        if (head.prio > 2) texLastDeferredAt = performance.now();
+        texLastDeferredAt = performance.now();
       }
       startTexture(texQueue.shift());
     }
@@ -3732,21 +3843,18 @@
       else entry.waiters.push(job);
       return;
     }
-    entry = { img: new Image(), tex: null, waiters: [job],
-      key: job.key, linear: job.linear };
+    entry = { source: null, w: 0, h: 0, flipY: true, tex: null,
+      waiters: [job], key: job.key, linear: job.linear, readyAt: 0 };
     texCache[job.key] = entry;
     texActive++;
-    var img = entry.img, settled = false;
-    img.decoding = 'async';
-    try {
-      img.fetchPriority = (job.prio <= 1 || job.boosted) ? 'high'
-        : (job.prio <= 4 ? 'auto' : 'low');
-    } catch (e) { /* navegadores sin fetchPriority: sin problema */ }
-    function ready() {
+    var settled = false;
+    function ready(source, w, h, flipY) {
       if (settled) return; settled = true;
       texActive--;
+      entry.source = source; entry.w = w; entry.h = h;
+      entry.flipY = flipY; entry.readyAt = performance.now();
       /* la del destino al que viajas se sube antes que las demás */
-      if (entry.waiters.some(function (w) { return w.boosted; })) {
+      if (entry.waiters.some(function (w2) { return w2.boosted; })) {
         texReady.unshift(entry);
       } else texReady.push(entry);
       pumpTextures();
@@ -3768,6 +3876,61 @@
       pumpTextures();
       updateTexLoading();
     }
+    /* Decodificación fuera del hilo principal cuando se puede:
+       fetch -> blob -> createImageBitmap (ya volteado). Decodificar
+       un WebP 4096 con un <img> puede rasterizar en el hilo
+       principal justo cuando llega; el bitmap no. Si el navegador
+       no voltea de verdad (bitmapFlipOk) o algo falla, ruta <img>
+       de siempre con decode() asíncrono. */
+    function loadUri(uri, crossOrigin, onFail) {
+      if (settled) return;
+      if (bitmapFlipOk === true && window.fetch) {
+        var opts = {};
+        try {
+          opts.priority = (job.prio <= 1 || job.boosted) ? 'high' : 'low';
+        } catch (e) { /* sin prioridad: igual baja */ }
+        fetch(uri, opts).then(function (r) {
+          if (!r.ok) throw new Error('http ' + r.status);
+          return r.blob();
+        }).then(function (blob) {
+          return createImageBitmap(blob, { imageOrientation: 'flipY' });
+        }).then(function (bmp) {
+          ready(bmp, bmp.width, bmp.height, false);
+        }, function () { loadImg(uri, crossOrigin, onFail); });
+        return;
+      }
+      loadImg(uri, crossOrigin, onFail);
+    }
+    function loadImg(uri, crossOrigin, onFail) {
+      if (settled) return;
+      var img = new Image();
+      img.decoding = 'async';
+      try {
+        img.fetchPriority = (job.prio <= 1 || job.boosted) ? 'high'
+          : (job.prio <= 4 ? 'auto' : 'low');
+      } catch (e) { /* navegadores sin fetchPriority: sin problema */ }
+      if (crossOrigin) {
+        try { img.crossOrigin = 'anonymous'; } catch (e) { /* sin CORS */ }
+      }
+      img.onload = function () {
+        function check() {
+          if (settled) return;
+          /* Dibujar la imagen entera en un lienzo para comprobarla
+             forzaba a escalar mapas 4096 en el hilo principal. Solo
+             hace falta si pudo contaminarse: con CORS anónimo el
+             navegador ya rechaza lo que no puede usar, y un data URI
+             nunca contamina. */
+          var src = img.src || '';
+          var safe = src.indexOf('data:') === 0 ||
+            img.crossOrigin === 'anonymous';
+          if (!safe && !texImageClean(img)) { onFail(); return; }
+          ready(img, img.naturalWidth, img.naturalHeight, true);
+        }
+        if (img.decode) img.decode().then(check, check); else check();
+      };
+      img.onerror = function () { if (!settled) onFail(); };
+      img.src = uri;
+    }
     /* En Netlify (split) la textura vive en su texN.js diferido y
        se pide solo ahora, al llegar su turno en la cola; en la
        vista previa, archivo directo o data URI si el origen es
@@ -3783,66 +3946,47 @@
           function (uri) {
             if (settled) return;
             if (!uri) { tryNext(); return; }
-            img.removeAttribute('crossorigin');
-            img.src = uri;
+            loadUri(uri, false, tryNext);
           });
       } else if (kind === 'data') {
         loadTexData(job.url, function (uri) {
           if (settled) return;
           if (!uri) { tryNext(); return; }
-          img.removeAttribute('crossorigin');
-          img.src = uri;
+          loadUri(uri, false, tryNext);
         });
       } else {
-        try { img.crossOrigin = 'anonymous'; } catch (e) { /* sin CORS */ }
-        img.src = job.url;
+        loadUri(job.url, true, tryNext);
       }
     }
-    img.onload = function () {
-      function check() {
-        if (settled) return;
-        /* Dibujar la imagen entera en un lienzo para comprobarla
-           forzaba a escalar mapas 4096 en el hilo principal. Solo
-           hace falta si pudo contaminarse: con CORS anónimo el
-           navegador ya rechaza lo que no puede usar, y un data URI
-           nunca contamina. */
-        var src = img.src || '';
-        var safe = src.indexOf('data:') === 0 ||
-          img.crossOrigin === 'anonymous';
-        if (!safe && !texImageClean(img)) { tryNext(); return; }
-        ready();
-      }
-      if (img.decode) img.decode().then(check, check); else check();
-    };
-    img.onerror = function () { tryNext(); };
     tryNext();
   }
-  var texLastApplyAt = 0, texLastApplyCost = 0;
+  /* Subida a la GPU por el presupuesto de fondo. Antes el
+     requestIdleCallback llevaba timeout: vencido el plazo se subía
+     igual, en mitad de lo que fuera, y generateMipmap de un mapa
+     4096 bloqueaba el hilo en ANGLE/D3D. Ahora:
+     - la subida base (sin mipmaps) es un trabajo pesado más: uno
+       cada vez, en reposo, separado del anterior;
+     - los mipmaps NO se generan de golpe: cada nivel se reescala
+       fuera del hilo (createImageBitmap) y se sube en su propio
+       hueco de reposo, nivel a nivel, hasta completar la cadena;
+       solo entonces se activa el filtrado trilineal con la
+       anisotropía de siempre. La textura final es idéntica.
+     - la esencial (Sol/Tierra) y la del destino al que viajas no
+       esperan reposo, pero tampoco caen en ráfaga: se separan del
+       último trabajo pesado y, si el fotograma va cargado, esperan
+       un poco (con tope, para llegar durante el viaje). */
+  var mipQueue = [], mipTimer = 0, mipBusy = false;
+  function entryPrio(entry) {
+    return entry.waiters.length ? entry.waiters[0].prio : 5;
+  }
+  function entryBoosted(entry) {
+    return entry.waiters.some(function (w) { return w.boosted; });
+  }
   function scheduleTextureApply() {
     if (texApplyTimer || !texReady.length) return;
-    var prio = texReady[0].waiters.length ? texReady[0].waiters[0].prio : 5;
-    var boosted = texReady[0].waiters.some(function (w) { return w.boosted; });
-    if (prio <= 1 || boosted) {
-      texApplyTimer = setTimeout(function () {
-        texApplyTimer = 0; applyNextTexture();
-      }, 0);
-      return;
-    }
-    /* Pausa proporcional al tamaño de la última subida: generar los
-       mipmaps de un mapa 4096×2048 bloquea el hilo principal en
-       muchas GPU de computadora (ANGLE/D3D), así que entre subida y
-       subida se deja respirar a la animación. La textura final es
-       idéntica; solo cambia el ritmo al que llegan. */
-    var wait = Math.max(0, texLastApplyCost -
-      (performance.now() - texLastApplyAt));
-    function run() { texApplyTimer = 0; applyNextTexture(); }
-    if (window.requestIdleCallback) {
-      texApplyTimer = setTimeout(function () {
-        requestIdleCallback(run, { timeout: 600 });
-      }, wait);
-    } else {
-      texApplyTimer = setTimeout(run, wait);
-    }
+    texApplyTimer = setTimeout(function () {
+      texApplyTimer = 0; applyNextTexture();
+    }, 60);
   }
   function applyTextureJob(job, tex) {
     job.map.value = tex;
@@ -3860,43 +4004,206 @@
   function applyNextTexture() {
     var entry = texReady[0];
     if (!entry) return;
-    var prio = entry.waiters.length ? entry.waiters[0].prio : 5;
-    /* No subir texturas en mitad de un viaje (warp/zoom/traslado):
-       se espera a que termine, con un tope para no quedarse sin
-       texturas si los viajes se encadenan. */
-    if (prio > 1 && typeof state !== 'undefined' && state &&
-        (state.warp || state.travel || state.zoom)) {
-      if (!texPostponedSince) texPostponedSince = Date.now();
-      if (Date.now() - texPostponedSince < 4000) {
+    var prio = entryPrio(entry), boosted = entryBoosted(entry);
+    var now = performance.now();
+    var waited = now - entry.readyAt;
+    if (prio <= 1) {
+      /* esenciales separadas entre sí: nada de cuatro subidas en
+         tareas seguidas robando fotogramas a la entrada */
+      if (now - bgLastHeavyAt < 90 && waited < 1200) {
         texApplyTimer = setTimeout(function () {
           texApplyTimer = 0; applyNextTexture();
-        }, 300);
+        }, 90);
         return;
       }
+    } else if (boosted) {
+      if ((now - bgLastHeavyAt < 160 ||
+           now - bgLastLongFrameAt < 300) && waited < 1800) {
+        texApplyTimer = setTimeout(function () {
+          texApplyTimer = 0; applyNextTexture();
+        }, 140);
+        return;
+      }
+    } else if (!bgHeavyReady(450, 24, 900)) {
+      texApplyTimer = setTimeout(function () {
+        texApplyTimer = 0; applyNextTexture();
+      }, 220);
+      return;
     }
-    texPostponedSince = 0;
     texReady.shift();
-    texLastApplyAt = performance.now();
-    var texMP = (entry.img.naturalWidth * entry.img.naturalHeight) / 1e6;
-    texLastApplyCost = prio <= 1 ? 0 :
-      Math.min(450, Math.max(110, texMP * 55));
-    var tex = new THREE.Texture(entry.img);
+    bgMarkHeavy();
+    var tex = new THREE.Texture(entry.source);
     /* máscaras, nubes y normales son datos, no color: sin gamma */
     tex.colorSpace = entry.linear ? THREE.NoColorSpace : THREE.SRGBColorSpace;
     tex.wrapS = THREE.RepeatWrapping;
     tex.magFilter = THREE.LinearFilter;
-    tex.minFilter = THREE.LinearMipmapLinearFilter;
-    tex.anisotropy = maxAniso;
+    tex.flipY = entry.flipY;
+    var big = Math.max(entry.w, entry.h) >= 512;
+    if (big && bitmapFlipOk === true) {
+      /* base nítida ya; mipmaps nivel a nivel en reposo (abajo) */
+      tex.generateMipmaps = false;
+      tex.minFilter = THREE.LinearFilter;
+      tex.anisotropy = 1;
+    } else {
+      tex.generateMipmaps = true;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.anisotropy = maxAniso;
+    }
     tex.needsUpdate = true;
     entry.tex = tex;
-    /* subirla ahora, en esta tarea suelta, y no dentro del próximo
-       fotograma: el tirón de los mipmaps no se nota en la animación */
+    entry.prio = prio; entry.boosted = boosted;
+    /* subirla ahora, en esta tarea suelta y presupuestada, y no
+       dentro del próximo fotograma */
     if (renderer.initTexture) {
       try { renderer.initTexture(tex); } catch (e) { /* se sube al renderizar */ }
     }
     entry.waiters.forEach(function (job) { applyTextureJob(job, tex); });
     entry.waiters = [];
+    if (big && bitmapFlipOk === true) queueMipmaps(entry);
+    else releaseTexSource(entry);
     pumpTextures();
+    scheduleTextureApply();
+  }
+  function releaseTexSource(entry) {
+    if (entry.source && entry.source.close) {
+      try { entry.source.close(); } catch (e) { /* ya cerrado */ }
+    }
+    entry.source = null;
+  }
+  function queueMipmaps(entry) {
+    var maxLevel = Math.floor(Math.log2(Math.max(entry.w, entry.h)));
+    if (maxLevel < 1) { releaseTexSource(entry); return; }
+    mipQueue.push({ entry: entry, level: 1, maxLevel: maxLevel });
+    mipQueue.sort(function (a, b) {
+      return ((b.entry.boosted ? 1 : 0) - (a.entry.boosted ? 1 : 0)) ||
+        (a.entry.prio - b.entry.prio);
+    });
+    scheduleMipmaps();
+  }
+  function scheduleMipmaps() {
+    if (mipTimer || mipBusy || !mipQueue.length) return;
+    mipTimer = setTimeout(function () {
+      mipTimer = 0; processMipLevel();
+    }, 120);
+  }
+  /* Un nivel de mipmap por hueco de reposo: reescalar fuera del
+     hilo y subir solo ese nivel. Al completar la cadena se activa
+     el filtrado de siempre; hasta entonces la textura se ve nítida
+     con filtrado lineal, sin tirones de generateMipmap. */
+  function processMipLevel() {
+    if (mipBusy || !mipQueue.length) return;
+    if (!bgHeavyReady(380, 20, 800)) { scheduleMipmaps(); return; }
+    var job = mipQueue[0], entry = job.entry;
+    var lw = Math.max(1, Math.floor(entry.w / Math.pow(2, job.level)));
+    var lh = Math.max(1, Math.floor(entry.h / Math.pow(2, job.level)));
+    mipBusy = true;
+    var opts = { resizeWidth: lw, resizeHeight: lh, resizeQuality: 'high' };
+    /* la fuente <img> aún no está volteada; el bitmap ya lo está */
+    if (entry.flipY) opts.imageOrientation = 'flipY';
+    createImageBitmap(entry.source, opts).then(function (bmp) {
+      /* si empezaste a tocar/viajar mientras se reescalaba, la
+         subida espera a que vuelva el reposo: ni un nivel en
+         mitad de la interacción */
+      (function waitRest() {
+        if (!bgQuiet(400) || performance.now() - bgLastHeavyAt < 300 ||
+            performance.now() - bgLastLongFrameAt < 700) {
+          setTimeout(waitRest, 200); return;
+        }
+        mipBusy = false;
+      if (!uploadMipLevel(entry, bmp, job.level)) {
+        /* sin acceso al nivel GL: cadena clásica en un hueco */
+        finishMipmapsClassic(entry);
+        mipQueue.shift();
+        scheduleMipmaps();
+        return;
+      }
+      bgMarkHeavy();
+      if (bmp.close) bmp.close();
+      job.level++;
+      if (job.level > job.maxLevel) {
+        mipQueue.shift();
+        activateMipmaps(entry, job.maxLevel);
+        releaseTexSource(entry);
+      }
+        scheduleMipmaps();
+      })();
+    }, function () {
+      mipBusy = false;
+      finishMipmapsClassic(entry);
+      mipQueue.shift();
+      scheduleMipmaps();
+    });
+  }
+  function glTextureOf(tex) {
+    try {
+      var props = renderer.properties.get(tex);
+      return (props && props.__webglTexture) || null;
+    } catch (e) { return null; }
+  }
+  function bindGlTexture(glTex) {
+    var gl = renderer.getContext();
+    if (renderer.state && renderer.state.activeTexture) {
+      renderer.state.activeTexture(gl.TEXTURE0);
+      renderer.state.bindTexture(gl.TEXTURE_2D, glTex);
+    } else {
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, glTex);
+    }
+    return gl;
+  }
+  function unbindGlTexture(gl) {
+    if (renderer.state && renderer.state.unbindTexture) {
+      renderer.state.unbindTexture();
+    } else gl.bindTexture(gl.TEXTURE_2D, null);
+  }
+  function uploadMipLevel(entry, bmp, level) {
+    var glTex = glTextureOf(entry.tex);
+    if (!glTex) return false;
+    try {
+      var gl = bindGlTexture(glTex);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      var internal = entry.tex.colorSpace === THREE.SRGBColorSpace
+        ? gl.SRGB8_ALPHA8 : gl.RGBA8;
+      gl.texImage2D(gl.TEXTURE_2D, level, internal,
+        gl.RGBA, gl.UNSIGNED_BYTE, bmp);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, level);
+      unbindGlTexture(gl);
+      return true;
+    } catch (e) { return false; }
+  }
+  function activateMipmaps(entry, maxLevel) {
+    var tex = entry.tex;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.anisotropy = maxAniso;
+    var glTex = glTextureOf(tex);
+    if (!glTex) return;
+    try {
+      var gl = bindGlTexture(glTex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER,
+        gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, maxLevel);
+      var ext = gl.getExtension('EXT_texture_filter_anisotropic');
+      if (ext) {
+        gl.texParameterf(gl.TEXTURE_2D, ext.TEXTURE_MAX_ANISOTROPY_EXT,
+          maxAniso);
+      }
+      unbindGlTexture(gl);
+    } catch (e) { /* queda lineal: nítida, sin mips */ }
+  }
+  function finishMipmapsClassic(entry) {
+    /* Respaldo sin niveles manuales: generateMipmap clásico, pero
+       en un hueco presupuestado y una sola vez por textura. */
+    var tex = entry.tex;
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.anisotropy = maxAniso;
+    tex.needsUpdate = true;
+    bgMarkHeavy();
+    if (renderer.initTexture) {
+      try { renderer.initTexture(tex); } catch (e) { /* al renderizar */ }
+    }
+    releaseTexSource(entry);
   }
   function updateTextureFades(dt) {
     for (var i = texFades.length - 1; i >= 0; i--) {
@@ -10390,12 +10697,14 @@
       if (b.special) return;
       b.group.scale.setScalar(eff);
       b.group.position.copy(b.pos).multiplyScalar(eff);
-      if (b.hideBelowScale) b.group.visible = sc > b.hideBelowScale;
+      if (b.hideBelowScale) b.group.visible = sc > b.hideBelowScale &&
+        !(bootPending && bootPending.has(b.group));
     });
     solarScaleObjs.forEach(function (en) {
       en.obj.scale.setScalar(eff);
       if (en.anchor) en.obj.position.copy(en.anchor.pos).multiplyScalar(eff);
-      if (en.hideBelow) en.obj.visible = sc > en.hideBelow;
+      if (en.hideBelow) en.obj.visible = sc > en.hideBelow &&
+        !(bootPending && bootPending.has(en.obj));
     });
     sunGlow1.scale.set(SUN_R * 7.5 * eff, SUN_R * 7.5 * eff, 1);
     sunGlow2.scale.set(SUN_R * 14 * eff, SUN_R * 14 * eff, 1);
@@ -14011,13 +14320,16 @@
       function apply() {
         var src = img.getAttribute('data-src');
         img.removeAttribute('data-src');
+        img.decoding = 'async';
+        try { img.fetchPriority = immediate ? 'auto' : 'low'; }
+        catch (e) { /* sin prioridad: igual baja */ }
         img.addEventListener('load', function () { img.classList.add('loaded'); }, { once: true });
         img.addEventListener('error', function () { img.classList.add('loaded'); }, { once: true });
         resolveSplitTexture(src, !!immediate, function (uri) {
           img.src = uri || src;
         });
       }
-      if (immediate) apply(); else setTimeout(apply, i * 220);
+      if (immediate) apply(); else setTimeout(apply, i * 650);
     });
   }
 
@@ -14997,12 +15309,17 @@
   var elapsed = 0, hudTimer = 0;
   var frameAcc = 0, frameCount = 0, qualityStep = 0, qualityChangedAt = 0;
   var qualityLevels = [];
-  [pixelRatioCap, 2.25, 2, 1.5, 1.25, 1].forEach(function (v) {
-    if (v <= pixelRatioCap + 0.001 && qualityLevels.indexOf(v) < 0) qualityLevels.push(v);
+  [pixelRatioCap, 2.25, 2, 1.5, 1.25, 1, bootPixelRatio].forEach(function (v) {
+    if (v <= pixelRatioCap + 0.001 &&
+        !qualityLevels.some(function (q) { return Math.abs(q - v) < 0.001; })) {
+      qualityLevels.push(v);
+    }
   });
+  qualityLevels.sort(function (a, b) { return b - a; });
   if (!qualityLevels.length) qualityLevels = [pixelRatioCap];
-  /* el regulador parte del nivel de arranque ligero; bootFrameTick
-     lo devuelve a la resolución completa en cuanto se entra */
+  /* el regulador parte del nivel de arranque ligero y lo devuelve
+     a la resolución completa por escalones, solo con FPS estables
+     y sin trabajo de fondo pendiente */
   for (var qi = 0; qi < qualityLevels.length; qi++) {
     if (qualityLevels[qi] <= bootPixelRatio + 0.001) { qualityStep = qi; break; }
   }
@@ -15020,96 +15337,168 @@
      fotogramas y la textura de la Tierra está aplicada (o pasa un
      tope breve, para no retener a nadie con red lenta: se entra con
      la Tierra procedural y la real se funde al llegar), la pantalla
-     de carga se desvanece. A los ~40 fotogramas se recupera la
-     resolución completa si el equipo va fluido; si no, manda el
-     regulador de calidad de siempre. */
+     de carga se desvanece. */
   var bootFrames = 0, bootFrameTime = 0, bootAnimateAt = 0;
 
   /* Solo lo esencial en el primer fotograma: cielo, Sol con su
      resplandor y la Tierra (donde empieza la partida). Todo lo
-     demás que estuviera visible espera oculto y se revela por
-     tandas tras entrar, de lo cercano a lo lejano: cada tanda
-     compila sus shaders y sube sus geometrías en su propio
-     fotograma, en vez de los 58 destinos de golpe. Lo que ya
-     nacía oculto (warp, Big Bang, polvo…) no se toca. */
+     demás que estuviera visible espera oculto y se revela de uno
+     en uno tras entrar, de lo cercano a lo lejano, por el
+     presupuesto de fondo: cada grupo compila sus shaders (uno a
+     uno, en reposo real) y sube sus geometrías en su propio hueco,
+     en vez de tandas por fotograma o —peor— todo de golpe al
+     viajar, que era un congelamiento seguro. Lo que ya nacía
+     oculto (warp, Big Bang, polvo…) no se toca. */
+  var bootEssentialObjs = [];
   function prepareEssentialFirstFrame() {
     var essential = new Set([skyGroup, sunMesh, sunGlow1, sunGlow2,
       bodies[3].group]);
+    bootEssentialObjs = Array.from(essential);
     bootPending = new Set();
     bootRevealQueue = [];
     scene.children.slice().forEach(function (obj) {
       if (!obj.visible || essential.has(obj)) return;
       obj.visible = false;
       bootPending.add(obj);
-      bootRevealQueue.push(obj);
+      var meshes = 0;
+      obj.traverse(function (o) { if (o.isMesh || o.isPoints) meshes++; });
+      bootRevealQueue.push({ obj: obj, meshes: meshes });
     });
     var camPos = camera.position;
     bootRevealQueue.sort(function (a, b) {
-      return a.getWorldPosition(new THREE.Vector3()).distanceTo(camPos) -
-             b.getWorldPosition(new THREE.Vector3()).distanceTo(camPos);
+      return a.obj.getWorldPosition(new THREE.Vector3()).distanceTo(camPos) -
+             b.obj.getWorldPosition(new THREE.Vector3()).distanceTo(camPos);
     });
   }
-  function bootRevealNext(count) {
-    while (count-- > 0 && bootRevealQueue.length) {
-      var obj = bootRevealQueue.shift();
-      bootPending.delete(obj);
-      obj.visible = true;
-    }
-    if (!bootRevealQueue.length) bootPending = null;
-  }
-  function bootRevealTick(dt) {
-    if (!bootPending || !bootDone) return;
-    /* Si el jugador ya viaja, todo debe estar: se revela el resto
-       de una vez (para entonces ya casi no queda nada en cola). */
-    if (state.travel || state.warp || state.zoom || state.bigbang) {
-      bootRevealNext(bootRevealQueue.length);
-      return;
-    }
-    if (bootRevealWait > 0) { bootRevealWait--; return; }
-    /* Con los shaders ya compilados en segundo plano se puede ir
-       rápido; sin eso, un grupo por fotograma y respiro si el
-       anterior pegó un tirón. */
-    bootRevealNext(bootShadersReady ? 6 : 1);
-    if (dt > 0.03) bootRevealWait = 3;
-  }
-  /* Compilación de shaders en segundo plano cuando la GPU lo
-     permite (KHR_parallel_shader_compile, habitual en Chrome de
-     computadora): los programas de todo el universo se preparan
-     sin bloquear el hilo principal mientras ya orbitas la Tierra.
-     Sin esa extensión no se llama: compilaría de golpe y
-     congelaría, que es justo lo que se está evitando; manda
-     entonces el revelado por tandas. */
-  function bootCompileShadersAsync() {
+  function parallelShaderCompile() {
     try {
       var ext = renderer.extensions;
       var parallel = ext && (ext.has
         ? ext.has('KHR_parallel_shader_compile')
         : !!ext.get('KHR_parallel_shader_compile'));
-      if (!parallel || !renderer.compileAsync) return;
-      renderer.compileAsync(scene, camera).then(function () {
-        bootShadersReady = true;
-      }, function () { /* el revelado por tandas sigue igual */ });
-    } catch (e) { /* idem */ }
+      return !!(parallel && renderer.compileAsync);
+    } catch (e) { return false; }
+  }
+  /* Antes del primer fotograma, con la pantalla de carga aún
+     visible, los shaders esenciales se compilan de uno en uno en
+     segundo plano (si la GPU lo permite): entrar ya no paga la
+     compilación del cielo, el Sol y la Tierra de golpe. Tope
+     breve por objeto y total: si tarda, se entra igual. */
+  function bootPrecompileEssential(done) {
+    if (!parallelShaderCompile()) { done(); return; }
+    var idx = 0, finished = false;
+    var deadline = performance.now() + 2600;
+    function finish() { if (!finished) { finished = true; done(); } }
+    (function next() {
+      if (finished) return;
+      if (idx >= bootEssentialObjs.length ||
+          performance.now() > deadline) { finish(); return; }
+      var obj = bootEssentialObjs[idx++];
+      var settled = false;
+      var timer = setTimeout(function () {
+        if (!settled) { settled = true; next(); }
+      }, 900);
+      try {
+        renderer.compileAsync(obj, camera).then(function () {
+          if (!settled) { settled = true; clearTimeout(timer); next(); }
+        }, function () {
+          if (!settled) { settled = true; clearTimeout(timer); next(); }
+        });
+      } catch (e) { clearTimeout(timer); finish(); }
+    })();
+  }
+  function revealEntry(entry) {
+    var i = bootRevealQueue.indexOf(entry);
+    if (i >= 0) bootRevealQueue.splice(i, 1);
+    if (bootPending) bootPending.delete(entry.obj);
+    if (bootCompileReady === entry) bootCompileReady = null;
+    entry.obj.visible = true;
+    if (!bootRevealQueue.length) bootPending = null;
+  }
+  /* El destino al que viajas (o el marcado en vuelo manual) sí se
+     revela aunque el fondo esté en pausa: solo ese grupo, nunca
+     todo el resto de golpe. */
+  function revealBodyGroup(body) {
+    if (!body || !body.group || !bootPending) return;
+    var obj = body.group;
+    while (obj.parent && obj.parent !== scene) obj = obj.parent;
+    if (!bootPending.has(obj)) return;
+    for (var i = 0; i < bootRevealQueue.length; i++) {
+      if (bootRevealQueue[i].obj === obj) {
+        revealEntry(bootRevealQueue[i]);
+        bgMarkHeavy();
+        return;
+      }
+    }
+  }
+  function bootRevealTick() {
+    if (!bootPending || !bootDone) return;
+    if (state.travel || state.warp || state.zoom || state.bigbang) {
+      revealBodyGroup(state.target);
+      if (state.zoom) revealBodyGroup(zoomGalaxy);
+      return;
+    }
+    if (bgManual) { revealBodyGroup(manualGuideBody); return; }
+    if (bootCompileBusy) return;
+    var small = bootRevealQueue.length && bootRevealQueue[0].meshes <= 3;
+    if (bootCompileReady) {
+      /* compilado en segundo plano: revelar solo con fotogramas
+         buenos desde que empezó a compilar y en reposo */
+      if (performance.now() - bootCompileAt >= (small ? 110 : 170) &&
+          bgHeavyReady(small ? 110 : 170, small ? 4 : 8, 600)) {
+        var ready = bootCompileReady;
+        bootCompileReady = null;
+        revealEntry(ready);
+        bgMarkHeavy();
+      }
+      return;
+    }
+    if (!bootRevealQueue.length) { bootPending = null; return; }
+    if (!bgHeavyReady(small ? 130 : 200, small ? 5 : 10, 600)) return;
+    var entry = bootRevealQueue[0];
+    if (parallelShaderCompile()) {
+      /* un grupo cada vez: compileAsync de toda la escena creaba
+         decenas de programas en una sola tarea aunque la GPU
+         compilara en paralelo */
+      bootCompileBusy = true;
+      bootCompileAt = performance.now();
+      bgMarkHeavy();
+      var compileSettled = false;
+      function compileDone() {
+        if (compileSettled) return;
+        compileSettled = true;
+        bootCompileBusy = false;
+        if (bootPending && bootPending.has(entry.obj)) {
+          bootCompileReady = entry;
+        }
+      }
+      setTimeout(compileDone, 4000);
+      try {
+        renderer.compileAsync(entry.obj, camera).then(compileDone,
+          compileDone);
+      } catch (e) {
+        bootCompileBusy = false;
+        revealEntry(entry);
+      }
+    } else {
+      /* sin compilación paralela, revelar compila en el render:
+         un grupo por hueco presupuestado, con más separación */
+      revealEntry(entry);
+      bgMarkHeavy();
+    }
   }
 
   function bootFrameTick(dt) {
     if (!bootEntered) { bootEntered = true; pumpTextures(); }
     if (!bootAnimateAt) bootAnimateAt = performance.now();
     bootFrames++; bootFrameTime += dt;
-    /* La resolución sube por escalones, no de golpe: saltar del
-       arranque ligero a la completa en un fotograma reasignaba el
-       lienzo entero y pegaba un congelamiento justo al entrar,
-       sobre todo en ventanas grandes de computadora. */
-    if (bootFrames === 40 || bootFrames === 110 || bootFrames === 200) {
-      if (bootFrameTime / bootFrames < 0.02 && qualityStep > 0) {
-        qualityStep--; applyQuality();
-      }
-      qualityChangedAt = performance.now();
-    }
+    /* La resolución ya no sube por conteo de fotogramas al entrar:
+       reasignar el lienzo competía con el revelado y las texturas.
+       Sube por escalones en el regulador de calidad, solo sin
+       trabajo de fondo pendiente y con FPS estables. */
     if (!bootDone && bootFrames >= 3 &&
         (bootEarthReady || performance.now() - bootAnimateAt > 2800)) {
       bootFinish();
-      bootCompileShadersAsync();
       pumpTextures();
       updateTexLoading();
       /* el aviso inicial cuenta desde que la escena se ve */
@@ -15117,14 +15506,16 @@
         clearTimeout(toastTimer);
         toastTimer = setTimeout(function () { toast.classList.add('hide'); }, 7000);
       }
-      /* fotos de naves: diferidas de verdad, en reposo tardío y
-         escalonadas (si abres Naves antes, llegan en ese momento) */
-      setTimeout(function () {
-        if (window.requestIdleCallback) {
-          requestIdleCallback(function () { loadShipPhotos(false); },
-            { timeout: 6000 });
-        } else loadShipPhotos(false);
-      }, 14000);
+      /* fotos de naves: solo cuando ya no queda fondo y en reposo
+         tardío, escalonadas (si abres Naves antes, llegan entonces) */
+      var shipTries = 0;
+      setTimeout(function checkShips() {
+        if (shipPhotosLoaded) return;
+        if (!bgWorkPending && bgQuiet(2500)) {
+          loadShipPhotos(false); return;
+        }
+        if (++shipTries < 24) setTimeout(checkShips, 5000);
+      }, 25000);
     }
   }
 
@@ -15132,10 +15523,28 @@
     requestAnimationFrame(animate);
     try {
       var nowMs = performance.now();
-      var dt = Math.min((nowMs - lastNow) / 1000, 0.1);
+      var rawMs = nowMs - lastNow;
+      var dt = Math.min(rawMs / 1000, 0.1);
       lastNow = nowMs;
       elapsed += dt;
-      if (!bootDone || bootFrames < 220) bootFrameTick(dt);
+      /* salud del fotograma para el presupuesto de fondo: un tirón
+         pausa lo diferido hasta recuperarse; fotogramas fluidos
+         seguidos lo dejan avanzar de uno en uno */
+      if (rawMs > 40) { bgLastLongFrameAt = nowMs; bgGoodFrames = 0; }
+      else if (rawMs < 21) bgGoodFrames++;
+      else if (bgGoodFrames > 3) bgGoodFrames -= 3;
+      bgTravel = !!(state.warp || state.zoom || state.travel ||
+        state.bigbang);
+      bgManual = pointers.size > 0 ||
+        (!state.orbiting && !bgTravel &&
+          (state.speedLevel !== 0 || Math.abs(state.speed) > 0.35));
+      bgWorkPending = !!(bootPending || texActive > 0 ||
+        texReady.length || mipQueue.length ||
+        texQueue.some(function (j) {
+          return !(j.prio >= 8 && navigator.connection &&
+            navigator.connection.saveData);
+        }));
+      if (!bootDone) bootFrameTick(dt);
       timeUniforms.forEach(function (u) { u.value = elapsed; });
       if (texFades.length) updateTextureFades(dt);
 
@@ -15455,7 +15864,8 @@
       /* destinos lejanos nuevos: aparecen al acercarse y se apagan lejos */
       newDeepScenes.forEach(function (s) {
         var dNew = camera.position.distanceTo(s.pos);
-        s.group.visible = dNew < 3400;
+        s.group.visible = dNew < 3400 &&
+          !(bootPending && bootPending.has(s.group));
         if (!s.group.visible) {
           if (s.update) s.update(0, 0);
           return;
@@ -15529,10 +15939,15 @@
           qualityStep++;
           qualityChangedAt = nowMs;
           applyQuality();
-        } else if (avg < 0.0178 && qualityStep > 0 && sinceChange > 5000) {
+          bgMarkHeavy();
+        } else if (avg < 0.0178 && qualityStep > 0 && sinceChange > 5000 &&
+            bootDone && !bgWorkPending && bgHeavyReady(900, 40, 1200)) {
+          /* subir resolución reasigna el lienzo: solo sin fondo
+             pendiente, en reposo y con FPS estables sostenidos */
           qualityStep--;
           qualityChangedAt = nowMs;
           applyQuality();
+          bgMarkHeavy();
         }
       }
 
@@ -15578,14 +15993,15 @@
 
       updateOrbitBtn();
       updateManualGuide();
-      bootRevealTick(dt);
+      bootRevealTick();
       renderer.render(scene, camera);
     } catch (e) {
       showErr(e && e.message ? e.message : String(e));
     }
   }
+  bootOnFinish = function () { pumpTextures(); updateTexLoading(); };
   prepareEssentialFirstFrame();
-  animate();
+  bootPrecompileEssential(animate);
 
   window.addEventListener('resize', function () {
     camera.aspect = window.innerWidth / window.innerHeight;
