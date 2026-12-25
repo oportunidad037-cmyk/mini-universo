@@ -333,14 +333,24 @@
   @media (prefers-reduced-motion: reduce) {
     #elementRows .elementRow.active { animation: none; }
   }
+  /* Sin barra inferior: la fila se desplaza arrastrando directamente
+     los elementos (ratón y tacto, con inercia; ver makeChipRowDraggable).
+     touch-action: none entrega el gesto horizontal al arrastre propio
+     en vez de al scroll nativo, para que la inercia sea la misma en
+     todos los dispositivos. */
   .chipRow {
     display: flex; flex-wrap: nowrap; gap: 6px; flex: 1 1 auto; min-width: 0;
-    overflow-x: auto; overflow-y: hidden; padding: 2px 2px 7px;
-    scrollbar-width: thin; scrollbar-color: rgba(150,190,230,.4) transparent;
-    -webkit-overflow-scrolling: touch; touch-action: pan-x;
+    overflow-x: auto; overflow-y: hidden; padding: 2px 2px 3px;
+    scrollbar-width: none; -ms-overflow-style: none;
+    overscroll-behavior-x: contain;
+    touch-action: none; cursor: grab;
   }
-  .chipRow::-webkit-scrollbar { height: 4px; }
-  .chipRow::-webkit-scrollbar-thumb { background: rgba(150,190,230,.35); border-radius: 999px; }
+  .chipRow::-webkit-scrollbar { display: none; width: 0; height: 0; }
+  .chipRow .chip { cursor: grab; }
+  .chipRow.dragging, .chipRow.dragging .chip { cursor: grabbing; }
+  /* Arrastrando, los chips no reaccionan al paso del dedo/ratón:
+     ni hover ni el encogido de :active, solo se mueven con la fila */
+  .chipRow.dragging .chip { pointer-events: none; }
   .chip {
     appearance: none; border: 1px solid rgba(150,190,230,.28);
     background: rgba(8,14,26,.55); color: #cfe0f2;
@@ -10612,6 +10622,7 @@
   function scrollChipIntoRow(btn) {
     var row = btn.parentElement;
     if (!row || !row.scrollTo) return;
+    if (row._stopChipInertia) row._stopChipInertia();
     var target = btn.offsetLeft - (row.clientWidth - btn.offsetWidth) / 2;
     row.scrollTo({ left: Math.max(0, target),
       behavior: reducedMotion ? 'auto' : 'smooth' });
@@ -10694,16 +10705,120 @@
   });
   updateCategoryIndicator(); /* arranca con el submenú oculto */
 
-  /* rueda del ratón sobre una fila: desplaza la fila, no la cámara */
-  document.querySelectorAll('.chipRow').forEach(function (row) {
+  /* Filas del menú arrastrables: sin barra inferior, se desplazan
+     agarrando directamente los elementos, con ratón o con el dedo,
+     y al soltar siguen con inercia suave hasta frenar o llegar al
+     extremo. Un toque/clic sin arrastre sigue abriendo la categoría
+     o eligiendo el destino; el clic que nace al soltar tras arrastrar
+     se traga para que no dispare nada. La rueda sigue desplazando la
+     fila, no la cámara. */
+  function makeChipRowDraggable(row) {
+    var DRAG_THRESHOLD = 5; /* px antes de que el toque sea arrastre */
+    var press = null;       /* gesto en curso */
+    var inertiaRaf = 0, inertiaVel = 0; /* px/ms de scrollLeft */
+
+    function stopInertia() {
+      if (inertiaRaf) cancelAnimationFrame(inertiaRaf);
+      inertiaRaf = 0; inertiaVel = 0;
+    }
+    row._stopChipInertia = stopInertia;
+
+    function startInertia(vel) {
+      if (reducedMotion || Math.abs(vel) < 0.05) return;
+      inertiaVel = Math.max(-2.6, Math.min(2.6, vel));
+      var last = performance.now();
+      var step = function (now) {
+        var dt = Math.min(32, now - last); last = now;
+        var before = row.scrollLeft;
+        row.scrollLeft = before + inertiaVel * dt;
+        inertiaVel *= Math.exp(-dt / 300); /* frenado suave */
+        if (row.scrollLeft === before || Math.abs(inertiaVel) < 0.02) {
+          inertiaRaf = 0; inertiaVel = 0; return;
+        }
+        inertiaRaf = requestAnimationFrame(step);
+      };
+      inertiaRaf = requestAnimationFrame(step);
+    }
+
+    row.addEventListener('pointerdown', function (ev) {
+      if (!ev.isPrimary || (ev.pointerType === 'mouse' && ev.button !== 0)) return;
+      stopInertia(); /* agarrar la fila frena la inercia al instante */
+      press = {
+        id: ev.pointerId, startX: ev.clientX, startScroll: row.scrollLeft,
+        dragging: false, offset: 0,
+        samples: [{ t: performance.now(), x: ev.clientX }]
+      };
+    });
+
+    row.addEventListener('pointermove', function (ev) {
+      if (!press || ev.pointerId !== press.id) return;
+      var dx = ev.clientX - press.startX;
+      if (!press.dragging) {
+        if (Math.abs(dx) < DRAG_THRESHOLD) return;
+        press.dragging = true;
+        /* el umbral no se descuenta de golpe: la fila arranca suave */
+        press.offset = Math.sign(dx) * DRAG_THRESHOLD;
+        row.classList.add('dragging');
+        /* captura: el gesto sigue siendo de la fila aunque el dedo
+           salga de ella, y la escena no lo adopta como vuelo */
+        try { row.setPointerCapture(ev.pointerId); } catch (e) { /* sin captura igual arrastra dentro */ }
+      }
+      ev.preventDefault();
+      ev.stopPropagation();
+      row.scrollLeft = press.startScroll - (dx - press.offset);
+      var now = performance.now();
+      press.samples.push({ t: now, x: ev.clientX });
+      while (press.samples.length > 2 && now - press.samples[0].t > 120) {
+        press.samples.shift();
+      }
+    });
+
+    function endPress(ev, cancelled) {
+      if (!press || ev.pointerId !== press.id) return;
+      var wasDragging = press.dragging;
+      var samples = press.samples;
+      press = null;
+      row.classList.remove('dragging');
+      if (!wasDragging) return; /* toque limpio: su clic manda */
+      row._suppressChipClickUntil = performance.now() + 250;
+      if (cancelled) return;
+      /* velocidad de salida desde los últimos ~120 ms del gesto;
+         si el dedo se quedó quieto antes de soltar, no hay inercia */
+      var now = performance.now();
+      if (now - samples[samples.length - 1].t < 90) {
+        samples.push({ t: now, x: ev.clientX });
+      }
+      while (samples.length > 1 && now - samples[0].t > 120) samples.shift();
+      var first = samples[0], lastS = samples[samples.length - 1];
+      var span = lastS.t - first.t;
+      if (span >= 16 && now - lastS.t < 90) {
+        startInertia(-(lastS.x - first.x) / span);
+      }
+    }
+    row.addEventListener('pointerup', function (ev) { endPress(ev, false); });
+    row.addEventListener('pointercancel', function (ev) { endPress(ev, true); });
+
+    /* El clic posterior a un arrastre no abre categoría ni destino */
+    row.addEventListener('click', function (ev) {
+      if (row._suppressChipClickUntil &&
+          performance.now() < row._suppressChipClickUntil) {
+        row._suppressChipClickUntil = 0;
+        ev.preventDefault();
+        ev.stopPropagation();
+      }
+    }, true);
+    row.addEventListener('dragstart', function (ev) { ev.preventDefault(); });
+
     row.addEventListener('wheel', function (ev) {
+      stopInertia();
       if (Math.abs(ev.deltaY) > Math.abs(ev.deltaX)) {
         row.scrollLeft += ev.deltaY;
         ev.preventDefault();
       }
       ev.stopPropagation();
     }, { passive: false });
-  });
+  }
+  document.querySelectorAll('.chipRow').forEach(makeChipRowDraggable);
 
   function setInfo(body) {
     destType.textContent = body.type;
