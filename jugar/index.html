@@ -21,7 +21,7 @@
   var essential = split
     ? [['/assets/three.js', 'high'], ['/assets/tex2.js', 'high'],
        ['/assets/tex1.js', 'auto']]
-    : [['assets/three.js', 'high'],
+    : [['assets/three.min.js', 'high'],
        ['assets/texdata/earth.js', 'high'],
        ['assets/texdata/sun.js', 'auto'],
        ['assets/texdata/earth-night.js', 'low'],
@@ -2089,8 +2089,8 @@
       <summary>¿Cómo se juega?</summary>
       <p>🌍 Empiezas en la Tierra · volver: gratis<br>
       ⛏ Empieza en la <b>Luna</b>: viaje ◆10<br>
-      ⚡ Ruta minera <b>en orden, sin saltos</b>: solo la siguiente de las <b>32 minas</b> se puede comprar<br>
-      ✨ Halley, 67P, ISS, Webb, Voyager, estrellas, púlsares, agujeros negros, nebulosas, galaxias, Vía Láctea y Big Bang: <b>opcionales</b>, en cualquier orden; no minan ni bloquean<br>
+      ⚡ Ruta minera <b>en orden, sin saltos</b>: solo la siguiente de las <b>31 minas</b> se puede comprar<br>
+      ✨ Halley, 67P, ISS, Webb, Voyager, TRAPPIST-1, estrellas, púlsares, agujeros negros, nebulosas, galaxias, Vía Láctea y Big Bang: <b>opcionales</b>, en cualquier orden; no minan ni bloquean<br>
       🧭 Volar a mano con <b>+</b> y <b>⟳ Orbitar</b> sirve para visitar; para minar, primero su viaje<br>
       👥 Estando ahí: despliega, retira y recoge el mineral a tu 📦 bodega<br>
       🏭 Al desplegar, su maquinaria trabaja en el mundo: taladro, cinta, rover, polvo y luces<br>
@@ -4527,7 +4527,9 @@
     '  tex = clamp(tex + (tex - blur) * 0.42, 0.0, 1.0);',
     '  float lum = dot(tex, vec3(0.299, 0.587, 0.114));',
     '  vec2 q = (vUv - 0.5) * 2.0 / uMask;',
-    '  float feather = smoothstep(1.0, 0.74, length(q));',
+    '  float feather = smoothstep(1.0, 0.66, length(q));',
+    '  vec2 ec = abs(vUv * 2.0 - 1.0);',
+    '  feather *= smoothstep(1.0, 0.88, ec.x) * smoothstep(1.0, 0.88, ec.y);',
     '  float gate = mix(1.0, 0.06 + 0.94 * smoothstep(0.008, 0.15, lum), uLumGate);',
     '  float a = feather * gate * uTexMix * uFade;',
     '  if (a < 0.003) discard;',
@@ -5337,7 +5339,7 @@
     '    * (0.82 + filament * 0.42);',
     '  bright *= dopF * uBright;',
     '  bright += exp(-r * 9.0) * 1.5;', /* borde interno al rojo vivo */
-    '  float alpha = smoothstep(0.0, 0.07, r) * pow(1.0 - r, 1.25);',
+    '  float alpha = smoothstep(0.0, 0.07, r) * pow(1.0 - r, 1.25) * smoothstep(1.0, 0.84, r);',
     '  alpha *= 0.35 + streak * 0.85;',
     '  gl_FragColor = vec4(col * bright * alpha * uFade, 1.0);',
     '  #include <tonemapping_fragment>',
@@ -5360,7 +5362,7 @@
     'uniform vec3 uHot; uniform vec3 uCool;',
     NOISE_GLSL,
     'void main(){',
-    '  vec2 p = (vUv * 2.0 - 1.0) * 3.8;', /* en radios de la sombra */
+    '  vec2 p = (vUv * 2.0 - 1.0) * 5.2;', /* en radios de la sombra; plano holgado: la banda queda lejos del borde */
     '  float len = max(length(p), 0.001);',
     '  vec2 dir = p / len;',
     '  float streak = fbm(vec3(dir * 3.0, uTime * 0.25));',
@@ -5370,7 +5372,9 @@
     '  float band = exp(-pow((d - 1.0) * uSharp, 2.0));',
     '  float band2 = exp(-pow((d - 0.82) * uSharp * 1.5, 2.0)) * 0.45;',
     '  vec3 col = mix(uCool, uHot, band);',
-    '  float a = (band + band2) * sideF * (0.55 + streak * 0.7) * uOpacity * uFade;',
+    '  vec2 ec = abs(vUv * 2.0 - 1.0);',
+    '  float edge = smoothstep(1.0, 0.80, ec.x) * smoothstep(1.0, 0.80, ec.y);',
+    '  float a = (band + band2) * sideF * (0.55 + streak * 0.7) * uOpacity * uFade * edge;',
     '  gl_FragColor = vec4(col * a, 1.0);',
     '  #include <tonemapping_fragment>',
     '  #include <colorspace_fragment>',
@@ -5392,32 +5396,134 @@
     '}'
   ].join('\n');
 
-  /* Chorro relativista de M87*: cono de luz por cada polo */
-  var BH_JET_FRAG = [
+  /* ===== Haz de luz realista (púlsares, magnetares, chorros) =====
+     Nada de cono sólido: tres capas concéntricas (halo difuso, capa
+     media y núcleo fino casi blanco) cuyo brillo cae a CERO en la
+     silueta —sin suelo de opacidad que dibuje el borde de la
+     geometría— y se desvanece por completo antes de la punta.
+     Flujo suave saliendo de la estrella, sin costura (el ruido usa
+     la dirección radial, no uv.x), color blanco en la base que se
+     satura y se apaga hacia el extremo, y un leve resplandor
+     cuando el haz apunta a la cámara. uv.y del cilindro: 0 en la
+     base estrecha junto a la estrella, 1 en el extremo ancho. */
+  var BEAM_VERT = [
+    'varying vec2 vUv; varying vec3 vLocal; varying vec3 vWorldPos;',
+    'varying vec3 vNormalW; varying vec3 vAxisW;',
+    'void main(){ vUv = uv; vLocal = position;',
+    '  vec4 wp = modelMatrix * vec4(position, 1.0); vWorldPos = wp.xyz;',
+    '  vNormalW = normalize(mat3(modelMatrix) * normal);',
+    '  vAxisW = normalize(mat3(modelMatrix) * vec3(0.0, 1.0, 0.0));',
+    '  gl_Position = projectionMatrix * viewMatrix * wp; }'
+  ].join('\n');
+  var BEAM_FRAG = [
     'precision highp float;',
-    'varying vec2 vUv; varying vec3 vWorldPos; varying vec3 vNormalW;',
-    'uniform float uTime; uniform float uFade;',
+    'varying vec2 vUv; varying vec3 vLocal; varying vec3 vWorldPos;',
+    'varying vec3 vNormalW; varying vec3 vAxisW;',
+    'uniform vec3 uColor; uniform float uOpacity; uniform float uFade;',
+    'uniform float uBoost; uniform float uTime; uniform float uPower;',
+    'uniform float uWhite; uniform float uSpeed; uniform float uSeed;',
     NOISE_GLSL,
     'void main(){',
     '  float along = vUv.y;',
-    '  float flow = fbm(vec3(vUv.x * 6.0, along * 5.0 - uTime * 0.7, 3.1));',
     '  vec3 N = normalize(vNormalW);',
     '  vec3 V = normalize(cameraPosition - vWorldPos);',
-    '  float core = pow(abs(dot(N, V)), 1.6);',
-    '  float a = pow(1.0 - along, 1.7) * core * (0.35 + flow * 0.8) * uFade;',
-    '  vec3 col = mix(vec3(0.55, 0.75, 1.0), vec3(0.9, 0.95, 1.0), core);',
-    '  gl_FragColor = vec4(col * a * 0.5, 1.0);',
+    '  float facing = abs(dot(N, V));',
+    /* campana transversal: máxima en el eje, cero exacto en el borde */
+    '  float bell = pow(facing, uPower) * smoothstep(0.0, 0.30, facing);',
+    /* mirando dentro del haz: resplandor suave, sin disco duro */
+    '  float axial = pow(abs(dot(normalize(vAxisW), V)), 10.0);',
+    '  float lenFade = pow(1.0 - along, 1.55) * smoothstep(1.0, 0.76, along);',
+    '  lenFade *= 0.30 + 0.70 * smoothstep(0.0, 0.09, along);',
+    '  vec2 dir = normalize(vLocal.xz + vec2(0.0001));',
+    '  float flow = fbm(vec3(dir * 1.7 + uSeed,',
+    '                        along * 3.0 - uTime * 0.50 * uSpeed));',
+    '  float streak = fbm(vec3(dir * 4.2 - uSeed,',
+    '                          along * 1.3 - uTime * 0.28 * uSpeed));',
+    '  float flowTex = 0.74 + 0.34 * flow + 0.18 * streak;',
+    '  float wave = 0.93 + 0.07 * sin(along * 11.0',
+    '               - uTime * 4.2 * uSpeed + uSeed * 9.0);',
+    '  float a = (bell + axial * 0.38 * (1.0 - along))',
+    '          * lenFade * flowTex * wave;',
+    '  vec3 col = mix(vec3(1.0), uColor,',
+    '    smoothstep(0.02, 0.38, along) * (1.0 - uWhite * 0.55));',
+    '  col = mix(col, uColor * vec3(0.62, 0.66, 0.85),',
+    '            smoothstep(0.45, 1.0, along) * 0.65);',
+    '  col = mix(col, vec3(1.0),',
+    '            pow(facing, 6.0) * uWhite * 0.5 * (1.0 - along));',
+    '  gl_FragColor = vec4(col * a * uOpacity',
+    '                    * (1.0 + uBoost * 1.1) * uFade, 1.0);',
     '  #include <tonemapping_fragment>',
     '  #include <colorspace_fragment>',
     '}'
   ].join('\n');
-  var BH_JET_VERT = [
+  function beamMaterial(color, opacity, power, white, speed, seed) {
+    var m = new THREE.ShaderMaterial({
+      vertexShader: BEAM_VERT, fragmentShader: BEAM_FRAG,
+      transparent: true, depthWrite: false, depthTest: true,
+      blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      uniforms: { uColor: { value: new THREE.Color(color) },
+        uOpacity: { value: opacity }, uFade: { value: 1 },
+        uBoost: { value: 0 }, uTime: timeUniform(),
+        uPower: { value: power }, uWhite: { value: white },
+        uSpeed: { value: speed == null ? 1 : speed },
+        uSeed: { value: seed || 0 } }
+    });
+    m.userData.base = opacity;
+    return m;
+  }
+  /* Un haz en la dirección sign (+1/-1 sobre Y local): halo ancho y
+     tenue, capa media y núcleo fino brillante. Devuelve materiales
+     y mallas para registrar fades, pulsos o toques. */
+  function beamLayers(parent, len, wid, color, opacity, sign, offset,
+                      speed, seed) {
+    var mats = [], meshes = [];
+    [[1.18, 0.36, 1.9, 0.0], [0.60, 0.62, 2.6, 0.35],
+     [0.28, 1.08, 3.4, 0.75]].forEach(function (layer, li) {
+      var w = Math.max(1.4, wid * layer[0]);
+      var mat = beamMaterial(color, opacity * layer[1], layer[2],
+        layer[3], speed, (seed || 0) + li * 3.7 + (sign < 0 ? 11.3 : 0));
+      var beam = new THREE.Mesh(
+        new THREE.CylinderGeometry(w, Math.max(0.8, w * 0.07),
+          len, 48, 1, true), mat);
+      beam.position.y = sign * (len / 2 + (offset || 0));
+      if (sign < 0) beam.rotation.x = Math.PI;
+      beam.renderOrder = 5 + li;
+      beam.frustumCulled = false;
+      parent.add(beam);
+      mats.push(mat);
+      meshes.push(beam);
+    });
+    return { mats: mats, meshes: meshes };
+  }
+  /* Línea de campo de magnetar: tubo con el brillo en campana
+     transversal y apagado en ambos polos, sin borde de tubo sólido.
+     uv.x del tubo recorre la línea de polo a polo. */
+  var FIELD_FRAG = [
+    'precision highp float;',
     'varying vec2 vUv; varying vec3 vWorldPos; varying vec3 vNormalW;',
-    'void main(){ vUv = uv;',
-    '  vec4 wp = modelMatrix * vec4(position, 1.0); vWorldPos = wp.xyz;',
-    '  vNormalW = normalize(mat3(modelMatrix) * normal);',
-    '  gl_Position = projectionMatrix * viewMatrix * wp; }'
+    'uniform vec3 uColor; uniform float uOpacity; uniform float uFade;',
+    'void main(){',
+    '  vec3 N = normalize(vNormalW);',
+    '  vec3 V = normalize(cameraPosition - vWorldPos);',
+    '  float facing = abs(dot(N, V));',
+    '  float bell = pow(facing, 1.4) * smoothstep(0.0, 0.25, facing);',
+    '  float ends = smoothstep(0.0, 0.16, vUv.x)',
+    '             * smoothstep(1.0, 0.84, vUv.x);',
+    '  vec3 col = mix(uColor, vec3(1.0), pow(facing, 5.0) * 0.35);',
+    '  gl_FragColor = vec4(col * bell * ends * uOpacity * uFade, 1.0);',
+    '  #include <tonemapping_fragment>',
+    '  #include <colorspace_fragment>',
+    '}'
   ].join('\n');
+  function fieldLineMaterial(color, opacity) {
+    return new THREE.ShaderMaterial({
+      vertexShader: BEAM_VERT, fragmentShader: FIELD_FRAG,
+      transparent: true, depthWrite: false, depthTest: true,
+      blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      uniforms: { uColor: { value: new THREE.Color(color) },
+        uOpacity: { value: opacity }, uFade: { value: 0 } }
+    });
+  }
 
   /* Fondo de estrellas deformado por la lente de Gaia BH1 */
   var BH_LENS_FRAG = [
@@ -5519,7 +5625,7 @@
           uHot: col(0xffd9a0), uCool: col(0xc85a14) }
       });
       var arc = new THREE.Mesh(
-        new THREE.PlaneGeometry(cfg.radius * 7.6, cfg.radius * 7.6), arcMat);
+        new THREE.PlaneGeometry(cfg.radius * 10.4, cfg.radius * 10.4), arcMat);
       arc.renderOrder = 3;
       arc.frustumCulled = false;
       group.add(arc);
@@ -5537,7 +5643,7 @@
           uHot: col(0xdceaff), uCool: col(0x8fb6e8) }
       });
       var ring = new THREE.Mesh(
-        new THREE.PlaneGeometry(cfg.radius * 7.6, cfg.radius * 7.6), ringMat);
+        new THREE.PlaneGeometry(cfg.radius * 10.4, cfg.radius * 10.4), ringMat);
       ring.renderOrder = 3;
       ring.frustumCulled = false;
       group.add(ring);
@@ -5559,24 +5665,15 @@
     }
     if (cfg.disk) cfg.arcMesh = arc;
 
-    /* Chorro relativista (M87*) */
+    /* Chorro relativista (M87*, TON 618): mismo haz suave en capas */
     if (cfg.jet) {
       [1, -1].forEach(function (sign) {
-        var jetMat = new THREE.ShaderMaterial({
-          vertexShader: BH_JET_VERT, fragmentShader: BH_JET_FRAG,
-          transparent: true, depthWrite: false, depthTest: true,
-          blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-          uniforms: { uTime: timeUniform(), uFade: { value: 0 } }
+        var jet = beamLayers(core, 680, cfg.radius * 0.30, 0x8fc0ff,
+          0.20, sign, cfg.radius * 0.4, 0.4, 3.1);
+        jet.mats.forEach(function (m) {
+          m.uniforms.uFade.value = 0;
+          fadeUniform(m);
         });
-        var jet = new THREE.Mesh(
-          new THREE.CylinderGeometry(cfg.radius * 0.17, cfg.radius * 0.05, 680, 24, 1, true),
-          jetMat);
-        jet.position.y = sign * (340 + cfg.radius * 0.4);
-        if (sign < 0) jet.rotation.x = Math.PI;
-        jet.renderOrder = 3;
-        jet.frustumCulled = false;
-        core.add(jet);
-        fadeUniform(jetMat);
       });
     }
 
@@ -5963,34 +6060,6 @@
     '  #include <colorspace_fragment>',
     '}'
   ].join('\n');
-  var PULSAR_BEAM_FRAG = [
-    'precision highp float;',
-    'varying vec2 vUv; varying vec3 vLocal; varying vec3 vWorldPos; varying vec3 vNormalW;',
-    'uniform float uTime; uniform float uFade; uniform float uBoost; uniform float uLength; uniform float uIntensity;',
-    NOISE_GLSL,
-    'void main(){',
-    '  float along = clamp(vLocal.y / uLength + 0.5, 0.0, 1.0);',
-    '  float flow = fbm(vec3(vUv.x * 9.0, along * 6.0 - uTime * 2.4, 1.7));',
-    '  vec3 N = normalize(vNormalW);',
-    '  vec3 V = normalize(cameraPosition - vWorldPos);',
-    '  float core = pow(abs(dot(N, V)), 1.7);',
-    '  float a = pow(1.0 - along, 1.45) * (0.22 + 0.78 * core) * (0.5 + 0.7 * flow);',
-    '  a *= smoothstep(0.0, 0.05, along) * 0.9 + 0.1;',
-    '  vec3 col = mix(vec3(0.85, 0.98, 1.0), vec3(0.30, 0.55, 1.0), along);',
-    '  col = mix(col, vec3(0.55, 0.40, 1.0), smoothstep(0.55, 1.0, along) * 0.55);',
-    '  gl_FragColor = vec4(col * a * uIntensity * (0.75 + uBoost * 1.5) * uFade, 1.0);',
-    '  #include <tonemapping_fragment>',
-    '  #include <colorspace_fragment>',
-    '}'
-  ].join('\n');
-  var PULSAR_BEAM_VERT = [
-    'varying vec2 vUv; varying vec3 vLocal; varying vec3 vWorldPos; varying vec3 vNormalW;',
-    'void main(){ vUv = uv; vLocal = position;',
-    '  vec4 wp = modelMatrix * vec4(position, 1.0); vWorldPos = wp.xyz;',
-    '  vNormalW = normalize(mat3(modelMatrix) * normal);',
-    '  gl_Position = projectionMatrix * viewMatrix * wp; }'
-  ].join('\n');
-
   var pulsarSpin = new THREE.Group();       /* gira sobre el eje Y */
   pulsarGroup.add(pulsarSpin);
   var pulsarMesh = new THREE.Mesh(
@@ -6007,33 +6076,19 @@
   pulsarMagnetic.rotation.z = -PULSAR_TILT;
   pulsarSpin.add(pulsarMagnetic);
 
-  function pulsarBeamMaterial(intensity) {
-    return new THREE.ShaderMaterial({
-      vertexShader: PULSAR_BEAM_VERT, fragmentShader: PULSAR_BEAM_FRAG,
-      transparent: true, depthWrite: false, depthTest: true,
-      blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-      uniforms: { uTime: timeUniform(), uFade: { value: 0 },
-        uBoost: { value: 0 }, uLength: { value: PULSAR_BEAM_LEN },
-        uIntensity: { value: intensity } }
-    });
-  }
-  /* cono exterior tenue + núcleo más brillante, sin quemar la pantalla
-     cuando el haz apunta directo a la cámara */
-  var pulsarBeamMats = [pulsarBeamMaterial(0.30), pulsarBeamMaterial(0.55)];
+  /* haces en capas suaves (halo + medio + núcleo), sin quemar la
+     pantalla cuando un haz apunta directo a la cámara */
+  var pulsarBeamMats = [];
   var pulsarBeamMeshes = [];
   var pulsarPoleMats = [];
   [1, -1].forEach(function (sign) {
-    [[46, 3.2, 0], [18, 1.7, 1]].forEach(function (radii) {
-      var beam = new THREE.Mesh(
-        new THREE.CylinderGeometry(radii[0], radii[1], PULSAR_BEAM_LEN, 32, 1, true),
-        pulsarBeamMats[radii[2]]);
-      beam.position.y = sign * (PULSAR_BEAM_LEN / 2 + PULSAR_R * 0.35);
-      if (sign < 0) beam.rotation.x = Math.PI;
-      beam.renderOrder = 5;
-      beam.frustumCulled = false;
-      pulsarMagnetic.add(beam);
-      pulsarBeamMeshes.push(beam);
+    var beams = beamLayers(pulsarMagnetic, PULSAR_BEAM_LEN, 46,
+      0x63b8ff, 0.30, sign, PULSAR_R * 0.35, 1, 1.7);
+    beams.mats.forEach(function (m) {
+      m.uniforms.uFade.value = 0;
+      pulsarBeamMats.push(m);
     });
+    beams.meshes.forEach(function (b) { pulsarBeamMeshes.push(b); });
     /* punto caliente donde el haz nace en el polo magnético */
     var poleMat = new THREE.SpriteMaterial({
       map: glowTex, color: 0xd8fbff, transparent: true, opacity: 0,
@@ -6204,7 +6259,7 @@
     '  float alpha = clamp(halo * 0.55 + bulgeWide * 0.85 + disk * 0.9 + diskHalo * 0.35, 0.0, 1.0);',
     '  alpha = max(alpha, lane * 0.96);',
     /* sin borde visible del plano: el halo se apaga antes del límite */
-    '  alpha *= smoothstep(1.0, 0.76, abs(c.y)) * smoothstep(1.0, 0.93, abs(c.x)) * uFade;',
+    '  alpha *= smoothstep(1.0, 0.76, abs(c.y)) * smoothstep(1.0, 0.86, abs(c.x)) * uFade;',
     '  if (alpha < 0.003) discard;',
     '  gl_FragColor = vec4(col, alpha);',
     '  #include <tonemapping_fragment>',
@@ -6514,7 +6569,9 @@
     '  col += uCore * (bulge * 0.85 + core * 1.7 + bar * 0.75);',
     '  col = mix(col, uDust * (0.25 + 0.5 * turb), dustLane * 0.72);',
     '  float alpha = clamp(bulge * 0.9 + core + bar * 0.7 + disk * 1.05 + halo, 0.0, 1.0);',
-    '  alpha *= smoothstep(1.03, 0.86, r) * uFade;',
+    '  vec2 ec = abs(c);',
+    '  alpha *= smoothstep(1.0, 0.82, r) * smoothstep(1.0, 0.90, ec.x)',
+    '    * smoothstep(1.0, 0.90, ec.y) * uFade;',
     '  if (alpha < 0.004) discard;',
     '  gl_FragColor = vec4(col, alpha);',
     '  #include <tonemapping_fragment>',
@@ -7485,14 +7542,12 @@
     spinY.add(tiltG);
     d.group.add(spinY);
     [1, -1].forEach(function (s) {
-      var beamMat = new THREE.MeshBasicMaterial({ color: 0x7dd8ff, transparent: true,
-        opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-      var beam = new THREE.Mesh(new THREE.ConeGeometry(30, 250, 24, 1, true), beamMat);
-      beam.position.y = s * 125;
-      if (s < 0) beam.rotation.z = Math.PI;
-      beam.renderOrder = 4;
-      tiltG.add(beam);
-      fadeReg(fades, beamMat, 0.085);
+      var beams = beamLayers(tiltG, 250, 30, 0x7dd8ff, 0.11, s, 2,
+        1.4, 10.54);
+      beams.mats.forEach(function (m) {
+        m.uniforms.uFade.value = 0;
+        fadeReg(fades, m, 1, 'uniform');
+      });
     });
     return makeDeepBody({
       name: 'Nebulosa del Cangrejo', chipLabel: 'Cangrejo',
@@ -7659,11 +7714,8 @@
     var fieldGroup = new THREE.Group();
     spinGroup.add(fieldGroup);
     var fieldMats = [0xb46bff, 0xff5fd2, 0x7d8cff].map(function (color, i) {
-      var m = new THREE.MeshBasicMaterial({
-        color: color, transparent: true, opacity: 0,
-        blending: THREE.AdditiveBlending, depthWrite: false, depthTest: true
-      });
-      fadeReg(fades, m, [0.55, 0.42, 0.48][i]);
+      var m = fieldLineMaterial(color, [0.74, 0.57, 0.65][i]);
+      fadeReg(fades, m, 1, 'uniform');
       return m;
     });
     [64, 104, 152, 208].forEach(function (L, li) {
@@ -7833,31 +7885,19 @@
             uRim: { value: new THREE.Color(rim) } }
         }));
     }
-    /* par de haces polares que se abren al alejarse, como un faro */
+    /* par de haces polares en capas suaves, como un faro de luz */
     function beamPair(parent, len, wid, color, base, mats) {
       [1, -1].forEach(function (sign) {
-        var mat = new THREE.MeshBasicMaterial({ color: color,
-          transparent: true, opacity: 0, blending: THREE.AdditiveBlending,
-          depthWrite: false, depthTest: true, side: THREE.DoubleSide });
-        mat.userData.base = base;
-        var beam = new THREE.Mesh(
-          new THREE.CylinderGeometry(wid, Math.max(1.6, wid * 0.08),
-            len, 24, 1, true), mat);
-        beam.position.y = sign * (len / 2 + 4);
-        if (sign < 0) beam.rotation.x = Math.PI;
-        beam.renderOrder = 5;
-        beam.frustumCulled = false;
-        parent.add(beam);
-        mats.push(mat);
+        var beams = beamLayers(parent, len, wid, color, base, sign, 4,
+          1, wid * 0.37);
+        beams.mats.forEach(function (m) { mats.push(m); });
       });
     }
     /* líneas de campo dipolares retorcidas de un magnetar */
     function fieldLines(parent, fades, R, colors, scale, twist) {
       var mats = colors.map(function (color, i) {
-        var m = new THREE.MeshBasicMaterial({ color: color,
-          transparent: true, opacity: 0, blending: THREE.AdditiveBlending,
-          depthWrite: false, depthTest: true });
-        fadeReg(fades, m, [0.55, 0.42, 0.48][i % 3]);
+        var m = fieldLineMaterial(color, [0.74, 0.57, 0.65][i % 3]);
+        fadeReg(fades, m, 1, 'uniform');
         return m;
       });
       [58, 96, 142].forEach(function (L0, li) {
@@ -8008,18 +8048,10 @@
           beamPair(mag2, cfg.beamLen, cfg.beamWid, cfg.beamColor,
             cfg.beamBase || 0.15, beamMats);
           if (cfg.jet) {
-            /* chorro de partículas por el eje de giro (Vela) */
-            var jetMat = new THREE.MeshBasicMaterial({ color: cfg.jet,
-              transparent: true, opacity: 0, blending: THREE.AdditiveBlending,
-              depthWrite: false, depthTest: true, side: THREE.DoubleSide });
-            jetMat.userData.base = 0.13;
-            var jet = new THREE.Mesh(
-              new THREE.CylinderGeometry(7, 1.8, 400, 16, 1, true), jetMat);
-            jet.position.y = 205;
-            jet.renderOrder = 5;
-            jet.frustumCulled = false;
-            tilt.add(jet);
-            beamMats.push(jetMat);
+            /* chorro de partículas por el eje de giro (Vela), en capas */
+            var jet = beamLayers(tilt, 400, 8, cfg.jet, 0.13, 1, 5,
+              0.8, 7.7);
+            jet.mats.forEach(function (m) { beamMats.push(m); });
           }
         }
         if (cfg.companion) {
@@ -8034,10 +8066,9 @@
           compGroup.add(compMesh);
           glowSprite(compGroup, fades, 150, 150, 0xff9a5c, 0.42, 0, 0, 0, 5);
           /* cola de gas que escapa hacia fuera y hacia atrás */
-          var tailMat = new THREE.MeshBasicMaterial({ color: 0xff7a9c,
-            transparent: true, opacity: 0, blending: THREE.AdditiveBlending,
-            depthWrite: false, depthTest: true, side: THREE.DoubleSide });
-          fadeReg(fades, tailMat, 0.14);
+          var tailMat = beamMaterial(0xff7a9c, 0.16, 1.55, 0, 0.25, 5.2);
+          tailMat.uniforms.uFade.value = 0;
+          fadeReg(fades, tailMat, 1, 'uniform');
           var tail = new THREE.Mesh(
             new THREE.CylinderGeometry(34, 4, 150, 20, 1, true), tailMat);
           tail.position.set(38, 0, -44);
@@ -8119,9 +8150,10 @@
           spinGroups.forEach(function (s) { s.g.rotation.y += dt * s.speed * m; });
           var pulse = 0.5 + 0.5 * Math.sin(t * Math.PI * 2 * cfg.pulseHz);
           beamMats.forEach(function (bm) {
-            bm.opacity = bm.userData.base * (0.45 + 0.85 * pulse) * fade;
+            bm.uniforms.uOpacity.value =
+              bm.userData.base * (0.78 + 0.34 * pulse) * fade;
           });
-          var cs = glowScale * (1 + (pulse - 0.5) * 0.18);
+          var cs = glowScale * (1 + (pulse - 0.5) * 0.12);
           coreGlow.scale.set(cs, cs, 1);
           if (remnantPts) remnantPts.rotation.y += dt * 0.008 * m;
           if (extra) extra(dt, t, fade);
@@ -12483,7 +12515,7 @@
   yield [0.96, 'Preparando tu nave…'];
   /* ================= Juego: tu nave =================
      Capa de juego segura, sin cripto: una nave con niveles de motor,
-     tripulación desplegable en 32 destinos minables del simulador
+     tripulación desplegable en 31 destinos minables del simulador
      —todos sus planetas (salvo la Tierra, tu casa), lunas,
      el asteroide Bennu, Plutón y los exoplanetas— que producen
      cristales con el tiempo (también mientras no estás, hasta 8 h);
@@ -12506,9 +12538,9 @@
      (gameAtPlanet). Empiezas en la Tierra y volver a ella es gratis;
      el viaje rápido y automático («Ir», y también los chips, el
      toque y las teclas) a TODO lo demás se desbloquea comprando su
-     «Viaje supersónico» con cristales. Solo los 32 destinos
+     «Viaje supersónico» con cristales. Solo los 31 destinos
      minables forman la ruta obligatoria secuencial (SONIC_CHAIN,
-     32 pasos): solo la siguiente mina se puede comprar, sin saltar
+     31 pasos): solo la siguiente mina se puede comprar, sin saltar
      elementos —tras la Luna va Bennu, sin peaje intermedio—. Todo
      lo no minable es OPCIONAL y no bloquea esa ruta: los cometas
      Halley y 67P (hielo y polvo volátil en movimiento: se visitan,
@@ -12598,8 +12630,6 @@
       rate: 256, cap: 1024, sonic: 5500,  color: '#ffbe78', group: 'exo' },
     { id: 'hd189733', name: 'HD 189733 b · exoplaneta', bodyName: 'HD 189733 b',
       rate: 296, cap: 1184, sonic: 6500,  color: '#8cc8ff', group: 'exo' },
-    { id: 'trappist', name: 'TRAPPIST-1 · siete mundos', bodyName: 'TRAPPIST-1',
-      rate: 341, cap: 1364, sonic: 7700,  color: '#ff9a5c', group: 'exo' },
     { id: 'k218',     name: 'K2-18 b · exoplaneta',     bodyName: 'K2-18 b',
       rate: 393, cap: 1572, sonic: 9100,  color: '#5fc8e8', group: 'exo' },
     { id: 'kepler16', name: 'Kepler-16 b · exoplaneta', bodyName: 'Kepler-16 b',
@@ -12646,7 +12676,6 @@
     proxima:   ['Roca y hierro', 'posible: es un mundo rocoso en la zona habitable, pero su superficie aún no se conoce'],
     pegasi51:  ['Hidrógeno', 'gigante gaseoso caliente sin superficie; fue el primer exoplaneta hallado junto a una estrella como el Sol'],
     hd189733:  ['Silicatos', 'sus nubes serían de silicatos: podría llover vidrio fundido de lado, por vientos extremos'],
-    trappist:  ['Agua', 'posible: sus siete mundos rocosos, de tamaño terrestre, podrían contener agua'],
     k218:      ['Metano y vapor de agua', 'el telescopio Webb detectó metano y CO₂; podría tener un océano bajo una atmósfera de hidrógeno'],
     kepler16:  ['Hidrógeno y helio', 'gigante gaseoso frío como Saturno, con dos soles en su cielo'],
     kepler186: ['Roca y hierro', 'posible: mundo de tamaño terrestre en zona habitable; su composición aún no se conoce'],
@@ -12654,7 +12683,7 @@
     kepler452: ['Roca y hierro', 'posible: mundo rocoso en zona habitable de una estrella como el Sol; su composición aún no se conoce']
   };
   /* Precio del Viaje supersónico de cada destino OPCIONAL no
-     minable (los 32 minables llevan su precio en GAME_PLANETS),
+     minable (los 31 minables llevan su precio en GAME_PLANETS),
      por nombre del cuerpo en el simulador: cometas, naves, Sol y estrellas,
      púlsares y magnetares, agujeros negros, nebulosas y cúmulos,
      galaxias, Vía Láctea, borde del universo y Big Bang. Se
@@ -12670,6 +12699,8 @@
     'Telescopio James Webb': 170,
     'Sol': 400,
     'Voyager 1': 4000,
+    /* TRAPPIST-1: solo visita, no se mina (conserva su precio) */
+    'TRAPPIST-1': 7700,
     /* estrellas, nebulosas, cúmulos, púlsares y magnetares */
     'Betelgeuse': 13500,
     'Nebulosa de la Hélice': 14400,
@@ -12698,7 +12729,7 @@
     'El borde del universo observable': 62500,
     'Big Bang': 67000
   };
-  /* La ruta minera obligatoria: solo los 32 destinos minables, en
+  /* La ruta minera obligatoria: solo los 31 destinos minables, en
      orden y sin saltos (Luna → Bennu → Marte → … → Kepler-452 b).
      Cada entrada es la clave de guardado (id de la mina). Solo la
      primera mina aún no comprada de esta lista se puede comprar.
@@ -12711,7 +12742,7 @@
     ['ganymede'], ['calisto'], ['saturno'],
     ['titan'], ['encelado'], ['urano'], ['neptuno'], ['triton'], ['pluton'],
     ['eris'], ['caronte'],
-    ['proxima'], ['pegasi51'], ['hd189733'], ['trappist'], ['k218'],
+    ['proxima'], ['pegasi51'], ['hd189733'], ['k218'],
     ['kepler16'], ['kepler186'], ['cancri55'], ['kepler452']
   ];
   var GAME_KEY = 'miniUniversoJuegoV1';
@@ -12863,13 +12894,19 @@
         game.sonic[name] = !!(savedGame.sonic &&
           (savedGame.sonic[name] ||
            (name === 'Cometa Halley' && savedGame.sonic.halley) ||
-           (name === 'Cometa 67P' && savedGame.sonic.cometa67p)));
+           (name === 'Cometa 67P' && savedGame.sonic.cometa67p) ||
+           (name === 'TRAPPIST-1' && savedGame.sonic.trappist)));
       });
       if (savedGame.stored && savedGame.stored.halley) {
         game.res += Math.floor(gameNum(savedGame.stored.halley, 0, 176, 0));
       }
       if (savedGame.stored && savedGame.stored.cometa67p) {
         game.res += Math.floor(gameNum(savedGame.stored.cometa67p, 0, 300, 0));
+      }
+      /* TRAPPIST-1 dejó de ser mina: su viaje se conserva como
+         opcional, su tripulación queda libre y su mineral se abona */
+      if (savedGame.stored && savedGame.stored.trappist) {
+        game.res += Math.floor(gameNum(savedGame.stored.trappist, 0, 1364, 0));
       }
       /* si el guardado trajera más desplegados que tripulación, se recorta */
       for (var gi = GAME_PLANETS.length - 1; crewSum > game.crewTotal && gi >= 0; gi--) {
@@ -12957,7 +12994,6 @@
      En los gigantes sin superficie la planta flota sobre las nubes
      con aerostatos e impulsores; en Saturno cosecha el hielo de los
      anillos; en Bennu va anclada con patas y cables; en
-     TRAPPIST-1 hay un sitio en cada mundo habitable (e, f y g).
      La maquinaria se crea solo al acercarse a un mundo minado, se
      apaga lejos o sin tripulación y gira con la superficie, así que
      entra y sale por el borde como una instalación de verdad. Más
@@ -12994,7 +13030,6 @@
     proxima:   { r: 22,   u: 1.28, kind: 'surface', plume: 0x9fd8c8 },
     pegasi51:  { r: 33,   u: 1.90, kind: 'float',   plume: 0xffbe78 },
     hd189733:  { r: 34,   u: 1.95, kind: 'float',   plume: 0x8cc8ff },
-    trappist:  { r: 8.5,  u: 1.08, kind: 'surface', plume: 0xffb08a },
     k218:      { r: 27,   u: 1.55, kind: 'float',   plume: 0x9fd8e8 },
     kepler16:  { r: 30,   u: 1.72, kind: 'float',   plume: 0xffc98a },
     kepler186: { r: 24,   u: 1.38, kind: 'surface', plume: 0xe8b05c },
@@ -14056,20 +14091,11 @@
     var baseLon = (hash % 628) / 100;
     var lats = [0.30, -0.24, 0.48];
     var scales = [1, 0.86, 0.76];
-    var trapRadii = [8.5, 9.5, 10];
     for (var i = 0; i < 3; i++) {
       var site = buildMiningSite(pl, style, mats, i, hash + i * 7919);
       var parent = body.mesh, pos = new THREE.Vector3(),
           quat = new THREE.Quaternion(), scaleMul = scales[i];
-      if (pl.id === 'trappist' && body.hitMeshes && body.hitMeshes[4 + i]) {
-        parent = body.hitMeshes[4 + i]; /* mundos e, f y g */
-        var tLat = lats[i], tLon = baseLon + i * 2.2;
-        pos.set(Math.cos(tLat) * Math.cos(tLon), Math.sin(tLat),
-          Math.cos(tLat) * Math.sin(tLon))
-          .multiplyScalar(trapRadii[i] * 0.998);
-        quat.setFromUnitVectors(new THREE.Vector3(0, 1, 0),
-          pos.clone().normalize());
-      } else if (style.kind === 'ring') {
+      if (style.kind === 'ring') {
         var lon = baseLon + i * 2.094;
         var radial = new THREE.Vector3(Math.cos(lon), 0, Math.sin(lon));
         var tangent = new THREE.Vector3(-Math.sin(lon), 0, Math.cos(lon));
@@ -14305,8 +14331,7 @@
       var body = rig ? rig.body : miningBodyOf(pl);
       if (!body) return;
       var style = MINING_RIG_STYLE[pl.id] || { r: body.radius };
-      var viewDist = pl.id === 'trappist' ? 1900 :
-        Math.max((body.arrivalRadius || body.radius * 4.4) * 2.7,
+      var viewDist = Math.max((body.arrivalRadius || body.radius * 4.4) * 2.7,
           style.r * 17);
       var dist = camera.position.distanceTo(body.pos);
       if (dist > viewDist) {
@@ -15193,7 +15218,7 @@
      Acceso de revisión para Walter, el desarrollador: desde Ajustes
      (engranaje) → «⭐ Acceso premium» con su código se desbloquea
      TODO sin jugar la progresión —los viajes supersónicos de los 64
-     destinos (32 minas + opcionales + Big Bang), las 8 naves, el
+     destinos (31 minas + opcionales + Big Bang), las 8 naves, el
      motor al máximo y cristales ilimitados (◆ ∞)— para visitar cada
      mundo, abrir sus datos y comprobar que todo está bien.
      Es un modo temporal y reversible, no una partida nueva: al
@@ -17103,7 +17128,7 @@
        (ver TEX_SPLIT: en Netlify, tex1/tex2 esenciales y
        tex3–tex35 de uno en uno tras entrar). */
     var engine = document.createElement('script');
-    engine.src = MINI_SPLIT ? '/assets/three.js' : 'assets/three.js';
+    engine.src = MINI_SPLIT ? '/assets/three.js' : 'assets/three.min.js';
     engine.async = true;
     try { engine.fetchPriority = 'high'; } catch (e) { /* idem */ }
     engine.onload = function () {
