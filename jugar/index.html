@@ -15702,18 +15702,20 @@
         var side = i === 0 ? -1 : 1;
         ball(arm, shell, 0.52, 0, 0.02, 0, 1, 2);
         ring(arm, joint, 0.44, 0.20, 0, -0.34, 0);
-        cyl(arm, cloth, 0.37, 1.05, 0, -0.88, 0, 0, 0, 0, 2);
-        ring(arm, accentMat, 0.40, 0.24, 0, -0.66, 0);
-        box(arm, accentMat, 0.10, 0.52, 0.62, side * 0.40, -0.95, 0, 0, 0, 0, 1);
-        ball(arm, joint, 0.35, 0, -1.48, -0.04, 0.92, 1);
-        cyl(arm, cloth, 0.33, 1.02, 0, -2.02, -0.10, 0.10, 0, 0, 2);
-        ring(arm, clothShadow, 0.36, 0.14, 0, -1.80, -0.07);
-        ring(arm, clothShadow, 0.36, 0.14, 0, -2.24, -0.13);
-        ring(arm, M.steel, 0.37, 0.24, 0, -2.58, -0.16);
-        var glove = ball(arm, clothShadow, 0.37, 0, -2.94, -0.22, 1.12, 2);
+        /* brazo y antebrazo cortos, en proporción humana: la mano
+           llega a media cadera/muslo, no cerca de la rodilla */
+        cyl(arm, cloth, 0.37, 0.82, 0, -0.72, 0, 0, 0, 0, 2);
+        ring(arm, accentMat, 0.40, 0.24, 0, -0.56, 0);
+        box(arm, accentMat, 0.10, 0.42, 0.62, side * 0.40, -0.78, 0, 0, 0, 0, 1);
+        ball(arm, joint, 0.35, 0, -1.16, -0.04, 0.92, 1);
+        cyl(arm, cloth, 0.33, 0.80, 0, -1.58, -0.10, 0.10, 0, 0, 2);
+        ring(arm, clothShadow, 0.36, 0.14, 0, -1.42, -0.07);
+        ring(arm, clothShadow, 0.36, 0.14, 0, -1.76, -0.13);
+        ring(arm, M.steel, 0.37, 0.24, 0, -2.02, -0.16);
+        var glove = ball(arm, clothShadow, 0.37, 0, -2.32, -0.22, 1.12, 2);
         glove.scale.x = 0.86;
-        box(arm, joint, 0.52, 0.42, 0.30, 0, -3.06, -0.48, 0.35, 0, 0, 1);
-        ball(arm, clothShadow, 0.17, -side * 0.30, -2.92, -0.42, 1, 1);
+        box(arm, joint, 0.52, 0.42, 0.30, 0, -2.44, -0.48, 0.35, 0, 0, 1);
+        ball(arm, clothShadow, 0.17, -side * 0.30, -2.30, -0.42, 1, 1);
         /* Pose natural de reposo: brazos a los costados, ligeramente
            separados del torso y un poco hacia adelante. Ojo con el
            signo: el frente del traje es -z local, así que un
@@ -16181,26 +16183,195 @@
     hab.add(runner);
     box(hab, M.accentFlat, 3.7, 0.05, 0.34, 2.2, FLOOR + 0.05, -5.9);
     box(hab, M.accentFlat, 3.7, 0.05, 0.34, 2.2, FLOOR + 0.05, 7.1);
-    /* mesa holográfica */
+    /* mesa holográfica: el holograma es el mundo donde estás.
+       Comparte los uniforms del cuerpo en órbita (su textura real
+       cuando llega, y si no sus colores procedurales), así en Marte
+       se ve Marte, en Titán Titán y en un exoplaneta su mundo
+       procedural, sin descargar nada extra. Saturno y Urano llevan
+       sus anillos; los asteroides, su forma irregular; y un punto
+       ámbar marca dónde está tu estación sobre la superficie. */
     cyl(hab, M.hullDark, 2.7, 2.1, -8.6, FLOOR + 1.05, 1.6, 0, 0, 0, 2);
     cyl(hab, M.dark, 2.95, 0.35, -8.6, FLOOR + 2.25, 1.6, 0, 0, 0, 1);
     part(hab, G.torusThin, M.stripTeal, 4.6, 4.6, 4.6,
       -8.6, FLOOR + 2.5, 1.6, Math.PI / 2, 0, 0, 0);
     var holo = new THREE.Group();
     holo.position.set(-8.6, FLOOR + 4.6, 1.6);
-    var holoSphere = new THREE.Mesh(new THREE.SphereGeometry(1.72, 22, 15),
+    var bodyU = (body && body.mesh && body.mesh.material &&
+      body.mesh.material.uniforms) ? body.mesh.material.uniforms : null;
+    function holoU(name, fallback) {
+      return (bodyU && bodyU[name]) ? bodyU[name] : fallback;
+    }
+    var holoRinged = pl.id === 'saturno' || pl.id === 'urano';
+    var holoRocky = pl.id === 'bennu' || pl.id === 'psyche' ||
+      pl.id === 'vesta' || pl.id === 'fobos';
+    var holoR = pl.id === 'saturno' ? 1.34 : pl.id === 'urano' ? 1.42 : 1.62;
+    var holoTilt = new THREE.Group();
+    holoTilt.rotation.z = pl.id === 'saturno' ? 0.42
+      : pl.id === 'urano' ? 1.32 : pl.id === 'neptuno' ? 0.49 : 0.18;
+    holo.add(holoTilt);
+    var holoSpin = new THREE.Group();
+    if (holoRocky) holoSpin.scale.set(1.16, 0.84, 0.96);
+    holoTilt.add(holoSpin);
+    var holoPlanet = new THREE.Mesh(
+      new THREE.SphereGeometry(holoR, 56, 38),
+      new THREE.ShaderMaterial({
+        transparent: true, depthWrite: true, depthTest: true,
+        uniforms: {
+          uMap: holoU('uMap', { value: dummyTex }),
+          uTexMix: holoU('uTexMix', { value: 0 }),
+          uMode: holoU('uMode', { value: 8 }),
+          uSeed: holoU('uSeed', { value: 7 }),
+          uDeep: holoU('uDeep', col(accent.getHex())),
+          uShallow: holoU('uShallow', col(accent.getHex())),
+          uLow: holoU('uLow', col(accent.getHex())),
+          uHigh: holoU('uHigh', col(0xffffff)),
+          uSnow: holoU('uSnow', col(0xffffff)),
+          uAtmo: holoU('uAtmo', col(0x57e6c9)),
+          uTime: timeUniform()
+        },
+        vertexShader: [
+          'varying vec3 vObj; varying vec2 vUv;',
+          'varying vec3 vNormalW; varying vec3 vWorldPos;',
+          'void main(){',
+          '  vObj = normalize(position); vUv = uv;',
+          '  vec4 wp = modelMatrix * vec4(position, 1.0);',
+          '  vWorldPos = wp.xyz;',
+          '  vNormalW = normalize(mat3(modelMatrix) * normal);',
+          '  gl_Position = projectionMatrix * viewMatrix * wp;',
+          '}'
+        ].join('\n'),
+        fragmentShader: [
+          'precision highp float;',
+          'varying vec3 vObj; varying vec2 vUv;',
+          'varying vec3 vNormalW; varying vec3 vWorldPos;',
+          'uniform sampler2D uMap; uniform float uTexMix;',
+          'uniform int uMode; uniform float uSeed; uniform float uTime;',
+          'uniform vec3 uDeep; uniform vec3 uShallow;',
+          'uniform vec3 uLow; uniform vec3 uHigh;',
+          'uniform vec3 uSnow; uniform vec3 uAtmo;',
+          NOISE_GLSL,
+          'void main(){',
+          '  vec3 p = normalize(vObj);',
+          /* mundo procedural con los colores propios del destino:
+             continentes y relieve en los rocosos, bandas en los
+             gigantes y en Venus, casquetes donde toca */
+          '  float n = fbm(p * 3.1 + uSeed);',
+          '  float det = fbm(p * 8.5 + uSeed * 2.0);',
+          '  vec3 col = mix(uDeep, uShallow, smoothstep(0.28, 0.62, n));',
+          '  col = mix(col, uLow, smoothstep(0.52, 0.74, n + det * 0.18));',
+          '  col = mix(col, uHigh, smoothstep(0.72, 0.92, det) * 0.55);',
+          '  if (uMode == 3 || uMode == 5 || uMode == 4) {',
+          '    float warp = fbm(p * 2.4 + uSeed) - 0.5;',
+          '    float band = 0.5 + 0.5 * sin((p.y + warp * 0.22) * 17.0);',
+          '    vec3 banded = mix(uLow, uHigh, band);',
+          '    banded = mix(banded, uShallow,',
+          '      smoothstep(0.35, 0.75, abs(p.y)) * 0.45);',
+          '    col = mix(col, banded * (0.82 + det * 0.36), 0.82);',
+          '  }',
+          '  float cap = smoothstep(0.84, 0.95, abs(p.y) + (det - 0.5) * 0.06);',
+          '  if (uMode != 3 && uMode != 5 && uMode != 4)',
+          '    col = mix(col, uSnow, cap * 0.8);',
+          '  if (uTexMix > 0.001)',
+          '    col = mix(col, texture2D(uMap, vUv).rgb, uTexMix);',
+          /* luz fija de la sala: el planeta gira bajo ella */
+          '  vec3 N = normalize(vNormalW);',
+          '  vec3 V = normalize(cameraPosition - vWorldPos);',
+          '  float dif = 0.42 + 0.72 * max(dot(N,',
+          '    normalize(vec3(-0.45, 0.68, 0.62))), 0.0);',
+          '  col *= dif;',
+          /* velo holográfico: tinte turquesa leve, líneas de barrido',
+             una banda que recorre el planeta y borde encendido */
+          '  col = mix(col, col * vec3(0.86, 1.06, 1.03), 0.38);',
+          '  float scan = 0.955 + 0.045 * sin(p.y * 95.0 - uTime * 2.4);',
+          '  float sweepY = fract(uTime * 0.07) * 2.4 - 1.2;',
+          '  float sweep = exp(-pow((p.y - sweepY) * 7.0, 2.0));',
+          '  col *= scan;',
+          '  col += vec3(0.10, 0.55, 0.48) * sweep * 0.16;',
+          '  float fres = pow(1.0 - max(dot(N, V), 0.0), 2.6);',
+          '  col += mix(vec3(0.13, 0.85, 0.72), uAtmo, 0.35) * fres * 0.55;',
+          '  float flicker = 0.99 + 0.01 * sin(uTime * 21.0);',
+          '  gl_FragColor = vec4(col * flicker, 0.90 + 0.10 * fres);',
+          '  #include <tonemapping_fragment>',
+          '  #include <colorspace_fragment>',
+          '}'
+        ].join('\n')
+      }));
+    holoPlanet.renderOrder = 5;
+    holoSpin.add(holoPlanet);
+    /* rejilla tenue sobre el planeta: se lee como proyección,
+       sin tapar la superficie */
+    var holoWire = new THREE.Mesh(
+      new THREE.SphereGeometry(holoR * 1.015, 20, 13),
       new THREE.MeshBasicMaterial({ color: 0x57e6c9, wireframe: true,
-        transparent: true, opacity: 0.5, toneMapped: false }));
-    holoSphere.renderOrder = 5;
-    holo.add(holoSphere);
-    var holoCore = ball(holo, std(accent.getHex(), { rough: 0.4, metal: 0.1,
-      emissive: accent.getHex(), emissiveI: 0.7, transparent: true, opacity: 0.55 }),
-      1.45, 0, 0, 0, 1, 0);
-    holoCore.renderOrder = 5;
-    part(holo, G.torusThin, M.stripTeal, 4.9, 4.9, 4.9, 0, 0, 0, 1.15, 0.4, 0, 0);
-    glow(holo, 0x57e6c9, 6.5, 0, 0, 0, 0.20);
+        transparent: true, opacity: 0.13, toneMapped: false,
+        depthWrite: false }));
+    holoWire.renderOrder = 7;
+    holoSpin.add(holoWire);
+    /* tu estación sobre el holograma: punto ámbar con su anillo */
+    var holoMarkDir = new THREE.Vector3(0.52, 0.36, 0.77).normalize();
+    var holoMarker = new THREE.Group();
+    holoMarker.position.copy(holoMarkDir).multiplyScalar(holoR * 1.03);
+    holoMarker.quaternion.setFromUnitVectors(
+      new THREE.Vector3(0, 0, 1), holoMarkDir);
+    var holoMarkDot = ball(holoMarker, basic(0xffc46b), 0.085, 0, 0, 0.02, 1, 0);
+    holoMarkDot.renderOrder = 8;
+    var holoMarkRing = part(holoMarker, G.torusThin, basic(0xffc46b),
+      0.42, 0.42, 0.42, 0, 0, 0.02, 0, 0, 0, 0);
+    holoMarkRing.renderOrder = 8;
+    holoSpin.add(holoMarker);
+    anim.holoMarker = holoMarker;
+    if (holoRinged) {
+      var ringIn = pl.id === 'saturno' ? 1.92 : 2.02;
+      var ringOut = pl.id === 'saturno' ? 3.02 : 2.52;
+      var holoRingGeo = new THREE.RingGeometry(ringIn, ringOut, 128, 1);
+      var hrPos = holoRingGeo.attributes.position;
+      var hrUv = holoRingGeo.attributes.uv;
+      var hrV = new THREE.Vector3();
+      for (var hri = 0; hri < hrPos.count; hri++) {
+        hrV.fromBufferAttribute(hrPos, hri);
+        hrUv.setXY(hri, (hrV.length() - ringIn) / (ringOut - ringIn), 1);
+      }
+      var holoRing = new THREE.Mesh(holoRingGeo, new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, side: THREE.DoubleSide,
+        uniforms: {
+          uCol: col(pl.id === 'saturno' ? 0xe8d9a8 : 0x9fe0e8),
+          uAlpha: { value: pl.id === 'saturno' ? 0.85 : 0.38 },
+          uTime: timeUniform()
+        },
+        vertexShader: [
+          'varying vec2 vUv;',
+          'void main(){ vUv = uv;',
+          '  gl_Position = projectionMatrix * modelViewMatrix *',
+          '    vec4(position, 1.0); }'
+        ].join('\n'),
+        fragmentShader: [
+          'precision highp float;',
+          'varying vec2 vUv;',
+          'uniform vec3 uCol; uniform float uAlpha; uniform float uTime;',
+          'void main(){',
+          '  float r = vUv.x;',
+          '  float bands = 0.55 + 0.45 * sin(r * 90.0);',
+          '  float gap = smoothstep(0.015, 0.05, abs(r - 0.68));',
+          '  float edge = smoothstep(0.0, 0.10, r) *',
+          '    (1.0 - smoothstep(0.82, 1.0, r));',
+          '  float scan = 0.94 + 0.06 * sin(uTime * 2.4 + r * 24.0);',
+          '  vec3 col = mix(uCol, vec3(0.35, 0.95, 0.85), 0.22) * scan;',
+          '  gl_FragColor = vec4(col, uAlpha * bands * gap * edge);',
+          '  #include <tonemapping_fragment>',
+          '  #include <colorspace_fragment>',
+          '}'
+        ].join('\n')
+      }));
+      holoRing.rotation.x = -Math.PI / 2;
+      holoRing.renderOrder = 6;
+      holoTilt.add(holoRing);
+    } else {
+      part(holo, G.torusThin, M.stripTeal, 4.9, 4.9, 4.9, 0, 0, 0, 1.15, 0.4, 0, 0);
+    }
+    glow(holo, 0x57e6c9, 6.5, 0, 0, 0, 0.16);
     hab.add(holo);
     anim.holo = holo;
+    anim.holoSpin = holoSpin;
     /* racks de servidores */
     [-12.2, -9.4, -6.6].forEach(function (x, i) {
       box(hab, M.dark, 2.6, 7.6, 1.7, x, FLOOR + 3.8, 9.0, 0, 0, 0, 2);
@@ -16996,7 +17167,15 @@
     anim.solarPanels.forEach(function (p, i) {
       p.rotation.x = -0.48 + Math.sin(t * 0.06 + i) * 0.045;
     });
-    anim.holo.rotation.y += dt * speed * 0.55;
+    /* el planeta del holograma gira sobre su eje inclinado y el
+       anillo orbital lo rodea más despacio; el marcador de tu
+       estación late sobre la superficie */
+    anim.holo.rotation.y += dt * speed * 0.16;
+    if (anim.holoSpin) anim.holoSpin.rotation.y += dt * speed * 0.42;
+    if (anim.holoMarker) {
+      var holoMarkK = reducedMotion ? 1 : 1 + 0.22 * Math.sin(t * 3.2);
+      anim.holoMarker.scale.set(holoMarkK, holoMarkK, 1);
+    }
     anim.holo.position.y = 1.44 + 4.6 + Math.sin(t * 1.1) * 0.16;
     anim.leds.forEach(function (led) {
       led.mat.emissiveIntensity = 0.72 +
