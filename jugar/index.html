@@ -1824,6 +1824,74 @@
     box-shadow: 0 0 14px rgba(150,100,255,.30);
   }
   #quietTitle.show { display: block; }
+  /* Guardianes del tramo final: HUD de combate discreto arriba al
+     centro (bajo las categorías), botón de disparo grande a la
+     derecha sobre la fila inferior y destello de impacto en los
+     bordes. Solo viven durante el combate; el resto del juego no
+     cambia. */
+  #guardHud {
+    position: fixed; left: 50%; transform: translateX(-50%); z-index: 9;
+    top: calc(104px + env(safe-area-inset-top, 0px));
+    display: none; width: min(340px, calc(100vw - 24px));
+    padding: 9px 14px 8px; border-radius: 16px; text-align: center;
+    background: rgba(14,6,30,.72); border: 1px solid rgba(201,168,255,.55);
+    color: #f2eaff; pointer-events: none;
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 12px 36px rgba(0,0,10,.6), 0 0 22px rgba(150,100,255,.35);
+  }
+  #guardHud.show { display: block; }
+  #guardTitle { font-size: 14px; font-weight: 750; letter-spacing: .02em; }
+  #guardShieldRow {
+    display: flex; align-items: center; gap: 8px; margin-top: 6px;
+    font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums;
+  }
+  #guardShieldBar {
+    flex: 1 1 auto; height: 10px; border-radius: 999px; overflow: hidden;
+    background: rgba(201,168,255,.18);
+    border: 1px solid rgba(201,168,255,.35);
+  }
+  #guardShieldFill {
+    display: block; height: 100%; width: 100%; border-radius: 999px;
+    background: linear-gradient(90deg, #57e6ff, #b18cff);
+    transition: width .18s ease;
+  }
+  #guardShieldFill.low { background: linear-gradient(90deg, #ff5c6a, #ff9a3d); }
+  #guardHint { margin-top: 5px; font-size: 11.5px; color: #cdbcf5; }
+  @media (max-width: 640px) {
+    #guardHud { top: calc(118px + env(safe-area-inset-top, 0px)); }
+  }
+  #fireBtn {
+    position: fixed; right: 16px; z-index: 9; display: none;
+    bottom: calc(118px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    width: 86px; height: 86px; border-radius: 50%; padding: 0;
+    appearance: none; cursor: pointer; font: inherit; color: #fff;
+    border: 1px solid rgba(255,170,150,.75);
+    background: radial-gradient(circle at 35% 30%, rgba(255,120,90,.75), rgba(90,16,40,.82) 72%);
+    box-shadow: 0 10px 30px rgba(0,0,10,.6), 0 0 24px rgba(255,90,80,.45);
+    flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    font-size: 30px; line-height: 1; touch-action: none;
+    user-select: none; -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform .1s, filter .1s;
+  }
+  #fireBtn span { font-size: 12px; font-weight: 750; letter-spacing: .03em; }
+  #fireBtn.show { display: flex; }
+  #fireBtn.firing { transform: scale(.92); filter: brightness(1.35); }
+  #guardFlash {
+    position: fixed; inset: 0; z-index: 8; opacity: 0; pointer-events: none;
+    background: radial-gradient(ellipse at center, transparent 42%, rgba(255,50,80,.6) 100%);
+  }
+  #guardFade {
+    position: fixed; inset: 0; z-index: 40; opacity: 0; pointer-events: none;
+    background: #000; transition: opacity .7s ease;
+  }
+  #guardFade.show { opacity: 1; }
+  body.guard-combat #reticle {
+    width: 28px; height: 28px; margin: -14px 0 0 -14px;
+    border: 2px solid rgba(150,240,255,.92);
+    background: radial-gradient(circle, rgba(190,250,255,.95) 0 2px, transparent 3px);
+    box-shadow: 0 0 12px rgba(90,220,255,.75), inset 0 0 10px rgba(90,220,255,.35);
+  }
   /* Etiquetas de Alnitak, Alnilam y Mintaka sobre cada estrella */
   #orionLabels { position: fixed; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
   .orionLabel {
@@ -2578,6 +2646,14 @@
 </section>
 <div id="pulseIndicator" aria-hidden="true"><span class="dotPulse">●</span> 1,337 s</div>
 <div id="quietSignal" aria-hidden="true"><span class="qDot"></span><span>📡 Señal débil</span><span class="qBars"><i></i><i></i><i></i><i></i><i></i></span></div>
+<div id="guardHud" aria-hidden="true">
+  <div id="guardTitle">⚔ Guardianes · <span id="guardCount"></span></div>
+  <div id="guardShieldRow"><span>🛡 Escudo</span><span id="guardShieldBar"><i id="guardShieldFill"></i></span><span id="guardShieldVal">100</span></div>
+  <div id="guardHint">Arrastra para apuntar · mantén 🔥 para disparar</div>
+</div>
+<button id="fireBtn" type="button" aria-label="Disparar, mantén presionado">🔥<span>Disparar</span></button>
+<div id="guardFlash" aria-hidden="true"></div>
+<div id="guardFade" aria-hidden="true"></div>
 <div id="orionLabels" aria-hidden="true"></div>
 <div id="surfaceFade" aria-hidden="true"></div>
 <section id="surfaceHud" aria-label="Datos de la superficie o la estación">
@@ -2660,7 +2736,7 @@
       🏭 Al desplegar, su maquinaria trabaja en el mundo: taladro, cinta, rover, polvo y luces<br>
       🪟 Solo puedes bajar donde tienes <b>base minera</b>: despliega tripulación y «Bajar a tu estación» te lleva dentro; sin tripulación minando no hay descenso. La única excepción es la 🌍 Tierra, tu casa<br>
       🪨 Cada destino produce un recurso real —helio-3, hielo, metano…—<br>
-      📡 ¿Oyes una <b>señal débil</b>? Viene de muy lejos: al principio apenas marca y el pitido va lento. Gira despacio hasta que se acelere y vuela a mano siguiéndolo… si te atreves<br>
+      📡 ¿Oyes una <b>señal débil</b>? Viene de muy lejos: al principio apenas marca y el pitido va lento. Gira despacio hasta que se acelere y vuela a mano siguiéndolo… si te atreves. Dicen que algo guarda el tramo final ⚔<br>
       🏭 Refina aquí al <b>100 %</b> o baja al <b>exchange intergaláctico</b> de la 🌍 Tierra y canjea con <b>+15 %</b><br>
       <span class="gameFine">◆ solo del juego · progreso guardado aquí · producen al volver (máx. 8 h)</span><br>
       <button class="gameResetBtn" id="gameReset" type="button">↺ Reiniciar partida desde cero</button></p>
@@ -2718,6 +2794,7 @@
       <button id="premiumRigsBtn" type="button">🏭 Maquinaria en todas las minas</button>
       <button id="premiumFillBtn" type="button">◆ Llenar almacenes</button>
       <button id="premiumShipsBtn" type="button">🛸 Ver las naves</button>
+      <button id="premiumGuardBtn" type="button">⚔ Probar guardianes</button>
       <button id="premiumMiningBtn" type="button">⛏ Ver minería</button>
       <button id="premiumRefreshBtn" type="button">↻ Revisar de nuevo</button>
     </div>
@@ -11307,6 +11384,11 @@
   /* El juego registra aquí qué pasa al llegar a un destino (entrar
      en órbita a mano, terminar un warp o un viaje entre planetas) */
   var onArrival = null;
+  /* Guardianes del destino sin registrar (ver su módulo en el
+     juego): mientras defienden el tramo final, su órbita no se
+     captura parando cerca ni tocando el planeta; hay que
+     derrotarlos o retirarse. */
+  var x7GuardBlock = false;
 
   function arrivalOffsetDir(body) {
     if (body.arrivalDirFn) return body.arrivalDirFn();
@@ -13366,6 +13448,7 @@
   }
   function tapSelect(x, y) {
     if (state.surface || state.warp || state.zoom || state.bigbang) return;
+    if (x7GuardBlock) return; /* en combate, tocar es apuntar/disparar */
     var ndc = new THREE.Vector2((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
     raycaster.setFromCamera(ndc, camera);
     var meshes = [];
@@ -13419,7 +13502,9 @@
         camera.position.copy(b.pos).addScaledVector(_v1, minD);
       }
     });
-    if (camera.position.length() > 24000) camera.position.setLength(24000);
+    /* techo del vuelo manual: más allá del destino sin registrar
+       (29.600), para poder llegar a él a mano y pasarlo de largo */
+    if (camera.position.length() > 42000) camera.position.setLength(42000);
   }
 
   function changeSpeed(delta) {
@@ -24471,6 +24556,1188 @@
       'scale(' + (1 + 0.55 * quietPulse).toFixed(3) + ')';
   }
 
+  /* ================= Guardianes del tramo final =================
+     Al acercarse a mano al destino sin registrar (señal fuerte,
+     últimos ~2.400 unidades) salen tres naves guardianas a
+     interceptarte: dagas de obsidiana negra con alas barridas,
+     vetas de cristal violeta, cabina ovalada y motores gemelos
+     violetas, hermanas de la nave premio que espera dentro.
+     Te escoltan a tu misma velocidad (el combate funciona igual
+     parado que a fondo), cierran la distancia, cambian de sentido,
+     esquivan y responden al fuego, y se enfurecen cuando cae una
+     compañera o quedan muy dañadas. Disparan plasma violeta en
+     ráfagas largas con un aviso de carga breve. Tú disparas
+     manteniendo 🔥 (o F, o el ratón) apuntando con el arrastre y la mira central.
+     Mientras quede un guardián vivo no puedes entrar en órbita:
+     hay que derrotarlos. Si tu escudo cae a cero te derriban y
+     despiertas en órbita de la Tierra, sin perder nada más; la
+     señal sigue ahí para reintentarlo. Si te retiras lejos, se
+     retiran y el tramo vuelve a estar guardado. Tras descubrir
+     el destino ya no aparecen: tu ruta secreta es libre. En
+     premium sí salen al volar a mano por la zona (y hay botón
+     «Probar guardianes») para poder revisarlos sin tocar la
+     partida normal. Nada de esto corre fuera de la zona: sin
+     combate, el grupo nace oculto y no cuesta ni un fotograma. */
+  var GUARD_ZONE = 2400, GUARD_LEAVE = 3400;
+  var guard = {
+    active: false, cleared: false, test: false, dead: false,
+    ships: [], bolts: [], sparks: [],
+    shield: 100, lastHit: -99, time: 0,
+    fireHeld: false, fireCd: 0, fireSide: 1,
+    flash: 0, shake: 0, blockToastT: 0,
+    fwd: new THREE.Vector3(0, 0, -1),
+    right: new THREE.Vector3(1, 0, 0),
+    up: new THREE.Vector3(0, 1, 0)
+  };
+  var guardGroup = new THREE.Group();
+  guardGroup.visible = false;
+  scene.add(guardGroup);
+  var guardHudEl = document.getElementById('guardHud');
+  var guardCountEl = document.getElementById('guardCount');
+  var guardShieldFillEl = document.getElementById('guardShieldFill');
+  var guardShieldValEl = document.getElementById('guardShieldVal');
+  var fireBtnEl = document.getElementById('fireBtn');
+  var guardFlashEl = document.getElementById('guardFlash');
+  var guardFadeEl = document.getElementById('guardFade');
+  var guardAssets = null;
+  var _gV1 = new THREE.Vector3(), _gV2 = new THREE.Vector3(),
+      _gV3 = new THREE.Vector3(), _gV4 = new THREE.Vector3(),
+      _gPlayerVel = new THREE.Vector3(), _gCamDir = new THREE.Vector3();
+
+  function guardHullMat() {
+    return new THREE.ShaderMaterial({
+      side: THREE.DoubleSide,
+      uniforms: { uFlash: { value: 0 }, uTime: { value: 0 } },
+      vertexShader: [
+        'varying vec3 vObj; varying vec3 vNormalW; varying vec3 vWorldPos;',
+        'void main(){',
+        '  vObj = position;',
+        '  vNormalW = normalize(mat3(modelMatrix) * normal);',
+        '  vec4 wp = modelMatrix * vec4(position, 1.0);',
+        '  vWorldPos = wp.xyz;',
+        '  gl_Position = projectionMatrix * viewMatrix * wp;',
+        '}'
+      ].join('\n'),
+      fragmentShader: [
+        'precision highp float;',
+        'varying vec3 vObj; varying vec3 vNormalW; varying vec3 vWorldPos;',
+        'uniform float uFlash; uniform float uTime;',
+        'float gHash(vec3 p){ return fract(sin(dot(p, vec3(12.9898,78.233,37.719))) * 43758.5453); }',
+        'float gNoise(vec3 p){',
+        '  vec3 i = floor(p), f = fract(p);',
+        '  f = f * f * (3.0 - 2.0 * f);',
+        '  return mix(mix(mix(gHash(i), gHash(i + vec3(1,0,0)), f.x),',
+        '                 mix(gHash(i + vec3(0,1,0)), gHash(i + vec3(1,1,0)), f.x), f.y),',
+        '             mix(mix(gHash(i + vec3(0,0,1)), gHash(i + vec3(1,0,1)), f.x),',
+        '                 mix(gHash(i + vec3(0,1,1)), gHash(i + vec3(1,1,1)), f.x), f.y), f.z);',
+        '}',
+        'float gFbm(vec3 p){',
+        '  return gNoise(p) * 0.55 + gNoise(p * 2.13) * 0.30 +',
+        '         gNoise(p * 4.41) * 0.15;',
+        '}',
+        'void main(){',
+        '  vec3 N = normalize(vNormalW);',
+        '  if (!gl_FrontFacing) N = -N;',
+        '  vec3 V = normalize(cameraPosition - vWorldPos);',
+        '  vec3 L = normalize(vec3(-0.45, 0.75, 0.35));',
+        /* luz envolvente suave: el casco nunca cae a negro plano */
+        '  float diff = pow(clamp((dot(N, L) + 0.38) / 1.38, 0.0, 1.0), 1.7);',
+        '  float fres = pow(1.0 - max(dot(N, V), 0.0), 3.0);',
+        /* paneles blindados: tono por celda, alguna placa más clara',
+           de metal grisáceo o teñida de violeta, como chapas reales */
+        '  vec3 cell = floor(vec3(vObj.x * 0.5, vObj.y * 0.9, vObj.z * 0.17));',
+        '  float panel = gHash(cell);',
+        '  float panel2 = gHash(cell + 17.0);',
+        '  vec3 base = mix(vec3(0.014, 0.015, 0.030),',
+        '                  vec3(0.052, 0.050, 0.082), panel);',
+        '  base = mix(base, vec3(0.105, 0.110, 0.135),',
+        '             step(0.84, panel2) * 0.75);',
+        '  base = mix(base, vec3(0.055, 0.032, 0.105),',
+        '             step(0.90, panel) * 0.7);',
+        /* metal cepillado a lo largo del casco y moteado de uso */
+        '  float brushed = gNoise(vec3(vObj.x * 7.0, vObj.y * 7.0,',
+        '                              vObj.z * 0.65));',
+        '  float mottle = gFbm(vObj * 0.55);',
+        /* juntas entre placas y remaches junto a las juntas */
+        '  float dz = min(fract(vObj.z * 0.17), 1.0 - fract(vObj.z * 0.17));',
+        '  float da = min(fract(vObj.x * 0.5 + vObj.y * 0.9),',
+        '                 1.0 - fract(vObj.x * 0.5 + vObj.y * 0.9));',
+        '  float seam = max(1.0 - smoothstep(0.004, 0.030, dz),',
+        '                   1.0 - smoothstep(0.004, 0.030, da));',
+        '  float rivet = (1.0 - smoothstep(0.03, 0.10, abs(dz - 0.055))) *',
+        '    (1.0 - smoothstep(0.05, 0.16,',
+        '      abs(fract(vObj.x * 0.5 + vObj.y * 0.9) - 0.5)));',
+        /* arañazos finos en la dirección de vuelo y suciedad baja/trasera */
+        '  float scratch = smoothstep(0.90, 0.995,',
+        '    gNoise(vec3(vObj.x * 15.0, vObj.y * 15.0, vObj.z * 0.32)));',
+        '  float grime = gFbm(vec3(vObj.x * 1.4, vObj.y * 1.4, vObj.z * 0.35)) *',
+        '    (0.35 + 0.65 * (1.0 - smoothstep(-2.6, 0.6, vObj.y))) *',
+        '    (0.55 + 0.45 * (1.0 - smoothstep(-15.0, 6.0, vObj.z)));',
+        '  vec3 col = base * (0.30 + 1.45 * diff);',
+        '  col *= (0.80 + 0.42 * brushed) * (0.74 + 0.52 * mottle);',
+        '  col *= 1.0 - 0.62 * seam;',
+        '  col *= 1.0 - 0.38 * grime;',
+        /* temple por calor cerca de los motores: bandas azul/violeta */
+        '  float heat = 1.0 - smoothstep(-17.5, -10.5, vObj.z);',
+        '  vec3 heatTint = mix(vec3(0.10, 0.06, 0.28), vec3(0.30, 0.12, 0.42),',
+        '                      0.5 + 0.5 * sin(vObj.z * 2.3));',
+        '  col = mix(col, heatTint * (0.25 + diff), heat * 0.38);',
+        /* especular de dos lóbulos según rugosidad de cada placa */
+        '  float rough = clamp(0.22 + 0.55 * panel2 + 0.35 * grime, 0.0, 1.0);',
+        '  vec3 H = normalize(L + V);',
+        '  float ndh = max(dot(N, H), 0.0);',
+        '  float spec = pow(ndh, mix(190.0, 26.0, rough)) *',
+        '               mix(1.15, 0.30, rough) + pow(ndh, 14.0) * 0.10;',
+        '  col += vec3(0.82, 0.78, 1.0) * spec * (1.0 - 0.7 * seam);',
+        /* reflejo del entorno: nebulosa violeta sobre el metal pulido */
+        '  vec3 R = reflect(-V, N);',
+        '  vec3 env = mix(vec3(0.004, 0.004, 0.012),',
+        '                 vec3(0.10, 0.05, 0.24),',
+        '                 smoothstep(-0.7, 0.9, R.y));',
+        '  env += vec3(0.30, 0.14, 0.62) *',
+        '         exp(-abs(R.y - 0.12) * 5.5) * 0.55;',
+        '  col += env * (0.10 + 0.85 * fres) * (1.0 - 0.55 * rough);',
+        '  col += vec3(0.42, 0.24, 0.95) * fres * 0.34;',
+        /* desgaste: el metal desnudo asoma en arañazos y remaches */
+        '  col += vec3(0.55, 0.58, 0.68) * scratch * (0.10 + 0.30 * diff);',
+        '  col += vec3(0.40, 0.42, 0.52) * rivet * (0.15 + 0.45 * diff);',
+        /* vetas de cristal finas, con pulso que recorre el casco */
+        '  float vein = smoothstep(0.986, 1.0,',
+        '    sin(vObj.z * 1.35 + vObj.x * 2.6 + sin(vObj.y * 3.1) * 1.7));',
+        '  col += vec3(0.55, 0.30, 1.0) * vein *',
+        '         (0.42 + 0.30 * sin(uTime * 3.0 - vObj.z * 0.55));',
+        '  col += vec3(0.85, 0.55, 1.0) * uFlash;',
+        '  gl_FragColor = vec4(col, 1.0);',
+        '  #include <tonemapping_fragment>',
+        '  #include <colorspace_fragment>',
+        '}'
+      ].join('\n')
+    });
+  }
+  function guardHullGeo() {
+    /* daga alargada y aplanada, proa en +z: secciones elípticas */
+    var sections = [
+      [19.5, 0.01, 0.01], [16, 1.5, 0.85], [10, 3.1, 1.6],
+      [3, 4.4, 2.25], [-4, 5.1, 2.5], [-11, 4.9, 2.35],
+      [-15.5, 3.9, 1.9], [-17.5, 2.4, 1.25]
+    ];
+    var ring = 14, pos = [], idx = [];
+    sections.forEach(function (s) {
+      for (var i = 0; i < ring; i++) {
+        var a = i / ring * Math.PI * 2;
+        var y = Math.sin(a) * s[2] * (Math.sin(a) < 0 ? 0.7 : 1);
+        pos.push(Math.cos(a) * s[1], y, s[0]);
+      }
+    });
+    for (var s2 = 0; s2 < sections.length - 1; s2++) {
+      for (var i2 = 0; i2 < ring; i2++) {
+        var a0 = s2 * ring + i2, b0 = s2 * ring + (i2 + 1) % ring;
+        var c0 = (s2 + 1) * ring + i2, d0 = (s2 + 1) * ring + (i2 + 1) % ring;
+        idx.push(a0, c0, b0, b0, c0, d0);
+      }
+    }
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position',
+      new THREE.Float32BufferAttribute(pos, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    return geo;
+  }
+  /* prisma plano sobre XZ (alas): polígono convexo con grosor en y */
+  function guardPrismXZ(points, thick, y0) {
+    var pos = [], idx = [], n = points.length;
+    points.forEach(function (p) { pos.push(p[0], y0 + thick / 2, p[1]); });
+    points.forEach(function (p) { pos.push(p[0], y0 - thick / 2, p[1]); });
+    for (var i = 1; i < n - 1; i++) {
+      idx.push(0, i + 1, i);
+      idx.push(n, n + i, n + i + 1);
+    }
+    for (var j = 0; j < n; j++) {
+      var k = (j + 1) % n;
+      idx.push(j, k, n + j, k, n + k, n + j);
+    }
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position',
+      new THREE.Float32BufferAttribute(pos, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    return geo;
+  }
+  /* prisma plano sobre ZY (aleta dorsal): grosor en x */
+  function guardPrismZY(points, thick) {
+    var pos = [], idx = [], n = points.length;
+    points.forEach(function (p) { pos.push(thick / 2, p[1], p[0]); });
+    points.forEach(function (p) { pos.push(-thick / 2, p[1], p[0]); });
+    for (var i = 1; i < n - 1; i++) {
+      idx.push(0, i, i + 1);
+      idx.push(n, n + i + 1, n + i);
+    }
+    for (var j = 0; j < n; j++) {
+      var k = (j + 1) % n;
+      idx.push(j, n + j, k, k, n + j, n + k);
+    }
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position',
+      new THREE.Float32BufferAttribute(pos, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    return geo;
+  }
+  function guardGlow(color, scale, opacity) {
+    var sp = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: glowTex, color: color, transparent: true,
+      opacity: opacity, depthWrite: false,
+      blending: THREE.AdditiveBlending
+    }));
+    sp.scale.set(scale, scale, 1);
+    return sp;
+  }
+  /* cabina de cristal ahumado: fresnel violeta, destello duro del
+     sol y un leve resplandor interior en la base */
+  function guardGlassMat() {
+    return new THREE.ShaderMaterial({
+      uniforms: {},
+      vertexShader: [
+        'varying vec3 vObj; varying vec3 vNormalW; varying vec3 vWorldPos;',
+        'void main(){',
+        '  vObj = position;',
+        '  vNormalW = normalize(mat3(modelMatrix) * normal);',
+        '  vec4 wp = modelMatrix * vec4(position, 1.0);',
+        '  vWorldPos = wp.xyz;',
+        '  gl_Position = projectionMatrix * viewMatrix * wp;',
+        '}'
+      ].join('\n'),
+      fragmentShader: [
+        'precision highp float;',
+        'varying vec3 vObj; varying vec3 vNormalW; varying vec3 vWorldPos;',
+        'void main(){',
+        '  vec3 N = normalize(vNormalW);',
+        '  vec3 V = normalize(cameraPosition - vWorldPos);',
+        '  vec3 L = normalize(vec3(-0.45, 0.75, 0.35));',
+        '  float fres = pow(1.0 - max(dot(N, V), 0.0), 2.4);',
+        '  vec3 col = vec3(0.012, 0.010, 0.038);',
+        '  col += vec3(0.30, 0.14, 0.72) * fres * 0.85;',
+        '  vec3 R = reflect(-V, N);',
+        '  col += vec3(0.16, 0.07, 0.38) * exp(-abs(R.y - 0.1) * 4.5);',
+        '  float spec = pow(max(dot(reflect(-L, N), V), 0.0), 240.0);',
+        '  col += vec3(0.95, 0.92, 1.0) * spec * 1.6;',
+        '  col += vec3(0.36, 0.16, 0.85) *',
+        '         (1.0 - smoothstep(-0.85, 0.25, vObj.y)) * 0.30;',
+        '  gl_FragColor = vec4(col, 1.0);',
+        '  #include <tonemapping_fragment>',
+        '  #include <colorspace_fragment>',
+        '}'
+      ].join('\n')
+    });
+  }
+  /* cristal de érebo facetado: cada cara con su tono, aristas
+     brillantes y pulso lento desde dentro */
+  function guardCrystalMat() {
+    return new THREE.ShaderMaterial({
+      uniforms: { uTime: { value: 0 } },
+      vertexShader: [
+        'varying vec3 vObj; varying vec3 vNormalW; varying vec3 vWorldPos;',
+        'void main(){',
+        '  vObj = position;',
+        '  vNormalW = normalize(mat3(modelMatrix) * normal);',
+        '  vec4 wp = modelMatrix * vec4(position, 1.0);',
+        '  vWorldPos = wp.xyz;',
+        '  gl_Position = projectionMatrix * viewMatrix * wp;',
+        '}'
+      ].join('\n'),
+      fragmentShader: [
+        'precision highp float;',
+        'varying vec3 vObj; varying vec3 vNormalW; varying vec3 vWorldPos;',
+        'uniform float uTime;',
+        'float cHash(vec3 p){ return fract(sin(dot(p, vec3(12.9898,78.233,37.719))) * 43758.5453); }',
+        'void main(){',
+        '  vec3 N = normalize(vNormalW);',
+        '  vec3 V = normalize(cameraPosition - vWorldPos);',
+        '  vec3 L = normalize(vec3(-0.45, 0.75, 0.35));',
+        '  float facet = cHash(floor(N * 5.0));',
+        '  float diff = 0.35 + 0.85 * max(dot(N, L), 0.0);',
+        '  float fres = pow(1.0 - max(dot(N, V), 0.0), 2.0);',
+        '  vec3 col = mix(vec3(0.10, 0.03, 0.30), vec3(0.42, 0.18, 0.95),',
+        '                 facet) * diff;',
+        '  col += vec3(0.65, 0.42, 1.0) * fres * 0.9;',
+        '  col += vec3(0.50, 0.26, 1.0) *',
+        '         (0.16 + 0.12 * sin(uTime * 2.4 + vObj.y * 1.8));',
+        '  float spec = pow(max(dot(reflect(-L, N), V), 0.0), 120.0);',
+        '  col += vec3(0.9, 0.85, 1.0) * spec;',
+        '  gl_FragColor = vec4(col, 0.96);',
+        '  #include <tonemapping_fragment>',
+        '  #include <colorspace_fragment>',
+        '}'
+      ].join('\n'),
+      transparent: true
+    });
+  }
+  /* chorro del motor: núcleo casi blanco en la tobera que se
+     apaga hacia la punta, bordes suaves y parpadeo de plasma */
+  function guardFlameMat() {
+    return new THREE.ShaderMaterial({
+      uniforms: { uTime: { value: 0 } },
+      vertexShader: [
+        'varying vec3 vObj; varying vec3 vNormalW; varying vec3 vWorldPos;',
+        'void main(){',
+        '  vObj = position;',
+        '  vNormalW = normalize(mat3(modelMatrix) * normal);',
+        '  vec4 wp = modelMatrix * vec4(position, 1.0);',
+        '  vWorldPos = wp.xyz;',
+        '  gl_Position = projectionMatrix * viewMatrix * wp;',
+        '}'
+      ].join('\n'),
+      fragmentShader: [
+        'precision highp float;',
+        'varying vec3 vObj; varying vec3 vNormalW; varying vec3 vWorldPos;',
+        'uniform float uTime;',
+        'void main(){',
+        '  float t = clamp((vObj.y + 3.75) / 7.5, 0.0, 1.0);',
+        '  vec3 N = normalize(vNormalW);',
+        '  vec3 V = normalize(cameraPosition - vWorldPos);',
+        '  float edge = pow(abs(dot(N, V)), 0.65);',
+        '  float ang = atan(vObj.z, vObj.x);',
+        '  float flick = 0.82 + 0.18 * sin(uTime * 46.0 + ang * 3.0 +',
+        '                                  t * 14.0) +',
+        '                0.10 * sin(uTime * 83.0 - t * 26.0);',
+        '  float core = pow(1.0 - t, 1.7);',
+        '  vec3 col = mix(vec3(0.30, 0.10, 0.85), vec3(0.92, 0.86, 1.0),',
+        '                 pow(core, 2.2));',
+        '  col = mix(col, vec3(0.45, 0.20, 1.0), smoothstep(0.35, 1.0, t));',
+        '  float alpha = core * edge * flick * 0.85;',
+        '  gl_FragColor = vec4(col * (0.7 + core), alpha);',
+        '  #include <tonemapping_fragment>',
+        '  #include <colorspace_fragment>',
+        '}'
+      ].join('\n'),
+      transparent: true, depthWrite: false,
+      blending: THREE.AdditiveBlending, side: THREE.DoubleSide
+    });
+  }
+  function buildGuardAssets() {
+    if (guardAssets) return guardAssets;
+    var wingR = guardPrismXZ(
+      [[2.2, 4], [9, -3], [16.5, -12.5], [18.5, -16.5],
+       [10, -14.5], [3.2, -13.5]], 0.55, -0.55);
+    var wingL = guardPrismXZ(
+      [[-2.2, 4], [-3.2, -13.5], [-10, -14.5], [-18.5, -16.5],
+       [-16.5, -12.5], [-9, -3]], 0.55, -0.55);
+    var finLowR = guardPrismXZ(
+      [[2.0, -3], [8.5, -13], [9.5, -15.5], [2.6, -13]], 0.45, -1.5);
+    var finLowL = guardPrismXZ(
+      [[-2.0, -3], [-2.6, -13], [-9.5, -15.5], [-8.5, -13]], 0.45, -1.5);
+    guardAssets = {
+      hullGeo: guardHullGeo(),
+      wingR: wingR, wingL: wingL, finLowR: finLowR, finLowL: finLowL,
+      dorsalGeo: guardPrismZY([[4, 1.6], [-5.5, 7.2], [-13.5, 1.8]], 0.55),
+      canopyGeo: new THREE.SphereGeometry(1, 28, 20),
+      canopyMat: guardGlassMat(),
+      crystalGeo: new THREE.ConeGeometry(0.55, 4.6, 6),
+      crystalMat: guardCrystalMat(),
+      veinMat: new THREE.MeshBasicMaterial({ color: 0xc4a2ff }),
+      engineGeo: new THREE.CylinderGeometry(1.3, 1.05, 2.8, 18),
+      nozzleGeo: new THREE.CylinderGeometry(1.02, 1.28, 1.1, 18, 1, true),
+      nozzleGlowGeo: new THREE.CircleGeometry(0.95, 18),
+      nozzleGlowMat: new THREE.MeshBasicMaterial({
+        color: 0xd9c6ff, transparent: true, opacity: 0.95,
+        blending: THREE.AdditiveBlending, depthWrite: false,
+        side: THREE.DoubleSide }),
+      barrelGeo: new THREE.CylinderGeometry(0.15, 0.24, 5.2, 10),
+      greebleGeo: new THREE.BoxGeometry(1, 1, 1),
+      eyeGeo: new THREE.SphereGeometry(0.42, 14, 10),
+      eyeMat: new THREE.MeshBasicMaterial({ color: 0xff4d6d }),
+      antennaGeo: new THREE.CylinderGeometry(0.05, 0.09, 4.2, 6),
+      flameGeo: new THREE.ConeGeometry(1.15, 7.5, 18, 6, true),
+      flameMat: guardFlameMat(),
+      boltGeo: new THREE.SphereGeometry(1, 10, 8),
+      boltEnemyMat: new THREE.MeshBasicMaterial({ color: 0xe2d2ff }),
+      boltPlayerMat: new THREE.MeshBasicMaterial({ color: 0xd8fbff }),
+      hpBgMat: new THREE.SpriteMaterial({
+        map: glowTex, color: 0x1c0f38, transparent: true,
+        opacity: 0.85, depthWrite: false }),
+      hpFgMat: new THREE.SpriteMaterial({
+        map: glowTex, color: 0xc9a8ff, transparent: true,
+        opacity: 0.95, depthWrite: false,
+        blending: THREE.AdditiveBlending })
+    };
+    return guardAssets;
+  }
+  function buildGuardianShip() {
+    var A = buildGuardAssets();
+    var g = new THREE.Group();
+    var hullMat = guardHullMat();
+    g.add(new THREE.Mesh(A.hullGeo, hullMat));
+    g.add(new THREE.Mesh(A.wingR, hullMat));
+    g.add(new THREE.Mesh(A.wingL, hullMat));
+    var finR = new THREE.Mesh(A.finLowR, hullMat);
+    finR.rotation.z = -0.42; g.add(finR);
+    var finL = new THREE.Mesh(A.finLowL, hullMat);
+    finL.rotation.z = 0.42; g.add(finL);
+    g.add(new THREE.Mesh(A.dorsalGeo, hullMat));
+    var canopy = new THREE.Mesh(A.canopyGeo, A.canopyMat);
+    canopy.scale.set(2.15, 1.05, 5.6);
+    canopy.position.set(0, 1.95, 4.5);
+    g.add(canopy);
+    /* marco de la cabina: aro en la base y nervio central */
+    var framePts = [];
+    for (var fi = 0; fi < 20; fi++) {
+      var fa = fi / 20 * Math.PI * 2;
+      framePts.push(new THREE.Vector3(
+        Math.cos(fa) * 2.18, 1.78, 4.5 + Math.sin(fa) * 5.55));
+    }
+    var frame = new THREE.Mesh(
+      new THREE.TubeGeometry(
+        new THREE.CatmullRomCurve3(framePts, true), 40, 0.13, 6),
+      hullMat);
+    frame.userData.ownGeo = true;
+    g.add(frame);
+    var spinePts = [];
+    for (var si2 = 0; si2 <= 8; si2++) {
+      var sz = 9.6 - si2 * 1.28;
+      spinePts.push(new THREE.Vector3(0,
+        1.95 + 1.06 * Math.sqrt(Math.max(0,
+          1 - Math.pow((sz - 4.5) / 5.6, 2))), sz));
+    }
+    var spine = new THREE.Mesh(
+      new THREE.TubeGeometry(
+        new THREE.CatmullRomCurve3(spinePts), 20, 0.11, 6),
+      hullMat);
+    spine.userData.ownGeo = true;
+    g.add(spine);
+    /* ojo sensor en la proa y antena en la aleta dorsal */
+    var eye = new THREE.Mesh(A.eyeGeo, A.eyeMat);
+    eye.position.set(0, 0.55, 17.6);
+    g.add(eye);
+    var eyeGlow = guardGlow(0xff4d6d, 3.4, 0.75);
+    eyeGlow.position.copy(eye.position);
+    g.add(eyeGlow);
+    var antenna = new THREE.Mesh(A.antennaGeo, hullMat);
+    antenna.position.set(0, 8.6, -6.4);
+    antenna.rotation.x = 0.35;
+    g.add(antenna);
+    /* cajas de equipo y rejillas sobre el lomo y la raíz del ala */
+    [[0, 2.62, -3.5, 1.7, 0.5, 3.4], [0, 2.45, -9.5, 2.3, 0.55, 2.6],
+     [3.1, 1.15, -11.5, 1.5, 0.6, 3.2], [-3.1, 1.15, -11.5, 1.5, 0.6, 3.2],
+     [5.6, 0.15, -8.5, 2.6, 0.5, 1.6], [-5.6, 0.15, -8.5, 2.6, 0.5, 1.6]
+    ].forEach(function (b) {
+      var box = new THREE.Mesh(A.greebleGeo, hullMat);
+      box.position.set(b[0], b[1], b[2]);
+      box.scale.set(b[3], b[4], b[5]);
+      g.add(box);
+    });
+    var navLights = [];
+    /* vetas de cristal sobre el casco y las alas, como la premio */
+    [-1, 1].forEach(function (side) {
+      var curves = [
+        [[1.7, 1.85, 12], [3.3, 1.45, 4], [2.5, 2.2, -4], [3.9, 1.15, -12]],
+        [[3.4, -0.1, 1], [8.5, -0.12, -6.5], [15.5, -0.12, -13.5]],
+        [[1.2, 2.3, 8], [0.8, 2.55, -1], [1.6, 2.1, -9]]
+      ];
+      curves.forEach(function (pts) {
+        var v = pts.map(function (p) {
+          return new THREE.Vector3(p[0] * side, p[1], p[2]);
+        });
+        var tube = new THREE.Mesh(
+          new THREE.TubeGeometry(
+            new THREE.CatmullRomCurve3(v), 20, 0.11, 5), A.veinMat);
+        tube.userData.ownGeo = true;
+        g.add(tube);
+      });
+      /* cristales que brotan de la raíz del ala y la cola */
+      [[4.6, 0.6, -9.5, 0.5], [3.4, 1.6, -14.5, 0.9]].forEach(function (c) {
+        var cry = new THREE.Mesh(A.crystalGeo, A.crystalMat);
+        cry.position.set(c[0] * side, c[1], c[2]);
+        cry.rotation.set(-1.15, 0, side * c[3]);
+        g.add(cry);
+      });
+      /* motor gemelo: carcasa del mismo blindaje, tobera abierta
+         con el interior al rojo violeta y chorro de plasma */
+      var eng = new THREE.Mesh(A.engineGeo, hullMat);
+      eng.rotation.x = Math.PI / 2;
+      eng.position.set(2.7 * side, 0, -17.6);
+      g.add(eng);
+      var nozzle = new THREE.Mesh(A.nozzleGeo, hullMat);
+      nozzle.rotation.x = Math.PI / 2;
+      nozzle.position.set(2.7 * side, 0, -19.3);
+      g.add(nozzle);
+      var nozzleGlow = new THREE.Mesh(A.nozzleGlowGeo, A.nozzleGlowMat);
+      nozzleGlow.position.set(2.7 * side, 0, -19.75);
+      g.add(nozzleGlow);
+      var flame = new THREE.Mesh(A.flameGeo, A.flameMat);
+      flame.rotation.x = -Math.PI / 2;
+      flame.position.set(2.7 * side, 0, -23.2);
+      g.add(flame);
+      /* cañón de plasma bajo cada ala, con la punta cargada */
+      var barrel = new THREE.Mesh(A.barrelGeo, hullMat);
+      barrel.rotation.x = Math.PI / 2;
+      barrel.position.set(8.6 * side, -1.15, -4.6);
+      g.add(barrel);
+      var muzzle = guardGlow(0xd9c2ff, 2.6, 0.85);
+      muzzle.position.set(8.6 * side, -1.15, -1.9);
+      g.add(muzzle);
+      /* luz de navegación en la punta del ala */
+      var tip = guardGlow(side > 0 ? 0x51ff9e : 0xff4d6d, 3.6, 0.9);
+      tip.position.set(17.8 * side, -0.4, -15.2);
+      g.add(tip);
+      navLights.push(tip);
+    });
+    var engines = [];
+    [-1, 1].forEach(function (side) {
+      var eg = guardGlow(0xa678ff, 8.5, 0.85);
+      eg.position.set(2.7 * side, 0, -19.4);
+      g.add(eg);
+      engines.push(eg);
+    });
+    var charge = guardGlow(0xd9c2ff, 0.01, 0);
+    charge.position.set(0, 0.4, 20);
+    g.add(charge);
+    var hpBg = new THREE.Sprite(A.hpBgMat);
+    hpBg.scale.set(17, 1.7, 1);
+    hpBg.position.set(0, 9.5, 0);
+    g.add(hpBg);
+    var hpFg = new THREE.Sprite(A.hpFgMat);
+    hpFg.scale.set(16, 1.05, 1);
+    hpFg.position.set(0, 9.5, 0);
+    g.add(hpFg);
+    g.scale.setScalar(1.12);
+    return { group: g, hullMat: hullMat, engines: engines,
+             charge: charge, hpFg: hpFg, navLights: navLights };
+  }
+  /* Disparos con cuerpo físico, no pitidos: chasquido de ruido
+     blanco filtrado (el búfer del juego es grave y no cruje),
+     golpe subgrave que cae, y un hilo de energía discreto. Cada
+     tiro varía un poco de tono para no sonar a bucle. Sin eco ni
+     reverberación: en el altavoz del teléfono ensucian. */
+  var guardWhiteBuf = null;
+  function guardSound(kind, volScale) {
+    if (typeof audio === 'undefined' || !audio || !soundOn ||
+        audio.ctx.state !== 'running') return;
+    var ctx = audio.ctx, t = ctx.currentTime;
+    var vs = volScale || 1;
+    if (!guardWhiteBuf) {
+      var len = ctx.sampleRate;
+      guardWhiteBuf = ctx.createBuffer(1, len, ctx.sampleRate);
+      var wd = guardWhiteBuf.getChannelData(0);
+      for (var wi = 0; wi < len; wi++) wd[wi] = Math.random() * 2 - 1;
+    }
+    function tone(type, f0, f1, dur, vol, delay) {
+      var o = ctx.createOscillator(), gn = ctx.createGain();
+      var t0 = t + (delay || 0);
+      o.type = type;
+      o.frequency.setValueAtTime(f0, t0);
+      o.frequency.exponentialRampToValueAtTime(Math.max(f1, 1), t0 + dur);
+      gn.gain.setValueAtTime(0, t0);
+      gn.gain.linearRampToValueAtTime(vol, t0 + 0.008);
+      gn.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+      o.connect(gn); gn.connect(audio.master);
+      o.start(t0); o.stop(t0 + dur + 0.05);
+    }
+    /* oscilador pasado por filtro: el gruñido grave del enemigo */
+    function ftone(type, f0, f1, dur, vol, cutoff) {
+      var o = ctx.createOscillator(), gn = ctx.createGain();
+      var flt = ctx.createBiquadFilter();
+      flt.type = 'lowpass'; flt.frequency.value = cutoff;
+      o.type = type;
+      o.frequency.setValueAtTime(f0, t);
+      o.frequency.exponentialRampToValueAtTime(Math.max(f1, 1), t + dur);
+      gn.gain.setValueAtTime(0, t);
+      gn.gain.linearRampToValueAtTime(vol, t + 0.01);
+      gn.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      o.connect(flt); flt.connect(gn); gn.connect(audio.master);
+      o.start(t); o.stop(t + dur + 0.05);
+    }
+    /* ráfaga de ruido blanco con barrido de filtro: el crujido
+       del disparo y el cuerpo de aire que desplaza */
+    function burst(dur, vol, type, f0, f1, q, delay) {
+      var src = ctx.createBufferSource();
+      src.buffer = guardWhiteBuf; src.loop = true;
+      var flt = ctx.createBiquadFilter();
+      flt.type = type; flt.Q.value = q || 0.8;
+      var t0 = t + (delay || 0);
+      flt.frequency.setValueAtTime(f0, t0);
+      flt.frequency.exponentialRampToValueAtTime(
+        Math.max(f1, 20), t0 + dur);
+      var gn = ctx.createGain();
+      gn.gain.setValueAtTime(0, t0);
+      gn.gain.linearRampToValueAtTime(vol, t0 + 0.003);
+      gn.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+      src.connect(flt); flt.connect(gn); gn.connect(audio.master);
+      src.start(t0, Math.random() * 0.8);
+      src.stop(t0 + dur + 0.05);
+    }
+    var r = 0.93 + Math.random() * 0.14; /* variación por tiro */
+    if (kind === 'alarm') {
+      tone('triangle', 392, 392, 0.22, 0.05, 0);
+      tone('triangle', 392, 311, 0.34, 0.055, 0.24);
+      tone('sine', 1175, 1175, 0.18, 0.02, 0.02);
+    } else if (kind === 'shoot') {
+      /* tu cañón: crujido seco, golpe en el pecho, energía */
+      burst(0.10, 0.20, 'bandpass', 3200 * r, 650, 0.9);
+      burst(0.26, 0.13, 'lowpass', 1150 * r, 150, 0.7);
+      tone('sine', 168 * r, 43, 0.30, 0.22);
+      tone('triangle', 640 * r, 158, 0.13, 0.028);
+      tone('sine', 1280 * r, 315, 0.17, 0.016);
+    } else if (kind === 'enemyShoot') {
+      /* el suyo: más pesado y grave, con gruñido; vs atenúa
+         según la distancia de la nave que dispara */
+      burst(0.15, 0.17 * vs, 'bandpass', 1950 * r, 410, 1.0);
+      burst(0.36, 0.13 * vs, 'lowpass', 820 * r, 110, 0.7);
+      tone('sine', 106 * r, 33, 0.42, 0.20 * vs);
+      ftone('sawtooth', 132 * r, 57, 0.32, 0.055 * vs, 430);
+      tone('sine', 860 * r, 210, 0.20, 0.012 * vs);
+    } else if (kind === 'hitEnemy') {
+      /* impacto en blindaje: clang metálico inarmónico */
+      burst(0.06, 0.075, 'bandpass', 4300 * r, 1750, 1.4);
+      tone('sine', 1565 * r, 1490, 0.17, 0.045);
+      tone('sine', 2348 * r, 2260, 0.12, 0.030);
+      tone('sine', 3520 * r, 3410, 0.08, 0.018);
+      tone('sine', 210 * r, 90, 0.14, 0.07);
+    } else if (kind === 'hitPlayer') {
+      burst(0.16, 0.13, 'bandpass', 1600, 380, 0.9);
+      tone('sine', 170, 52, 0.26, 0.17);
+      tone('sine', 892, 845, 0.15, 0.035);
+      burst(0.30, 0.10, 'lowpass', 700, 130, 0.7);
+    } else if (kind === 'boom') {
+      burst(0.20, 0.19, 'bandpass', 2500, 300, 0.8);
+      burst(1.0, 0.17, 'lowpass', 1300, 70, 0.6);
+      tone('sine', 112, 30, 0.95, 0.22);
+      /* crepitación de restos tras la explosión */
+      burst(0.07, 0.05, 'bandpass', 2900, 1200, 2.0, 0.14);
+      burst(0.06, 0.04, 'bandpass', 2300, 900, 2.0, 0.30);
+      burst(0.08, 0.032, 'bandpass', 3400, 1400, 2.0, 0.48);
+    } else if (kind === 'win') {
+      tone('triangle', 523, 523, 0.2, 0.05, 0);
+      tone('triangle', 659, 659, 0.2, 0.05, 0.16);
+      tone('triangle', 784, 1047, 0.42, 0.055, 0.32);
+    }
+  }
+  function guardHudSync() {
+    var alive = guard.ships.filter(function (s) { return s.alive; }).length;
+    guardCountEl.textContent = alive + (alive === 1 ? ' nave' : ' naves');
+    var sh = Math.max(0, Math.round(guard.shield));
+    guardShieldValEl.textContent = sh;
+    guardShieldFillEl.style.width = sh + '%';
+    guardShieldFillEl.classList.toggle('low', sh <= 30);
+  }
+  function guardSparks(at, colors, count, speed, life, size) {
+    for (var i = 0; i < count; i++) {
+      if (guard.sparks.length > 220) break;
+      var sp = guardGlow(colors[i % colors.length],
+        size * (0.6 + Math.random() * 0.9), 0.95);
+      sp.position.copy(at);
+      guardGroup.add(sp);
+      _gV1.set(Math.random() * 2 - 1, Math.random() * 2 - 1,
+               Math.random() * 2 - 1).normalize()
+        .multiplyScalar(speed * (0.3 + Math.random() * 0.9))
+        .add(_gPlayerVel);
+      guard.sparks.push({ sprite: sp, vel: _gV1.clone(),
+        life: life * (0.5 + Math.random() * 0.8),
+        maxLife: life, baseScale: sp.scale.x });
+    }
+  }
+  function guardExplosion(at, big) {
+    guardSparks(at, [0xffd9a0, 0xb18cff, 0xffffff, 0xff8a5c],
+      big ? 70 : 44, big ? 85 : 62, big ? 1.6 : 1.25, big ? 5 : 4);
+    var flash = guardGlow(0xe6dcff, big ? 26 : 17, 0.95);
+    flash.position.copy(at);
+    guardGroup.add(flash);
+    guard.sparks.push({ sprite: flash, vel: _gPlayerVel.clone(),
+      life: 0.5, maxLife: 0.5, baseScale: flash.scale.x, grow: 3.2 });
+  }
+  function guardSpawn() {
+    buildGuardAssets();
+    guardGroup.visible = true;
+    guard.active = true;
+    guard.shield = 100;
+    guard.lastHit = guard.time;
+    guard.fireHeld = false;
+    _gV1.copy(x7Body.pos).sub(camera.position);
+    if (_gV1.lengthSq() < 1) _gV1.set(0, 0, -1);
+    guard.fwd.copy(_gV1).normalize();
+    guard.right.crossVectors(guard.fwd, _gV2.set(0, 1, 0));
+    if (guard.right.lengthSq() < 0.01) guard.right.set(1, 0, 0);
+    guard.right.normalize();
+    guard.up.crossVectors(guard.right, guard.fwd).normalize();
+    var offsets = [[-88, 24], [0, 56], [88, -10]];
+    for (var i = 0; i < 3; i++) {
+      var built = buildGuardianShip();
+      built.group.position.copy(camera.position)
+        .addScaledVector(guard.fwd, 205 + i * 34)
+        .addScaledVector(guard.right, offsets[i][0])
+        .addScaledVector(guard.up, offsets[i][1]);
+      guardGroup.add(built.group);
+      guard.ships.push({
+        built: built, group: built.group, alive: true, hp: 140,
+        relVel: guard.fwd.clone().multiplyScalar(-82)
+          .addScaledVector(guard.right, offsets[i][0] * -0.32),
+        phase: i * 2.15, angle: i * 2.15 + 0.6,
+        divePhase: i * 2.15,
+        radius: 94 + i * 13, orbitDir: i === 1 ? -1 : 1,
+        orbitSpeed: 0.29 + i * 0.035,
+        strafeT: 1.4 + i * 0.7,
+        fireT: 1.45 + i * 0.65, burst: 0, burstT: 0,
+        flash: 0, bank: 0, seed: Math.random() * 10
+      });
+    }
+    guardHudEl.classList.add('show');
+    fireBtnEl.classList.add('show');
+    document.body.classList.add('guard-combat');
+    guardHudSync();
+    guardSound('alarm');
+    vibratePattern([70, 50, 70]);
+    if (window.miniTrack) window.miniTrack('guardianes_aparecen');
+    showToast('⚔ ¡Guardianes! Atacan sin tregua en el tramo ' +
+      'final · mantén 🔥 para disparar y no te quedes quieto', 5200);
+  }
+  function guardClearShipsAndBolts() {
+    var A = buildGuardAssets();
+    guard.ships.forEach(function (s) {
+      guardGroup.remove(s.group);
+      s.built.hullMat.dispose();
+      s.group.traverse(function (o) {
+        if (o.userData.ownGeo) o.geometry.dispose();
+        if (o.isSprite && o.material !== A.hpBgMat &&
+            o.material !== A.hpFgMat) o.material.dispose();
+      });
+    });
+    guard.ships = [];
+    guard.bolts.forEach(function (b) { guardGroup.remove(b.group); });
+    guard.bolts = [];
+  }
+  function guardEndCombat() {
+    guard.active = false;
+    guard.test = false;
+    guard.fireHeld = false;
+    fireBtnEl.classList.remove('firing');
+    guardClearShipsAndBolts();
+    guardHudEl.classList.remove('show');
+    fireBtnEl.classList.remove('show');
+    document.body.classList.remove('guard-combat');
+    x7GuardBlock = false;
+  }
+  function guardVictory() {
+    guard.cleared = true;
+    guardEndCombat();
+    guardSound('win');
+    vibratePattern([50, 40, 50, 40, 130]);
+    if (window.miniTrack) window.miniTrack('guardianes_derrotados');
+    showToast('⚔ ¡Guardianes derrotados! El camino está libre: ' +
+      'para cerca del planeta y entra en su órbita', 6400);
+  }
+  function guardDerribo() {
+    if (guard.dead) return;
+    guard.dead = true;
+    guard.fireHeld = false;
+    _gV1.copy(camera.position).addScaledVector(_gCamDir, 26);
+    guardExplosion(_gV1, true);
+    guard.flash = 1;
+    guard.shake = 1;
+    guardSound('boom');
+    vibratePattern([120, 60, 180]);
+    if (window.miniTrack) window.miniTrack('guardianes_derribo');
+    showToast('💥 ¡Te derribaron los guardianes!', 4200);
+    setTimeout(function () { guardFadeEl.classList.add('show'); }, 450);
+    setTimeout(function () {
+      guardEndCombat();
+      guard.cleared = false;
+      var earth = bodyByName('Tierra');
+      state.warp = null; state.zoom = null; state.travel = null;
+      state.orbiting = false;
+      state.speedLevel = 0; state.speed = 0;
+      if (earth) {
+        placeInOrbit(earth, orbitArrival(earth));
+        enterOrbit(earth, orbitArrival(earth), null);
+      }
+      guard.shield = 100;
+      guard.dead = false;
+      setTimeout(function () {
+        guardFadeEl.classList.remove('show');
+        showToast('🌍 Despertaste en órbita de la Tierra · tu ' +
+          'partida sigue intacta y la señal sigue ahí', 5600);
+      }, 350);
+    }, 1250);
+  }
+  function guardBolt(from, vel, enemy) {
+    var A = buildGuardAssets();
+    var g = new THREE.Group();
+    var core = new THREE.Mesh(A.boltGeo,
+      enemy ? A.boltEnemyMat : A.boltPlayerMat);
+    if (enemy) core.scale.set(0.56, 0.56, 6.0);
+    else core.scale.set(0.46, 0.46, 5.2);
+    g.add(core);
+    var glow = guardGlow(enemy ? 0xa678ff : 0x57e6ff,
+      enemy ? 7.4 : 6.2, 0.75);
+    g.add(glow);
+    g.position.copy(from);
+    _gV1.copy(from).add(vel);
+    g.lookAt(_gV1);
+    guardGroup.add(g);
+    guard.bolts.push({ group: g, vel: vel.clone(), enemy: enemy,
+                       life: enemy ? 2.0 : 1.5 });
+  }
+  function guardPlayerShoot() {
+    guard.fireSide *= -1;
+    camera.getWorldDirection(_gCamDir);
+    _gV2.crossVectors(_gCamDir, _gV3.set(0, 1, 0));
+    if (_gV2.lengthSq() < 0.01) _gV2.set(1, 0, 0);
+    _gV2.normalize();
+    _gV3.crossVectors(_gV2, _gCamDir).normalize();
+    _gV1.copy(camera.position)
+      .addScaledVector(_gCamDir, 5)
+      .addScaledVector(_gV2, 6.5 * guard.fireSide)
+      .addScaledVector(_gV3, -3.6);
+    _gV4.copy(camera.position).addScaledVector(_gCamDir, 340)
+      .sub(_gV1).normalize().multiplyScalar(540).add(_gPlayerVel);
+    guardBolt(_gV1, _gV4, false);
+    /* fogonazo breve en la boca de tu cañón */
+    var muzzleFlash = guardGlow(0xbdf3ff, 6.5, 0.9);
+    muzzleFlash.position.copy(_gV1);
+    guardGroup.add(muzzleFlash);
+    guard.sparks.push({ sprite: muzzleFlash,
+      vel: _gPlayerVel.clone(), life: 0.08, maxLife: 0.08,
+      baseScale: 6.5, grow: 1.4 });
+    guardSound('shoot');
+  }
+  function guardEnemyShoot(ship) {
+    _gV1.copy(camera.position).sub(ship.group.position);
+    var dist = _gV1.length();
+    _gV2.copy(camera.position)
+      .addScaledVector(_gPlayerVel, dist / 330);
+    var miss = 4.5 + Math.random() * 12;
+    var ang = Math.random() * Math.PI * 2;
+    _gV2.addScaledVector(guard.right, Math.cos(ang) * miss)
+       .addScaledVector(guard.up, Math.sin(ang) * miss);
+    _gV3.copy(ship.group.position)
+      .addScaledVector(_gV1.normalize(), 22);
+    _gV4.copy(_gV2).sub(_gV3).normalize()
+      .multiplyScalar(330).add(_gPlayerVel);
+    guardBolt(_gV3, _gV4, true);
+    guardSound('enemyShoot',
+      THREE.MathUtils.clamp(170 / Math.max(dist, 1), 0.3, 1));
+  }
+  function guardSegDist(p, a, b) {
+    _gV4.copy(b).sub(a);
+    var len2 = _gV4.lengthSq();
+    var t = len2 > 0
+      ? THREE.MathUtils.clamp(_gV3.copy(p).sub(a).dot(_gV4) / len2, 0, 1)
+      : 0;
+    return _gV3.copy(a).addScaledVector(_gV4, t).distanceTo(p);
+  }
+  function guardDamagePlayer(dmg) {
+    if (guard.dead) return;
+    guard.shield -= dmg;
+    guard.lastHit = guard.time;
+    guard.flash = Math.min(1, guard.flash + 0.75);
+    guard.shake = Math.min(1, guard.shake + 0.55);
+    guardSound('hitPlayer');
+    vibratePattern(65);
+    guardHudSync();
+    if (guard.shield <= 0) guardDerribo();
+  }
+  function guardDamageShip(ship, at) {
+    ship.hp -= 20;
+    ship.flash = 1;
+    guardSparks(at, [0x9beaff, 0xb18cff, 0xffffff], 8, 34, 0.55, 3);
+    guardSound('hitEnemy');
+    if (ship.hp > 0 && ship.alive) {
+      /* esquiva brusca y respuesta inmediata al fuego recibido */
+      var dodge = Math.random() < 0.5 ? -1 : 1;
+      ship.relVel
+        .addScaledVector(guard.right,
+          dodge * (62 + Math.random() * 38))
+        .addScaledVector(guard.up, (Math.random() * 2 - 1) * 38);
+      ship.angle += dodge * 0.16;
+      if (Math.random() < 0.38) ship.orbitDir *= -1;
+      ship.fireT = Math.min(ship.fireT, 0.85 + Math.random() * 0.7);
+    }
+    if (ship.hp <= 0 && ship.alive) {
+      ship.alive = false;
+      guardExplosion(ship.group.position, false);
+      guardGroup.remove(ship.group);
+      guardSound('boom');
+      vibratePattern([45, 35, 80]);
+      guardHudSync();
+      var alive = guard.ships.filter(function (s) {
+        return s.alive;
+      }).length;
+      if (alive > 0) {
+        showToast('💥 Guardián derribado · quedan ' + alive +
+          ' y se enfurecen', 3200);
+      } else {
+        guardVictory();
+      }
+    }
+  }
+  function updateGuardians(dt) {
+    guard.time += dt;
+    camera.getWorldDirection(_gCamDir);
+    _gPlayerVel.copy(_gCamDir).multiplyScalar(state.speed);
+    var dist = camera.position.distanceTo(x7Body.pos);
+    var manual = !state.orbiting && !state.travel && !state.warp &&
+      !state.zoom && !state.bigbang && !state.surface;
+    var found = !!(game.x7 && game.x7.found);
+    if (!guard.active && !guard.dead && manual && !guard.cleared &&
+        dist < GUARD_ZONE && (!found || premiumOn || guard.test)) {
+      guardSpawn();
+    }
+    if (guard.cleared && dist > GUARD_LEAVE) guard.cleared = false;
+    if (guard.active) {
+      if (!manual && !guard.dead) {
+        /* te fuiste por un viaje automático: se quedan guardando */
+        guardEndCombat();
+      } else if (dist > GUARD_LEAVE && !guard.dead) {
+        guardEndCombat();
+        showToast('🌑 Los guardianes se retiran… el tramo final ' +
+          'sigue guardado', 4200);
+      }
+    }
+    x7GuardBlock = guard.active && !guard.dead &&
+      guard.ships.some(function (s) { return s.alive; });
+    /* aviso si intentas capturar la órbita con guardianes vivos */
+    if (x7GuardBlock && dist < orbitArrival(x7Body) + 30 &&
+        Math.abs(state.speed) < 0.6) {
+      guard.blockToastT -= dt;
+      if (guard.blockToastT <= 0) {
+        guard.blockToastT = 4.5;
+        showToast('⚔ Los guardianes bloquean la órbita: ' +
+          'derrótalos primero', 3600);
+      }
+    }
+    /* destello y sacudida de impacto, sin tocar tu rumbo guardado */
+    if (guard.flash > 0.003) {
+      guardFlashEl.style.opacity = (guard.flash * 0.85).toFixed(3);
+      guard.flash *= Math.exp(-dt * 5.5);
+    } else if (guardFlashEl.style.opacity !== '0') {
+      guardFlashEl.style.opacity = '0';
+    }
+    if (guard.shake > 0.003 && !reducedMotion) {
+      var sa = guard.shake * 0.016;
+      camera.rotateX(Math.sin(guard.time * 47) * sa);
+      camera.rotateY(Math.cos(guard.time * 39) * sa);
+      camera.rotateZ(Math.sin(guard.time * 31) * sa * 0.6);
+      guard.shake *= Math.exp(-dt * 4.2);
+    }
+    if (!guard.active && !guard.sparks.length && !guard.bolts.length) {
+      if (guardGroup.visible) guardGroup.visible = false;
+      return;
+    }
+    guardGroup.visible = true;
+    if (guardAssets) {
+      guardAssets.flameMat.uniforms.uTime.value = guard.time;
+      guardAssets.crystalMat.uniforms.uTime.value = guard.time;
+    }
+    /* escudo que se regenera si te dejan en paz unos segundos */
+    if (guard.active && !guard.dead &&
+        guard.time - guard.lastHit > 7.5 && guard.shield < 100) {
+      guard.shield = Math.min(100, guard.shield + 5.5 * dt);
+      guardHudSync();
+    }
+    /* tu fuego */
+    guard.fireCd -= dt;
+    if (guard.active && guard.fireHeld && !guard.dead &&
+        guard.fireCd <= 0) {
+      guard.fireCd = 0.16;
+      guardPlayerShoot();
+    }
+    /* naves: cierran, rodean, cambian de sentido y presionan */
+    var aliveCount = guard.ships.filter(function (s) {
+      return s.alive;
+    }).length;
+    guard.ships.forEach(function (ship) {
+      if (!ship.alive) return;
+      var rage = 1 + (3 - aliveCount) * 0.24 +
+        (ship.hp <= 45 ? 0.28 : 0) +
+        (guard.shield < 35 ? 0.15 : 0);
+      ship.strafeT -= dt;
+      if (ship.strafeT <= 0) {
+        ship.strafeT = 1.5 + Math.random() * 1.7;
+        if (Math.random() < 0.48) ship.orbitDir *= -1;
+      }
+      ship.angle += dt * ship.orbitSpeed * ship.orbitDir * rage;
+      ship.divePhase += dt * 0.5 * rage;
+      var orbitR = ship.radius +
+        12 * Math.sin(ship.divePhase * 1.63 + ship.phase);
+      _gV1.copy(camera.position)
+        .addScaledVector(guard.fwd,
+          72 + 44 * Math.sin(ship.divePhase))
+        .addScaledVector(guard.right,
+          Math.cos(ship.angle) * orbitR)
+        .addScaledVector(guard.up,
+          Math.sin(ship.angle) * orbitR * 0.62);
+      _gV2.copy(_gV1).sub(ship.group.position)
+        .multiplyScalar(2.05);
+      if (_gV2.length() > 172 * rage) _gV2.setLength(172 * rage);
+      ship.relVel.lerp(_gV2, 1 - Math.exp(-dt * 3.0));
+      ship.group.position.addScaledVector(_gPlayerVel, dt)
+        .addScaledVector(ship.relVel, dt);
+      _gV1.copy(camera.position).sub(ship.group.position).normalize();
+      _gV2.copy(ship.relVel);
+      if (_gV2.lengthSq() > 1) _gV2.normalize(); else _gV2.set(0, 0, 0);
+      _gV3.copy(ship.group.position)
+        .addScaledVector(_gV1, 1)
+        .addScaledVector(_gV2, 0.45);
+      ship.group.lookAt(_gV3);
+      _gV2.crossVectors(_gCamDir, _gV4.set(0, 1, 0));
+      var bankTarget = THREE.MathUtils.clamp(
+        -ship.relVel.dot(_gV2.normalize()) * 0.006, -0.9, 0.9);
+      ship.bank += (bankTarget - ship.bank) * Math.min(1, dt * 3);
+      ship.group.rotateZ(ship.bank);
+      ship.flash *= Math.exp(-dt * 7);
+      ship.built.hullMat.uniforms.uFlash.value = ship.flash * 0.55;
+      ship.built.hullMat.uniforms.uTime.value = guard.time;
+      ship.built.hpFg.scale.x = 16 * Math.max(ship.hp, 0) / 140;
+      var charging = 0;
+      if (!guard.dead) {
+        ship.fireT -= dt;
+        if (ship.fireT < 0.42 && ship.fireT > 0) {
+          charging = 1 - ship.fireT / 0.42;
+        }
+        if (ship.fireT <= 0) {
+          ship.burst = ship.hp <= 45 ? 5 : 4;
+          ship.burstT = 0;
+          ship.fireT = (2.9 + Math.random() * 0.9) / rage;
+        }
+        if (ship.burst > 0) {
+          ship.burstT -= dt;
+          if (ship.burstT <= 0 &&
+              ship.group.position.distanceTo(camera.position) < 340) {
+            ship.burst--;
+            ship.burstT = 0.12;
+            guardEnemyShoot(ship);
+          }
+        }
+      }
+      var eg = 8.5 + Math.sin(guard.time * 16 + ship.seed) * 1.3 +
+        charging * 5;
+      ship.built.engines.forEach(function (e) { e.scale.set(eg, eg, 1); });
+      /* luces de navegación: destello alterno, como aviación real */
+      ship.built.navLights.forEach(function (nl, ni) {
+        var ph = Math.sin(guard.time * 2.6 + ship.seed + ni * Math.PI);
+        nl.material.opacity = ph > 0.72 ? 0.95 : 0.10;
+      });
+      var cs = Math.max(charging * 10, 0.01);
+      ship.built.charge.scale.set(cs, cs, 1);
+      ship.built.charge.material.opacity = charging * 0.9;
+    });
+    /* proyectiles de ambos bandos */
+    for (var bi = guard.bolts.length - 1; bi >= 0; bi--) {
+      var bolt = guard.bolts[bi];
+      _gV1.copy(bolt.group.position);
+      bolt.group.position.addScaledVector(bolt.vel, dt);
+      bolt.life -= dt;
+      var deadBolt = bolt.life <= 0;
+      if (!deadBolt && bolt.enemy && guard.active && !guard.dead) {
+        if (guardSegDist(camera.position, _gV1,
+            bolt.group.position) < 9) {
+          deadBolt = true;
+          guardDamagePlayer(9);
+        }
+      } else if (!deadBolt && !bolt.enemy) {
+        for (var si = 0; si < guard.ships.length; si++) {
+          var target = guard.ships[si];
+          if (!target.alive) continue;
+          if (guardSegDist(target.group.position, _gV1,
+              bolt.group.position) < 13.5) {
+            deadBolt = true;
+            guardDamageShip(target, bolt.group.position);
+            /* si era el último, la victoria ya limpió naves y
+               proyectiles: salir sin tocar la lista vaciada */
+            if (!guard.active) return;
+            break;
+          }
+        }
+      }
+      if (deadBolt) {
+        guardGroup.remove(bolt.group);
+        guard.bolts.splice(bi, 1);
+      }
+    }
+    /* chispas y destellos de explosión */
+    for (var pi = guard.sparks.length - 1; pi >= 0; pi--) {
+      var spark = guard.sparks[pi];
+      spark.life -= dt;
+      if (spark.life <= 0) {
+        guardGroup.remove(spark.sprite);
+        spark.sprite.material.dispose();
+        guard.sparks.splice(pi, 1);
+        continue;
+      }
+      spark.sprite.position.addScaledVector(spark.vel, dt);
+      var k = spark.life / spark.maxLife;
+      spark.sprite.material.opacity = 0.95 * Math.min(1, k * 1.6);
+      var sc = spark.grow
+        ? spark.baseScale * (1 + (1 - k) * spark.grow)
+        : spark.baseScale * (0.45 + 0.55 * k);
+      spark.sprite.scale.set(sc, sc, 1);
+    }
+  }
+  /* disparo: botón táctil mantenido, tecla F o ratón sobre la escena */
+  function guardSetFiring(on) {
+    guard.fireHeld = !!on && guard.active;
+    fireBtnEl.classList.toggle('firing', guard.fireHeld);
+  }
+  fireBtnEl.addEventListener('pointerdown', function (ev) {
+    ev.preventDefault();
+    try { fireBtnEl.setPointerCapture(ev.pointerId); } catch (e) {}
+    guardSetFiring(true);
+  });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(
+    function (type) {
+      fireBtnEl.addEventListener(type, function () {
+        guardSetFiring(false);
+      });
+    });
+  fireBtnEl.addEventListener('contextmenu', function (ev) {
+    ev.preventDefault();
+  });
+  window.addEventListener('keydown', function (ev) {
+    if ((ev.key === 'f' || ev.key === 'F') && !ev.repeat &&
+        !(ev.target && /INPUT|TEXTAREA/.test(ev.target.tagName || ''))) {
+      guardSetFiring(true);
+    }
+  });
+  window.addEventListener('keyup', function (ev) {
+    if (ev.key === 'f' || ev.key === 'F') guardSetFiring(false);
+  });
+  renderer.domElement.addEventListener('pointerdown', function (ev) {
+    if (ev.pointerType === 'mouse' && ev.button === 0) {
+      guardSetFiring(true);
+    }
+  });
+  window.addEventListener('pointerup', function (ev) {
+    if (ev.pointerType === 'mouse') guardSetFiring(false);
+  });
+  window.addEventListener('blur', function () { guardSetFiring(false); });
+  /* revisión premium: saltar directo a la emboscada para probarla */
+  document.getElementById('premiumGuardBtn')
+    .addEventListener('click', function () {
+      if (!premiumOn) return;
+      if (state.surface || state.bigbang || state.warp ||
+          state.zoom || state.travel) {
+        showToast('⏳ Sal primero a vuelo libre para probar ' +
+          'los guardianes', 3600);
+        return;
+      }
+      premiumClose();
+      gameSetPanel(false);
+      if (guard.active) guardEndCombat();
+      guard.cleared = false;
+      guard.test = true;
+      guard.dead = false;
+      _gV1.copy(x7Body.pos).normalize();
+      camera.position.copy(x7Body.pos).addScaledVector(_gV1, -1500);
+      camera.lookAt(x7Body.pos);
+      syncYawPitch();
+      state.orbiting = false;
+      state.freeLook = false;
+      state.speedLevel = 3;
+      state.speed = 0;
+      orbitSuppressBody = null;
+      hideDeepUI();
+      showToast('⚔ Emboscada de prueba · los guardianes salen ' +
+        'en el tramo final', 4200);
+    });
+
   /* Fotos del garaje diferidas: no se descargan ni decodifican al
      abrir la página ni compiten con las texturas diferidas.
      Llegan al abrir Naves (todas a la vez; en Netlify viven en
@@ -26419,6 +27686,7 @@
           var capBody = null, capRatio = 1, capDist = 0;
           bodies.forEach(function (b) {
             if (b === orbitSuppressBody) return;
+            if (b.quiet && x7GuardBlock) return; /* guardianes vivos */
             var arr = orbitArrival(b);
             var d = camera.position.distanceTo(b.pos);
             if (d < arr && d / arr < capRatio) {
@@ -26800,6 +28068,7 @@
       updateSurfaceBtn();
       updateManualGuide();
       updateQuietSignal(dt);
+      updateGuardians(dt);
       bootRevealTick();
       renderer.render(scene, camera);
     } catch (e) {
