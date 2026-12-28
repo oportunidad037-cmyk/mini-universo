@@ -879,6 +879,14 @@
     border-color: rgba(255,232,190,.95); color: #331a05; font-weight: 800;
     background: linear-gradient(120deg, rgba(255,190,90,.96), rgba(230,128,32,.94));
   }
+  /* Probar guardianes va primero y a todo ancho: es la prueba que más
+     se busca tras desplegar y no debe perderse entre los demás botones */
+  #premiumGuardBtn {
+    grid-column: 1 / -1; min-height: 52px; font-size: 15px; font-weight: 800;
+    border-color: rgba(255,170,140,.85); color: #ffe9de;
+    background: linear-gradient(120deg, rgba(122,32,24,.92), rgba(74,18,28,.92));
+    box-shadow: 0 6px 20px rgba(0,0,10,.45), 0 0 16px rgba(255,110,80,.28);
+  }
   #premiumChecks { margin: 0; padding: 0; list-style: none; }
   #premiumChecks li {
     font-size: 13px; line-height: 1.45; color: #cfdff2;
@@ -2774,7 +2782,8 @@
   <div id="premiumLocked">
     <p class="premiumIntro">Acceso de revisión para el desarrollador: todos los destinos,
       minas y naves desbloqueados, cristales ilimitados, tour mundo por mundo y
-      comprobaciones automáticas. Tu partida normal no se toca.</p>
+      comprobaciones automáticas. Tu partida normal no se toca. Al activarlo,
+      el primer botón del panel es «⚔ Probar guardianes (protectores)».</p>
     <label class="premiumCodeLbl" for="premiumCode">Código de acceso</label>
     <div class="premiumCodeRow">
       <input id="premiumCode" type="text" placeholder="Tu código" autocomplete="off"
@@ -2790,11 +2799,11 @@
       normal. Al desactivar premium, todo vuelve como estaba. Queda activado en este
       dispositivo hasta que lo desactives.</p>
     <div class="premiumBtnGrid">
+      <button id="premiumGuardBtn" type="button">⚔ Probar guardianes (protectores)</button>
       <button id="premiumTourBtn" type="button">🧭 Tour de revisión</button>
       <button id="premiumRigsBtn" type="button">🏭 Maquinaria en todas las minas</button>
       <button id="premiumFillBtn" type="button">◆ Llenar almacenes</button>
       <button id="premiumShipsBtn" type="button">🛸 Ver las naves</button>
-      <button id="premiumGuardBtn" type="button">⚔ Probar guardianes</button>
       <button id="premiumMiningBtn" type="button">⛏ Ver minería</button>
       <button id="premiumRefreshBtn" type="button">↻ Revisar de nuevo</button>
     </div>
