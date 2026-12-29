@@ -18,17 +18,33 @@
 (function () {
   var split = /\/jugar(\/|$)/.test(window.location.pathname);
   window.__MINI_SPLIT__ = split;
+  /* Los texdata/*.js solo se usan con origen opaco (iframe sandbox):
+     precargarlos con origen normal bajaba ~470 KB que nunca se
+     ejecutaban y competían con el motor 3D en la entrada. Y
+     precargar los .webp tampoco se reutilizaba (la cola los pide
+     con fetch/createImageBitmap o <img> según el navegador, y la
+     precarga no coincidía: bajaban dos veces). Con origen normal
+     solo se precarga el motor; las texturas esenciales las pide
+     la cola con prioridad alta en cuanto se crea la escena. */
+  var opaque = false;
+  try {
+    opaque = !window.location.origin ||
+      window.location.origin === 'null';
+  } catch (e) { opaque = true; }
   var essential = split
-    ? [['/assets/three.js', 'high'], ['/assets/tex2.js', 'high'],
-       ['/assets/tex1.js', 'auto']]
-    : [['assets/three.js', 'high'],
-       ['assets/texdata/earth.js', 'high'],
-       ['assets/texdata/sun.js', 'auto'],
-       ['assets/texdata/earth-night.js', 'low'],
-       ['assets/texdata/earth-clouds.js', 'low']];
+    ? [['/assets/three.js', 'high', 'script'],
+       ['/assets/tex2.js', 'high', 'script'],
+       ['/assets/tex1.js', 'auto', 'script']]
+    : opaque
+    ? [['assets/three.js', 'high', 'script'],
+       ['assets/texdata/earth.js', 'high', 'script'],
+       ['assets/texdata/sun.js', 'auto', 'script'],
+       ['assets/texdata/earth-night.js', 'low', 'script'],
+       ['assets/texdata/earth-clouds.js', 'low', 'script']]
+    : [['assets/three.js', 'high', 'script']];
   essential.forEach(function (item) {
     var link = document.createElement('link');
-    link.rel = 'preload'; link.as = 'script'; link.href = item[0];
+    link.rel = 'preload'; link.as = item[2]; link.href = item[0];
     try { link.fetchPriority = item[1]; } catch (e) { /* sin prioridad: igual baja */ }
     document.head.appendChild(link);
   });
@@ -3120,6 +3136,11 @@
           uri = window.__TEX[entry.index];
         }
         if (uri) window.__TEXDATA[url] = uri;
+        /* el trozo ya vive en __TEXDATA: soltar el duplicado en
+           __TEX para no guardar cada textura dos veces en memoria */
+        if (uri && !entry.parts && window.__TEX) {
+          delete window.__TEX[entry.index];
+        }
         cb(uri);
     }
   }
@@ -3350,13 +3371,17 @@
   var pixelRatioCap = computePixelRatioCap();
   /* Arranque ligero de verdad, sobre todo en computadora grande:
      los primeros fotogramas (compilación de shaders incluida) se
-     renderizan a ~2,3 megapíxeles como máximo, aunque la ventana
-     sea 4K o el sistema escale al 150-200 %. La resolución vuelve
-     por escalones hasta el tope de siempre (pixelRatioCap) solo
-     cuando ya no queda trabajo de fondo y los FPS van estables
-     (regulador de calidad); la calidad final es la de siempre. */
+     renderizan a ~1,55 megapíxeles como máximo, aunque la ventana
+     sea 1080p/4K o el sistema escale al 150-200 % (en 1080p eso
+     es un ratio ~0,87 en vez de 1: la entrada deja de saturar la
+     GPU integrada mientras se revelan destinos y llegan las
+     texturas de la Tierra). La resolución vuelve por escalones
+     hasta el tope de siempre (pixelRatioCap) solo cuando ya no
+     queda trabajo de fondo y los FPS van estables (regulador de
+     calidad); la calidad final es la de siempre. En el teléfono
+     no cambia nada: manda el tope de 1,25 de siempre. */
   var bootPixelRatio = Math.min(pixelRatioCap, Math.max(0.5, Math.min(1.25,
-    Math.sqrt(2300000 /
+    Math.sqrt(1550000 /
       Math.max(1, window.innerWidth * window.innerHeight)))));
   renderer.setPixelRatio(bootPixelRatio);
   renderer.setSize(window.innerWidth, window.innerHeight);
@@ -4721,7 +4746,11 @@
     });
     Object.keys(texCache).forEach(function (key) {
       var entry = texCache[key];
-      if (entry && !entry.tex) entry.waiters.forEach(function (job) {
+      if (!entry) return;
+      /* el destino que visitas cuenta como recién usado: su
+         textura no se libera por el presupuesto de memoria */
+      if (entry.owner === name) entry.lastUsedAt = performance.now();
+      if (!entry.tex) entry.waiters.forEach(function (job) {
         if (job.owner === name) job.boosted = true;
       });
     });
@@ -4765,11 +4794,41 @@
       texPumpTimer = 0; pumpTextures();
     }, ms || 400);
   }
+  /* Qué texturas bajan solas y cuáles esperan a que viajes a su
+     destino. Antes bajaban TODAS en segundo plano: ~40 mapas,
+     varios de 4096×2048 (43 MB en GPU cada uno con mipmaps, unos
+     860 MB si quedaran todos), así que en órbita tranquila la
+     computadora pasaba minutos descargando, decodificando,
+     subiendo a la GPU y desalojando texturas de mundos que quizá
+     ni visitabas — y cada trabajo era un tirón en un equipo
+     modesto. Ahora solo bajan solas las esenciales y cercanas
+     (prioridad ≤ 2: Sol, Tierra y su versión HD, Luna, Júpiter,
+     Saturno) y la del destino actual o marcado en vuelo manual
+     (boosted, al viajar). El resto espera en la cola, sin gastar
+     red, CPU ni memoria, y baja durante el viaje a su destino
+     (prioritizeDestination lo adelanta), con el mismo fundido
+     procedural -> real de siempre: la calidad al llegar es la
+     misma, solo cambia cuándo se paga el costo. */
+  function texAutoEligible(job) {
+    return !!(job.boosted || job.prio <= 2 ||
+      (job.owner && job.owner === texCurrentDest));
+  }
   function pumpTextures() {
     while (texQueue.length) {
-      var head = texQueue[0];
+      /* primera elegible en orden de cola; las lejanas aparcadas
+         no bloquean a una cercana que llegue después */
+      var headIdx = -1;
+      for (var qi = 0; qi < texQueue.length; qi++) {
+        if (texAutoEligible(texQueue[qi])) { headIdx = qi; break; }
+      }
+      if (headIdx < 0) break; /* solo quedan lejanas: a esperar viaje */
+      var head = texQueue[headIdx];
       if (head.prio <= 1) {
-        if (texActive >= 2) break; /* esenciales: Sol + Tierra */
+        /* esenciales en paralelo (Sol + día/noche/nubes de la
+           Tierra): son archivos pequeños y decodifican fuera del
+           hilo principal; la subida a la GPU sigue de una en una
+           y separada, así que no hay ráfaga al entrar */
+        if (texActive >= 4) break;
       } else {
         /* Lo diferido es gradual de verdad y pasa por el presupuesto
            de fondo: una sola descarga cada vez (ni siquiera la del
@@ -4801,7 +4860,7 @@
         }
         texLastDeferredAt = performance.now();
       }
-      startTexture(texQueue.shift());
+      startTexture(texQueue.splice(headIdx, 1)[0]);
     }
     scheduleTextureApply();
   }
@@ -4865,6 +4924,12 @@
     function ready(source, w, h, flipY) {
       if (settled) return; settled = true;
       texActive--;
+      /* ya decodificada: soltar la cadena base64 (en la vista
+         previa se recarga de la caché si hiciera falta; en el
+         split se conserva, porque los trozos ya se soltaron) */
+      if (!MINI_SPLIT && window.__TEXDATA) {
+        delete window.__TEXDATA[job.url];
+      }
       entry.source = source; entry.w = w; entry.h = h;
       entry.flipY = flipY; entry.readyAt = performance.now();
       /* la del destino al que viajas se sube antes que las demás */
@@ -4899,7 +4964,9 @@
     function loadUri(uri, crossOrigin, onFail) {
       if (settled) return;
       if (bitmapFlipOk === true && window.fetch) {
-        var opts = {};
+        /* credentials omit: coincide con la precarga as=fetch del
+           <head> para reutilizarla en vez de bajar dos veces */
+        var opts = { credentials: 'omit' };
         try {
           opts.priority = (job.prio <= 1 || job.boosted) ? 'high' : 'low';
         } catch (e) { /* sin prioridad: igual baja */ }
@@ -5071,18 +5138,111 @@
     if (renderer.initTexture) {
       try { renderer.initTexture(tex); } catch (e) { /* se sube al renderizar */ }
     }
+    entry.appliedJobs = entry.waiters.slice();
+    entry.owner = texOwnerOf(entry.key.replace('|lin', ''));
+    entry.bytes = entry.w * entry.h * 4 * 1.34; /* RGBA + mipmaps */
+    entry.lastUsedAt = performance.now();
     entry.waiters.forEach(function (job) { applyTextureJob(job, tex); });
     entry.waiters = [];
+    disposeSuperseded(entry);
     if (big && bitmapFlipOk === true) queueMipmaps(entry);
     else releaseTexSource(entry);
+    evictTexturesIfNeeded();
     pumpTextures();
     scheduleTextureApply();
+  }
+  /* Presupuesto de memoria de texturas: cada mapa 4096×2048 ocupa
+     ~44 MB en la GPU con mipmaps y hay más de quince; guardarlos
+     todos para siempre llevaba el navegador a cientos de MB y a
+     trabarse. Ahora, pasado el presupuesto, se libera la textura
+     lejana menos usada recientemente (nunca el Sol, la Tierra ni
+     el destino actual): ese mundo vuelve a su procedural y su
+     textura real se recarga sola al viajar a él, con el mismo
+     fundido de la primera visita. La calidad final no cambia. */
+  var texBudgetBytes = (function () {
+    var mem = navigator.deviceMemory || 8;
+    var small = Math.min(window.innerWidth, window.innerHeight) < 600;
+    /* en computadora la GPU suele ser integrada y comparte la RAM
+       del sistema: 240 MB residentes bastan para la Tierra HD, la
+       Luna y el destino que visitas; lo demás se libera y vuelve
+       al viajar. Antes 340 MB empujaban al navegador a paginar. */
+    return (mem <= 4 || small ? 150 : 240) * 1024 * 1024;
+  })();
+  function evictTexturesIfNeeded() {
+    var total = 0, entries = [];
+    Object.keys(texCache).forEach(function (key) {
+      var e = texCache[key];
+      if (e && e.tex) { total += e.bytes || 0; entries.push(e); }
+    });
+    if (total <= texBudgetBytes) return;
+    var now = performance.now();
+    entries.sort(function (a, b) {
+      return (a.lastUsedAt || 0) - (b.lastUsedAt || 0);
+    });
+    for (var i = 0; i < entries.length && total > texBudgetBytes; i++) {
+      var e = entries[i];
+      if (!e.owner || e.owner === texCurrentDest ||
+          e.owner === 'Tierra' || e.owner === 'Sol' ||
+          (e.prio || 5) <= 1 || now - (e.lastUsedAt || 0) < 20000) {
+        continue;
+      }
+      /* no liberar con mipmaps a mitad de subida */
+      if (mipQueue.some(function (j) { return j.entry === e; })) continue;
+      total -= e.bytes || 0;
+      (e.appliedJobs || []).forEach(function (job) {
+        job.map.value = dummyTex;
+        job.mix.value = 0;
+        job.boosted = false;
+        (texFailedByOwner[job.owner] =
+          texFailedByOwner[job.owner] || []).push(job);
+      });
+      texFades = texFades.filter(function (f) {
+        return !(e.appliedJobs || []).some(function (job) {
+          return job.mix === f.uniform;
+        });
+      });
+      if (e.tex.dispose) e.tex.dispose();
+      releaseTexSource(e);
+      delete texCache[e.key];
+    }
   }
   function releaseTexSource(entry) {
     if (entry.source && entry.source.close) {
       try { entry.source.close(); } catch (e) { /* ya cerrado */ }
     }
     entry.source = null;
+  }
+  /* Cuando llega la versión HD de un mapa (Tierra día/noche/nubes),
+     la ligera que ocupaba el mismo uniform ya no se ve nunca más:
+     se libera su GPU y su fuente en vez de guardarla para siempre
+     junto a la HD (eran ~16 MB residentes sin uso, protegidos del
+     desalojo por ser de la Tierra). */
+  function disposeSuperseded(entry) {
+    var replaced = (entry.appliedJobs || []).filter(function (j) {
+      return j.replace;
+    });
+    if (!replaced.length) return;
+    Object.keys(texCache).forEach(function (key) {
+      var old = texCache[key];
+      if (!old || old === entry || !old.tex) return;
+      /* solo si TODOS sus usos quedaron reemplazados */
+      var superseded = !!(old.appliedJobs && old.appliedJobs.length) &&
+        old.appliedJobs.every(function (oj) {
+          return replaced.some(function (rj) { return rj.map === oj.map; });
+        });
+      if (!superseded) return;
+      for (var i = mipQueue.length - 1; i >= 0; i--) {
+        if (mipQueue[i].entry === old) {
+          if (mipQueue[i].prev && mipQueue[i].prev.close) {
+            try { mipQueue[i].prev.close(); } catch (e) { /* cerrado */ }
+          }
+          mipQueue.splice(i, 1);
+        }
+      }
+      if (old.tex.dispose) old.tex.dispose();
+      releaseTexSource(old);
+      delete texCache[key];
+    });
   }
   function queueMipmaps(entry) {
     var maxLevel = Math.floor(Math.log2(Math.max(entry.w, entry.h)));
@@ -5091,7 +5251,8 @@
     if (entry.owner && entry.owner === texCurrentDest) {
       entry.boosted = true;
     }
-    mipQueue.push({ entry: entry, level: 1, maxLevel: maxLevel });
+    mipQueue.push({ entry: entry, level: 1, maxLevel: maxLevel,
+      prev: null });
     mipQueue.sort(function (a, b) {
       return ((b.entry.boosted ? 1 : 0) - (a.entry.boosted ? 1 : 0)) ||
         (a.entry.prio - b.entry.prio);
@@ -5127,9 +5288,17 @@
     var lh = Math.max(1, Math.floor(entry.h / Math.pow(2, job.level)));
     mipBusy = true;
     var opts = { resizeWidth: lw, resizeHeight: lh, resizeQuality: 'high' };
-    /* la fuente <img> aún no está volteada; el bitmap ya lo está */
-    if (entry.flipY) opts.imageOrientation = 'flipY';
-    createImageBitmap(entry.source, opts).then(function (bmp) {
+    /* Cadena de mitades: cada nivel se reescala desde el nivel
+       anterior (ya a mitad de tamaño), no desde el mapa completo.
+       Antes los ~12 niveles de un mapa 4096 reescalaban los 8
+       megapíxeles originales doce veces; en cadena el trabajo
+       total baja a poco más que el primer nivel, y la cadena
+       resultante es la misma que genera cualquier GPU. */
+    var mipSrc = job.prev || entry.source;
+    /* la fuente <img> aún no está volteada; el bitmap ya lo está,
+       y el nivel anterior ya viene volteado de su propio paso */
+    if (!job.prev && entry.flipY) opts.imageOrientation = 'flipY';
+    createImageBitmap(mipSrc, opts).then(function (bmp) {
       /* si empezaste a tocar/viajar mientras se reescalaba, la
          subida espera a que vuelva el reposo: ni un nivel en
          mitad de la interacción */
@@ -5145,26 +5314,37 @@
         mipBusy = false;
       if (!uploadMipLevel(entry, bmp, job.level)) {
         /* sin acceso al nivel GL: cadena clásica en un hueco */
+        if (bmp.close) bmp.close();
+        if (job.prev && job.prev.close) job.prev.close();
+        job.prev = null;
         finishMipmapsClassic(entry);
         mipQueue.shift();
         scheduleMipmaps();
         return;
       }
       bgMarkHeavy();
-      if (bmp.close) bmp.close();
       /* filtrado trilineal y anisotropía desde el primer nivel: la
          cadena parcial ya quita la pixelación y el moteado, sin
          esperar a que termine de subir entera */
       activateMipmaps(entry, job.level);
       job.level++;
       if (job.level > job.maxLevel) {
+        if (bmp.close) bmp.close();
+        if (job.prev && job.prev.close) job.prev.close();
+        job.prev = null;
         mipQueue.shift();
         releaseTexSource(entry);
+      } else {
+        /* este nivel es la fuente del siguiente (cadena de mitades) */
+        if (job.prev && job.prev.close) job.prev.close();
+        job.prev = bmp;
       }
         scheduleMipmaps();
       })();
     }, function () {
       mipBusy = false;
+      if (job.prev && job.prev.close) job.prev.close();
+      job.prev = null;
       finishMipmapsClassic(entry);
       mipQueue.shift();
       scheduleMipmaps();
@@ -25815,6 +25995,7 @@
     });
   }
 
+  var sonicChipsSig = null;
   function gameRender() {
     /* motor × nave: la velocidad total que acorta viajes y acelera
        el vuelo manual. Cada nivel de motor suma un +45 % compuesto
@@ -25836,6 +26017,28 @@
       'Menú de minería · ◆ ' + (premiumOn ? 'infinitos, premium' : fmt(game.res)) +
       (game.cargo > 0 ? ' · bodega ◆ ' + fmt(game.cargo) + '/' + fmt(gameCargoCap()) : '') +
       (ready > 0 ? ' · ◆ ' + fmt(ready) + ' esperando en tus destinos' : ''));
+    /* Panel cerrado (el caso normal, cada segundo del gameTick):
+       solo el HUD visible. Antes se repintaban las 31 filas de
+       minería, las naves y los 58 chips cada segundo aunque nadie
+       los estuviera mirando: trabajo de DOM continuo que competía
+       con el render 3D. Al abrir el panel se repinta todo
+       (gameSetPanel llama a gameRender ya abierto). Los candados
+       de los chips solo cambian al comprar un viaje o activar
+       premium: se repintan cuando esa firma cambia. */
+    if (!gamePanel.classList.contains('show')) {
+      var sig = (premiumOn ? 'P' : '') +
+        Object.keys(game.sonic).filter(function (k) {
+          return game.sonic[k];
+        }).join(',') +
+        ((game.x7 && game.x7.found) ? '|x7' : '');
+      if (sig !== sonicChipsSig) {
+        sonicChipsSig = sig;
+        updateSonicChips();
+      }
+      if (pendingSonic) sonicPromptRender();
+      x7Sync();
+      return;
+    }
     /* bodega: carga de la nave en uso y su salida según el contexto */
     var cargoCap = gameCargoCap();
     cargoLineEl.textContent = '📦 Bodega ◆ ' + fmt(game.cargo) + '/' + fmt(cargoCap) +
@@ -26152,6 +26355,9 @@
 
   var gameTickCount = 0;
   function gameTick() {
+    /* oculta no se repinta ni se guarda cada 5 s: al volver,
+       visibilitychange pone la producción al día y guarda */
+    if (document.hidden) return;
     gameCatchUp();
     gameRender();
     if (premiumOn) premiumTourSync();
@@ -26406,7 +26612,7 @@
       ? 'Texturas con fallo: ' + failedTex.join(', ') +
         ' · se reintentan al viajar ahí'
       : 'Texturas sin fallos' + (pendingTex
-          ? ' · ' + pendingTex + ' cargando en segundo plano'
+          ? ' · ' + pendingTex + ' esperan a que viajes a su destino'
           : ' · todas cargadas'));
     var locked = 0;
     GAME_PLANETS.forEach(function (pl) { if (!game.sonic[pl.id]) locked++; });
@@ -27494,7 +27700,11 @@
   function bootPrecompileEssential(done) {
     if (!parallelShaderCompile()) { done(); return; }
     var idx = 0, finished = false;
-    var deadline = performance.now() + 2600;
+    /* Tope corto: antes se esperaban hasta 2,6 s compilando antes
+       del primer fotograma y en un PC lento eso era la carga. Si
+       un shader no compiló en este margen, compila al renderizar
+       (solo lo esencial está visible) y se entra igual. */
+    var deadline = performance.now() + 650;
     function finish() { if (!finished) { finished = true; done(); } }
     (function next() {
       if (finished) return;
@@ -27504,7 +27714,7 @@
       var settled = false;
       var timer = setTimeout(function () {
         if (!settled) { settled = true; next(); }
-      }, 900);
+      }, 300);
       try {
         renderer.compileAsync(obj, camera).then(function () {
           if (!settled) { settled = true; clearTimeout(timer); next(); }
@@ -27604,7 +27814,7 @@
        Sube por escalones en el regulador de calidad, solo sin
        trabajo de fondo pendiente y con FPS estables. */
     if (!bootDone && bootFrames >= 3 &&
-        (bootEarthReady || performance.now() - bootAnimateAt > 2800)) {
+        (bootEarthReady || performance.now() - bootAnimateAt > 1500)) {
       bootFinish();
       pumpTextures();
       updateTexLoading();
@@ -27671,12 +27881,12 @@
       bgManual = pointers.size > 0 ||
         (!state.orbiting && !bgTravel &&
           (state.speedLevel !== 0 || Math.abs(state.speed) > 0.35));
+      /* fondo pendiente = trabajo que de verdad va a ocurrir; las
+         texturas lejanas aparcadas en la cola (esperando viaje) no
+         cuentan, o la resolución nunca volvería a subir */
       bgWorkPending = !!(bootPending || texActive > 0 ||
         texReady.length || mipQueue.length ||
-        texQueue.some(function (j) {
-          return !(j.prio >= 8 && navigator.connection &&
-            navigator.connection.saveData);
-        }));
+        texQueue.some(texAutoEligible));
       if (!bootDone) bootFrameTick(dt);
       timeUniforms.forEach(function (u) { u.value = elapsed; });
       if (texFades.length) updateTextureFades(dt);
@@ -28089,24 +28299,26 @@
          60 fps sostenidos (antes bajaba una vez y todo quedaba borroso
          el resto de la sesión). La espera entre cambios evita oscilar. */
       frameAcc += dt; frameCount++;
-      /* Reaccionar pronto: antes se esperaban 110 fotogramas, que
-         a 5 fps eran 22 segundos de traba antes del primer alivio.
-         Ahora se evalúa cada ~45 fotogramas o ~0,9 s, lo primero
-         que llegue, y una caída grave baja dos escalones. */
-      if (frameCount >= 45 || frameAcc >= 0.9) {
+      /* Reaccionar pronto: se evalúa cada ~30 fotogramas o ~0,55 s,
+         lo primero que llegue, y una caída grave (menos de ~33 fps)
+         baja dos escalones de una vez. En una computadora modesta
+         el alivio llega en 1-2 s en vez de arrastrar la traba, y
+         como el arranque ya entra a menos píxeles, lo normal es
+         que el regulador suba, no que baje. */
+      if (frameCount >= 30 || frameAcc >= 0.55) {
         var avg = frameAcc / frameCount;
         frameAcc = 0; frameCount = 0;
         var sinceChange = nowMs - qualityChangedAt;
         if (avg > 0.021 && qualityStep < qualityLevels.length - 1 &&
-            sinceChange > (avg > 0.034 ? 900 : 1400)) {
+            sinceChange > (avg > 0.030 ? 500 : 900)) {
           qualityStep = Math.min(qualityLevels.length - 1,
-            qualityStep + (avg > 0.034 ? 2 : 1));
+            qualityStep + (avg > 0.030 ? 2 : 1));
           qualityChangedAt = nowMs;
           applyQuality();
           bgMarkHeavy();
-        } else if (avg < 0.0175 && qualityStep > 0 && sinceChange > 8000 &&
+        } else if (avg < 0.0175 && qualityStep > 0 && sinceChange > 4000 &&
             bootDone && !bgWorkPending && !guard.active &&
-            bgHeavyReady(900, 40, 1200)) {
+            bgHeavyReady(600, 30, 800)) {
           /* subir resolución reasigna el lienzo: solo sin fondo
              pendiente, en reposo y con FPS estables sostenidos */
           qualityStep--;
