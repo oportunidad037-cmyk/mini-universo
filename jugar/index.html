@@ -3334,7 +3334,20 @@
      con shaders pesados y la entrada se congelaba; el teléfono
      (ventana pequeña) conserva su 2,5 de siempre. La calidad final
      en pantalla es la misma: nunca se baja del píxel CSS. */
-  var pixelRatioCap = Math.min(window.devicePixelRatio || 1, 2.5);
+  /* Tope PERMANENTE de píxeles renderizados (~3,4 megapíxeles):
+     antes solo el arranque estaba topado y el regulador subía
+     después hasta el DPR completo; en una ventana grande de
+     computadora (4K, o escalado 150-200 %) eso pedía 8-12
+     megapíxeles con antialias y shaders pesados a cada
+     fotograma y trababa todo el equipo, no solo el juego. En el
+     teléfono el tope no se alcanza y se conserva el 2,5. */
+  var MAX_RENDER_PIXELS = 3400000;
+  function computePixelRatioCap() {
+    var area = Math.max(1, window.innerWidth * window.innerHeight);
+    return Math.min(window.devicePixelRatio || 1, 2.5,
+      Math.sqrt(MAX_RENDER_PIXELS / area));
+  }
+  var pixelRatioCap = computePixelRatioCap();
   /* Arranque ligero de verdad, sobre todo en computadora grande:
      los primeros fotogramas (compilación de shaders incluida) se
      renderizan a ~2,3 megapíxeles como máximo, aunque la ventana
@@ -24801,6 +24814,25 @@
     sp.scale.set(scale, scale, 1);
     return sp;
   }
+  /* Resplandores efímeros (chispas, proyectiles, fogonazos) en un
+     pool reutilizable: crear y desechar un material por chispa —
+     decenas por segundo en combate — era basura constante para el
+     recolector y tirones en plena pelea. */
+  var guardGlowPool = [];
+  function guardTransientGlow(color, scale, opacity) {
+    var sp = guardGlowPool.pop() || guardGlow(color, scale, opacity);
+    sp.material.color.setHex(color);
+    sp.material.opacity = opacity;
+    sp.scale.set(scale, scale, 1);
+    sp.visible = true;
+    return sp;
+  }
+  function guardReleaseGlow(sp) {
+    if (!sp) return;
+    if (sp.parent) sp.parent.remove(sp);
+    if (guardGlowPool.length < 260) guardGlowPool.push(sp);
+    else sp.material.dispose();
+  }
   /* cabina de cristal ahumado: fresnel violeta, destello duro del
      sol y un leve resplandor interior en la base */
   function guardGlassMat() {
@@ -25220,10 +25252,16 @@
       tone('triangle', 784, 1047, 0.42, 0.055, 0.32);
     }
   }
+  var guardHudKey = '';
   function guardHudSync() {
     var alive = guard.ships.filter(function (s) { return s.alive; }).length;
-    guardCountEl.textContent = alive + (alive === 1 ? ' nave' : ' naves');
     var sh = Math.max(0, Math.round(guard.shield));
+    /* la regeneración del escudo llamaba aquí cada fotograma y
+       reescribía el DOM aunque nada hubiera cambiado */
+    var key = alive + ':' + sh;
+    if (key === guardHudKey) return;
+    guardHudKey = key;
+    guardCountEl.textContent = alive + (alive === 1 ? ' nave' : ' naves');
     guardShieldValEl.textContent = sh;
     guardShieldFillEl.style.width = sh + '%';
     guardShieldFillEl.classList.toggle('low', sh <= 30);
@@ -25231,7 +25269,7 @@
   function guardSparks(at, colors, count, speed, life, size) {
     for (var i = 0; i < count; i++) {
       if (guard.sparks.length > 220) break;
-      var sp = guardGlow(colors[i % colors.length],
+      var sp = guardTransientGlow(colors[i % colors.length],
         size * (0.6 + Math.random() * 0.9), 0.95);
       sp.position.copy(at);
       guardGroup.add(sp);
@@ -25247,7 +25285,7 @@
   function guardExplosion(at, big) {
     guardSparks(at, [0xffd9a0, 0xb18cff, 0xffffff, 0xff8a5c],
       big ? 70 : 44, big ? 85 : 62, big ? 1.6 : 1.25, big ? 5 : 4);
-    var flash = guardGlow(0xe6dcff, big ? 26 : 17, 0.95);
+    var flash = guardTransientGlow(0xe6dcff, big ? 26 : 17, 0.95);
     flash.position.copy(at);
     guardGroup.add(flash);
     guard.sparks.push({ sprite: flash, vel: _gPlayerVel.clone(),
@@ -25310,7 +25348,10 @@
       });
     });
     guard.ships = [];
-    guard.bolts.forEach(function (b) { guardGroup.remove(b.group); });
+    guard.bolts.forEach(function (b) {
+      guardReleaseGlow(b.glow);
+      guardGroup.remove(b.group);
+    });
     guard.bolts = [];
   }
   function guardEndCombat() {
@@ -25374,15 +25415,15 @@
     if (enemy) core.scale.set(0.56, 0.56, 6.0);
     else core.scale.set(0.46, 0.46, 5.2);
     g.add(core);
-    var glow = guardGlow(enemy ? 0xa678ff : 0x57e6ff,
+    var glow = guardTransientGlow(enemy ? 0xa678ff : 0x57e6ff,
       enemy ? 7.4 : 6.2, 0.75);
     g.add(glow);
     g.position.copy(from);
     _gV1.copy(from).add(vel);
     g.lookAt(_gV1);
     guardGroup.add(g);
-    guard.bolts.push({ group: g, vel: vel.clone(), enemy: enemy,
-                       life: enemy ? 2.0 : 1.5 });
+    guard.bolts.push({ group: g, glow: glow, vel: vel.clone(),
+                       enemy: enemy, life: enemy ? 2.0 : 1.5 });
   }
   function guardPlayerShoot() {
     guard.fireSide *= -1;
@@ -25399,7 +25440,7 @@
       .sub(_gV1).normalize().multiplyScalar(540).add(_gPlayerVel);
     guardBolt(_gV1, _gV4, false);
     /* fogonazo breve en la boca de tu cañón */
-    var muzzleFlash = guardGlow(0xbdf3ff, 6.5, 0.9);
+    var muzzleFlash = guardTransientGlow(0xbdf3ff, 6.5, 0.9);
     muzzleFlash.position.copy(_gV1);
     guardGroup.add(muzzleFlash);
     guard.sparks.push({ sprite: muzzleFlash,
@@ -25657,6 +25698,7 @@
         }
       }
       if (deadBolt) {
+        guardReleaseGlow(bolt.glow);
         guardGroup.remove(bolt.group);
         guard.bolts.splice(bi, 1);
       }
@@ -25666,8 +25708,7 @@
       var spark = guard.sparks[pi];
       spark.life -= dt;
       if (spark.life <= 0) {
-        guardGroup.remove(spark.sprite);
-        spark.sprite.material.dispose();
+        guardReleaseGlow(spark.sprite);
         guard.sparks.splice(pi, 1);
         continue;
       }
@@ -27365,15 +27406,21 @@
   var lastNow = performance.now();
   var elapsed = 0, hudTimer = 0;
   var frameAcc = 0, frameCount = 0, qualityStep = 0, qualityChangedAt = 0;
+  /* Escalones relativos al tope de píxeles de ESTA ventana: los
+     valores absolutos de antes (2,25 / 2 / 1,5…) en una ventana
+     grande seguían siendo megapíxeles de más aunque el regulador
+     «bajara» la calidad. */
   var qualityLevels = [];
-  [pixelRatioCap, 2.25, 2, 1.5, 1.25, 1, bootPixelRatio].forEach(function (v) {
-    if (v <= pixelRatioCap + 0.001 &&
-        !qualityLevels.some(function (q) { return Math.abs(q - v) < 0.001; })) {
-      qualityLevels.push(v);
-    }
-  });
-  qualityLevels.sort(function (a, b) { return b - a; });
-  if (!qualityLevels.length) qualityLevels = [pixelRatioCap];
+  function buildQualityLevels() {
+    qualityLevels = [1, 0.88, 0.76, 0.64, 0.52, 0.42].map(function (f) {
+      return pixelRatioCap * f;
+    });
+    if (!qualityLevels.some(function (q) {
+      return Math.abs(q - bootPixelRatio) < 0.001;
+    })) qualityLevels.push(bootPixelRatio);
+    qualityLevels.sort(function (a, b) { return b - a; });
+  }
+  buildQualityLevels();
   /* el regulador parte del nivel de arranque ligero y lo devuelve
      a la resolución completa por escalones, solo con FPS estables
      y sin trabajo de fondo pendiente */
@@ -27383,7 +27430,10 @@
 
   function applyQuality() {
     var pr = qualityLevels[qualityStep];
-    renderer.setPixelRatio(pr);
+    /* reasignar el lienzo cuesta: solo si el ratio cambia de verdad */
+    if (Math.abs(renderer.getPixelRatio() - pr) > 0.001) {
+      renderer.setPixelRatio(pr);
+    }
     starMats.forEach(function (m) { m.uniforms.uPixelRatio.value = pr; });
     if (helixParticleMat) helixParticleMat.uniforms.uPixelRatio.value = pr;
     newPointMats.forEach(function (m) { m.uniforms.uPixelRatio.value = pr; });
@@ -27576,10 +27626,36 @@
     }
   }
 
+  /* Ritmo de fotogramas con tope: en monitores de 120/144 Hz el
+     bucle renderizaba la escena completa 120-144 veces por
+     segundo sin que se viera mejor que a 60, saturando GPU y CPU
+     hasta trabar la computadora entera. Ahora se procesa como
+     máximo un fotograma cada ~16,7 ms (60 fps); sin foco en la
+     ventana baja a ~30 fps y oculta a ~4 fps (el juego y sus
+     temporizadores siguen, solo se dibuja menos). */
+  var nextFrameAt = 0;
+  var windowBlurred = false;
+  window.addEventListener('blur', function () {
+    windowBlurred = true; nextFrameAt = 0;
+  });
+  window.addEventListener('focus', function () {
+    windowBlurred = false; nextFrameAt = 0; lastNow = performance.now();
+  });
+  document.addEventListener('visibilitychange', function () {
+    nextFrameAt = 0; lastNow = performance.now();
+  });
   function animate() {
     requestAnimationFrame(animate);
+    var paceNow = performance.now();
+    var frameInterval = document.hidden ? 250
+      : windowBlurred ? 33.34 : 16.67;
+    if (nextFrameAt && paceNow < nextFrameAt - 1) return;
+    nextFrameAt += frameInterval;
+    if (nextFrameAt < paceNow - frameInterval) {
+      nextFrameAt = paceNow + frameInterval;
+    }
     try {
-      var nowMs = performance.now();
+      var nowMs = paceNow;
       var rawMs = nowMs - lastNow;
       var dt = Math.min(rawMs / 1000, 0.1);
       lastNow = nowMs;
@@ -28013,17 +28089,24 @@
          60 fps sostenidos (antes bajaba una vez y todo quedaba borroso
          el resto de la sesión). La espera entre cambios evita oscilar. */
       frameAcc += dt; frameCount++;
-      if (frameCount >= 110) {
+      /* Reaccionar pronto: antes se esperaban 110 fotogramas, que
+         a 5 fps eran 22 segundos de traba antes del primer alivio.
+         Ahora se evalúa cada ~45 fotogramas o ~0,9 s, lo primero
+         que llegue, y una caída grave baja dos escalones. */
+      if (frameCount >= 45 || frameAcc >= 0.9) {
         var avg = frameAcc / frameCount;
         frameAcc = 0; frameCount = 0;
         var sinceChange = nowMs - qualityChangedAt;
-        if (avg > 0.026 && qualityStep < qualityLevels.length - 1 && sinceChange > 2500) {
-          qualityStep++;
+        if (avg > 0.021 && qualityStep < qualityLevels.length - 1 &&
+            sinceChange > (avg > 0.034 ? 900 : 1400)) {
+          qualityStep = Math.min(qualityLevels.length - 1,
+            qualityStep + (avg > 0.034 ? 2 : 1));
           qualityChangedAt = nowMs;
           applyQuality();
           bgMarkHeavy();
-        } else if (avg < 0.0178 && qualityStep > 0 && sinceChange > 5000 &&
-            bootDone && !bgWorkPending && bgHeavyReady(900, 40, 1200)) {
+        } else if (avg < 0.0175 && qualityStep > 0 && sinceChange > 8000 &&
+            bootDone && !bgWorkPending && !guard.active &&
+            bgHeavyReady(900, 40, 1200)) {
           /* subir resolución reasigna el lienzo: solo sin fondo
              pendiente, en reposo y con FPS estables sostenidos */
           qualityStep--;
@@ -28088,10 +28171,26 @@
   prepareEssentialFirstFrame();
   bootPrecompileEssential(animate);
 
+  /* Redimensionar: un solo reajuste al soltar el borde, no uno por
+     evento (cada setSize reasigna el lienzo y, arrastrando la
+     ventana, eso solo ya trababa la computadora). Al crecer la
+     ventana se recalcula el tope de píxeles: maximizar ya no deja
+     el ratio de la ventana pequeña aplicado a la grande. */
+  var resizeTimer = 0;
   window.addEventListener('resize', function () {
-    camera.aspect = window.innerWidth / window.innerHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      pixelRatioCap = computePixelRatioCap();
+      buildQualityLevels();
+      if (qualityStep > qualityLevels.length - 1) {
+        qualityStep = qualityLevels.length - 1;
+      }
+      applyQuality();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      bgMarkHeavy();
+    }, 180);
   });
   })();
 
